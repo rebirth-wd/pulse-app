@@ -1,5 +1,7 @@
 # Phase 2: Design proposals
 
+> **Decision (2026-11-29): Alex picked B · Subtropic.** See `DECISIONS.md` D-002. The recommendation below is kept for the record.
+
 Three directions for the demo client site (fictional premium kitchen and bathroom renovator in Brisbane, "Calder & Vale") and the Rebirth Pulse dashboard. **Alex picks one, or a mix.** The pick becomes `packages/design-system`.
 
 | | A · Benchtop | B · Subtropic | C · Blueprint |
