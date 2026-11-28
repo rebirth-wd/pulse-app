@@ -2,6 +2,18 @@
 
 Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEARCH.md).
 
+## 2026-11-29 · Phase 2 (Design)
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D14 | Design direction | **B · Subtropic** (`design/proposals/b-subtropic/`) becomes the universal design system in `packages/design-system`: its tokens, navigation (floating pill nav, Cmd+K palette, mobile dock), one-question enquiry flow with ballpark price range, and card-list Pulse dashboard. The ballpark range needs per-tenant price bands in Pulse (added to V1 scope). | Picked by Alex |
+
+## 2026-11-28 · Site platform
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D13 | Demo site | Built with **Astro 7**, hosted on **Cloudflare Workers** (static assets), not Cloudflare Pages. Design-system components stay framework-agnostic HTML/CSS so they port into Astro 7 components. | Set by Alex |
+
 ## 2026-11-28 · Phase 1 (Research)
 
 Approved by the coordinator under Alex's delegation. Every item matches the recommendation in RESEARCH.md §9.

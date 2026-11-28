@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Benchtop direction</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Karla:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: editorial asymmetric grid; generous whitespace; one brass thread (hairline) ties sections together. */
+:root {
+  color-scheme: light;
+  --bg: #F1F2EE; --surface: #FFFFFF; --surface-alt: #E4E7E1;
+  --text: #1B2320; --muted: #4F5954; --border: #CDD2CB; --border-strong: #7A847E;
+  --link: #74561C; --brass: #C9A45C; --cta: #1F2B26; --on-cta: #F6F4EC; --focus: #74561C;
+  --ok-t: #22593A; --ok-b: #DCEBDF; --warn-t: #7A4A00; --warn-b: #F6E7C8; --bad-t: #9A2B22; --bad-b: #F6DEDA; --info-t: #24506F; --info-b: #DCE8F1;
+  /* Pulse layer */
+  --p-bg: #F6F6F3; --p-surface: #FFFFFF; --p-alt: #ECEEEA; --p-text: #161D1A; --p-muted: #535C57; --p-border: #DADDD7; --p-accent: #276150;
+  --f-display: 'Bodoni Moda', 'Didot', Georgia, serif; --f-body: 'Karla', system-ui, sans-serif; --f-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px;
+  --r-sm: 2px; --r-md: 4px; --r-lg: 8px; --r-pill: 999px;
+  --sh-1: 0 1px 2px rgb(27 35 32 / 0.06); --sh-2: 0 6px 24px -8px rgb(27 35 32 / 0.18); --sh-3: 0 24px 64px -24px rgb(27 35 32 / 0.35);
+  --ease: cubic-bezier(0.2, 0, 0, 1); --ease-emph: cubic-bezier(0.3, 0, 0, 1); --d-fast: 140ms; --d-base: 260ms; --d-slow: 520ms;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.6 var(--f-body); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-sm); }
+.wrap { max-width: 1200px; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.meta { background: var(--text); color: var(--on-cta); font: 500 0.8rem/1 var(--f-mono); }
+.meta .wrap { display: flex; flex-wrap: wrap; gap: var(--s-4); justify-content: space-between; padding-block: 10px; }
+.meta a { color: var(--brass); }
+.label { font: 500 0.75rem/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.section-head { display: flex; align-items: baseline; gap: var(--s-4); padding-block: var(--s-8) var(--s-5); border-top: 1px solid var(--brass); margin-top: var(--s-8); }
+.section-head h2 { font: 500 1.953rem/1.1 var(--f-display); margin: 0; text-wrap: balance; }
+
+/* Site header: shrinks as you scroll (scroll-driven, guarded) */
+.site-header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.site-header .wrap { display: flex; align-items: center; gap: var(--s-5); padding-block: var(--s-5); }
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .site-header .wrap { animation: shrink linear both; animation-timeline: scroll(root); animation-range: 0 160px; }
+    @keyframes shrink { to { padding-block: var(--s-3); } }
+  }
+}
+.logo { font: 600 1.4rem/1 var(--f-display); letter-spacing: 0.01em; color: var(--text); text-decoration: none; white-space: nowrap; }
+.logo span { font-style: italic; color: var(--link); }
+.nav { display: flex; gap: var(--s-5); margin-left: auto; }
+.nav a { color: var(--text); text-decoration: none; font-weight: 500; padding-block: var(--s-2); border-bottom: 1px solid transparent; transition: border-color var(--d-fast) var(--ease); }
+.nav a:hover { border-color: var(--brass); }
+.phone { font: 500 0.9rem/1 var(--f-mono); color: var(--muted); white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; gap: var(--s-2); font: 700 0.95rem/1 var(--f-body); padding: 14px 22px; border-radius: var(--r-sm); border: 1px solid var(--cta); background: var(--cta); color: var(--on-cta); cursor: pointer; text-decoration: none; transition: transform var(--d-fast) var(--ease), box-shadow var(--d-base) var(--ease); }
+.btn:hover { box-shadow: var(--sh-2); transform: translateY(-1px); }
+.btn.ghost { background: transparent; color: var(--text); border-color: var(--border-strong); }
+.menu-btn { display: none; }
+@media (max-width: 880px) { .nav, .phone { display: none; } .menu-btn { display: inline-flex; margin-left: auto; } }
+@media (max-width: 480px) { .site-header .wrap { gap: var(--s-2); } .logo { font-size: 1.15rem; } .site-header .btn { padding: 12px 12px; font-size: 0.88rem; } }
+#menu { border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-5); background: var(--surface); box-shadow: var(--sh-3); inset: 72px 16px auto auto; position: fixed; margin: 0; }
+#menu a { display: block; font: 500 1.4rem/2 var(--f-display); color: var(--text); text-decoration: none; }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--s-7); padding-block: var(--s-8) var(--s-7); align-items: end; }
+@media (max-width: 880px) { .hero { grid-template-columns: 1fr; padding-block: var(--s-6); } }
+.hero h1 { font: 400 clamp(2.8rem, 6vw, 4.768rem)/1.04 var(--f-display); margin: var(--s-4) 0 var(--s-5); text-wrap: balance; letter-spacing: -0.01em; }
+.hero h1 em { color: var(--link); }
+.hero p.lead { font-size: 1.25rem; color: var(--muted); max-width: 34ch; margin: 0 0 var(--s-6); }
+.start { border-top: 1px solid var(--border); padding-top: var(--s-5); }
+.start .label { display: block; margin-bottom: var(--s-3); }
+.rooms { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.room { font: 500 1rem/1 var(--f-body); padding: 14px 18px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r-sm); cursor: pointer; display: inline-flex; gap: var(--s-2); align-items: center; transition: background var(--d-fast) var(--ease), color var(--d-fast) var(--ease); }
+.room:hover { background: var(--cta); color: var(--on-cta); border-color: var(--cta); }
+.room svg { width: 18px; height: 18px; }
+.photo { position: relative; aspect-ratio: 4 / 5; max-width: 100%; border-radius: var(--r-sm); overflow: hidden; box-shadow: var(--sh-3);
+  background:
+    linear-gradient(180deg, transparent 62%, rgb(27 35 32 / 0.55) 100%),
+    linear-gradient(115deg, transparent 40%, rgb(201 164 92 / 0.55) 40.3%, transparent 40.8%),
+    linear-gradient(100deg, transparent 30%, rgb(122 132 126 / 0.25) 31%, transparent 48%),
+    linear-gradient(180deg, #DCDFDA 0 58%, #F7F7F4 58% 61%, #2B3530 61% 100%); }
+.photo::after { content: ''; position: absolute; inset: 58% 8% auto 8%; height: 3px; background: var(--brass); }
+.photo figcaption { position: absolute; left: var(--s-4); bottom: var(--s-4); right: var(--s-4); color: #F6F4EC; font: 500 0.8rem/1.4 var(--f-mono); }
+.trust { display: flex; flex-wrap: wrap; gap: var(--s-5) var(--s-7); padding-block: var(--s-5); border-block: 1px solid var(--border); font-size: 0.95rem; color: var(--muted); }
+.trust b { color: var(--text); font: 600 1.25rem/1 var(--f-display); margin-right: 6px; }
+
+/* Enquiry */
+.enq { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: var(--s-7); }
+@media (max-width: 880px) { .enq { grid-template-columns: 1fr; gap: var(--s-5); } }
+.enq-aside p { color: var(--muted); max-width: 36ch; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--sh-2); container-type: inline-size; }
+.stages { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--border); list-style: none; margin: 0; padding: 0; }
+.stages li { padding: var(--s-4); font: 500 0.8rem/1.2 var(--f-mono); color: var(--muted); border-bottom: 2px solid transparent; }
+.stages li button { all: unset; cursor: pointer; }
+.stages li[aria-current="step"] { color: var(--text); border-color: var(--brass); }
+.stages li.done { color: var(--text); }
+.stages li.done::before { content: '✓ '; color: var(--ok-t); }
+.stages .n { display: block; font-size: 0.7rem; color: var(--muted); margin-bottom: 2px; }
+@container (max-width: 520px) { .stages li:not([aria-current="step"]) .t { display: none; } }
+.step { padding: var(--s-6); display: grid; gap: var(--s-5); }
+.step h3 { font: 500 1.563rem/1.2 var(--f-display); margin: 0; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--s-3); }
+.choice { position: relative; }
+.choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.choice span { display: block; padding: var(--s-4); border: 1px solid var(--border-strong); border-radius: var(--r-sm); font-weight: 500; transition: all var(--d-fast) var(--ease); }
+.choice small { display: block; color: var(--muted); font-weight: 400; font-size: 0.85rem; margin-top: 2px; }
+.choice input:checked + span { background: var(--cta); color: var(--on-cta); border-color: var(--cta); }
+.choice input:checked + span small { color: var(--on-cta); }
+.choice input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.field { display: grid; gap: var(--s-2); }
+.field label { font-weight: 700; font-size: 0.95rem; }
+.field input { font: inherit; padding: 13px 14px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
+.field input:user-invalid { border-color: var(--bad-t); }
+.field .err { display: none; color: var(--bad-t); font-size: 0.9rem; }
+.field input:user-invalid ~ .err { display: block; }
+.hint { color: var(--muted); font-size: 0.9rem; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s-4); }
+.actions { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); flex-wrap: wrap; padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.saved { font: 500 0.8rem/1 var(--f-mono); color: var(--muted); }
+.consent { font-size: 0.85rem; color: var(--muted); max-width: 70ch; }
+.done-state { text-align: left; }
+.done-state h3 { font-size: 1.953rem; }
+::view-transition-old(step), ::view-transition-new(step) { animation-duration: var(--d-base); animation-timing-function: var(--ease); }
+.step { view-transition-name: step; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* Pulse dashboard (Pulse brand layer) */
+.pulse { background: var(--p-bg); color: var(--p-text); border: 1px solid var(--p-border); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--sh-3); font-family: var(--f-body); }
+.p-top { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-3) var(--s-5); background: var(--p-surface); border-bottom: 1px solid var(--p-border); flex-wrap: wrap; }
+.p-brand { font-weight: 700; display: flex; gap: var(--s-2); align-items: center; }
+.p-brand i { width: 10px; height: 10px; border-radius: 50%; background: var(--p-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-accent) 20%, transparent); }
+.p-tenant { color: var(--p-muted); font-size: 0.9rem; }
+.p-search { margin-left: auto; display: flex; align-items: center; gap: var(--s-2); border: 1px solid #7F8882; border-radius: var(--r-md); padding: 6px 10px; background: var(--p-surface); min-width: 0; }
+.p-search input { border: 0; font: inherit; background: transparent; color: var(--p-text); width: 180px; max-width: 40vw; }
+.p-search input:focus { outline: none; }
+.p-search:focus-within { outline: 2px solid var(--p-accent); outline-offset: 2px; }
+kbd { font: 500 0.72rem/1 var(--f-mono); padding: 3px 6px; border: 1px solid var(--p-border); border-bottom-width: 2px; border-radius: 4px; color: var(--p-muted); background: var(--p-surface); }
+.p-body { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); min-height: 520px; }
+@media (max-width: 880px) { .p-body { grid-template-columns: minmax(0, 1fr); } .p-detail { border-top: 1px solid var(--p-border); } }
+.p-list { border-right: 1px solid var(--p-border); }
+.p-tabs { display: flex; gap: var(--s-1); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--p-border); overflow-x: auto; }
+.p-tabs button { font: 500 0.9rem/1 var(--f-body); border: 0; background: transparent; color: var(--p-muted); padding: 8px 10px; border-radius: var(--r-md); cursor: pointer; white-space: nowrap; }
+.p-tabs button[aria-pressed="true"] { background: var(--p-alt); color: var(--p-text); }
+.lead { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s-3); padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--p-border); cursor: pointer; position: relative; }
+.lead[aria-selected="true"] { background: var(--p-surface); }
+.lead[aria-selected="true"]::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--p-accent); }
+.lead .nm { font-weight: 700; }
+.lead .sub { color: var(--p-muted); font-size: 0.9rem; grid-column: 1; }
+.lead .age { font: 500 0.8rem/1.4 var(--f-mono); color: var(--p-muted); text-align: right; }
+.lead .val { font: 500 0.85rem/1.4 var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font: 700 0.72rem/1 var(--f-body); letter-spacing: 0.04em; text-transform: uppercase; padding: 4px 7px; border-radius: var(--r-sm); }
+.b-new { background: var(--info-b); color: var(--info-t); } .b-contacted { background: var(--p-alt); color: var(--p-text); } .b-quoted { background: var(--warn-b); color: var(--warn-t); } .b-won { background: var(--ok-b); color: var(--ok-t); } .b-overdue { background: var(--bad-b); color: var(--bad-t); }
+.p-detail { padding: var(--s-6); display: grid; gap: var(--s-5); align-content: start; background: var(--p-surface); }
+.p-detail h3 { font: 700 1.563rem/1.2 var(--f-body); margin: 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--s-4); margin: 0; }
+.facts div { border-top: 1px solid var(--p-border); padding-top: var(--s-2); }
+.facts dt { font: 500 0.72rem/1 var(--f-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--p-muted); }
+.facts dd { margin: 6px 0 0; font-weight: 500; }
+.quick { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.qbtn { font: 500 0.9rem/1 var(--f-body); padding: 10px 14px; border-radius: var(--r-md); border: 1px solid #7F8882; background: var(--p-surface); color: var(--p-text); cursor: pointer; display: inline-flex; gap: var(--s-2); align-items: center; }
+.qbtn.primary { background: var(--p-accent); color: #fff; border-color: var(--p-accent); }
+.journey { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.9rem; color: var(--p-muted); }
+.journey li { display: flex; gap: var(--s-3); }
+.journey time { font: 500 0.8rem/1.6 var(--f-mono); min-width: 52px; }
+.keys { display: flex; flex-wrap: wrap; gap: var(--s-4); padding: var(--s-3) var(--s-5); border-top: 1px solid var(--p-border); font-size: 0.85rem; color: var(--p-muted); background: var(--p-surface); }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--p-text); color: #fff; padding: 12px 18px; border-radius: var(--r-md); box-shadow: var(--sh-3); font-weight: 500; z-index: 20; }
+
+/* Tokens strip */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-3); }
+.sw { border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; background: var(--surface); font: 500 0.78rem/1.4 var(--f-mono); }
+.sw i { display: block; height: 56px; }
+.sw div { padding: var(--s-2) var(--s-3); }
+.typesample { display: grid; gap: var(--s-3); margin-top: var(--s-6); }
+footer { padding-block: var(--s-8); color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="meta"><div class="wrap"><span>Rebirth Pulse · Design proposal A · Benchtop</span><span><a href="../index.html">All directions</a> · <a href="../b-subtropic/mockup.html">B Subtropic</a> · <a href="../c-blueprint/mockup.html">C Blueprint</a></span></div></div>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="#top">Calder <span>&amp;</span> Vale</a>
+    <nav class="nav" aria-label="Main"><a href="#top">Kitchens</a><a href="#top">Bathrooms</a><a href="#top">Projects</a><a href="#top">About</a><a href="#top">Reviews</a></nav>
+    <span class="phone">(07) 5550 0142</span>
+    <button class="btn ghost menu-btn" popovertarget="menu" type="button">Menu</button>
+    <a class="btn" href="#enquiry" data-start>Start your project</a>
+  </div>
+</header>
+<div id="menu" popover><a href="#top">Kitchens</a><a href="#top">Bathrooms</a><a href="#top">Projects</a><a href="#top">About</a><a href="#top">Reviews</a><a href="#enquiry">Start your project</a></div>
+
+<main class="wrap" id="top">
+  <section class="hero" aria-labelledby="h1">
+    <div>
+      <span class="label">Kitchens &amp; bathrooms · Brisbane inner suburbs</span>
+      <h1 id="h1">Rooms built to <em>outlast</em> the trends.</h1>
+      <p class="lead">Design, joinery and tiling under one licence, with a fixed price before we lift a tile.</p>
+      <div class="start">
+        <span class="label" id="start-l">What are we renovating?</span>
+        <div class="rooms" role="group" aria-labelledby="start-l">
+          <button class="room" type="button" data-room="Kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="10" width="18" height="10"/><path d="M3 14h18M8 4v6M16 4v6"/></svg>Kitchen</button>
+          <button class="room" type="button" data-room="Bathroom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V5a2 2 0 0 1 4 0"/></svg>Bathroom</button>
+          <button class="room" type="button" data-room="Kitchen + bathroom">Both</button>
+          <button class="room" type="button" data-room="Laundry">Laundry</button>
+        </div>
+      </div>
+    </div>
+    <figure class="photo" style="margin:0"><figcaption>Project photo slot · Bulimba kitchen, honed Calacatta benchtop, brushed-brass tapware</figcaption></figure>
+  </section>
+  <div class="trust"><span><b>4.9</b>from 212 Google reviews</span><span><b>15</b>years in Brisbane</span><span><b>6 yr</b>workmanship warranty</span><span><b>QBCC</b>Lic. 0000000 (sample)</span></div>
+
+  <div class="section-head"><span class="label">02</span><h2>Enquiry flow</h2></div>
+  <section class="enq" id="enquiry" aria-label="Enquiry flow mockup">
+    <div class="enq-aside">
+      <p>Four labelled stages: Project, Scope, Location, Contact. Easy questions come first and contact details come last. Choosing a room in the hero answers stage 1 and opens stage 2 here.</p>
+      <p>Answers save as you go, so a visitor who leaves can pick up where they stopped. Past stages can be clicked. Future stages can't.</p>
+    </div>
+    <div class="panel">
+      <ol class="stages" id="stages"></ol>
+      <form id="form" novalidate></form>
+    </div>
+  </section>
+
+  <div class="section-head"><span class="label">03</span><h2>Pulse dashboard: lead list</h2></div>
+  <section class="pulse" aria-label="Pulse dashboard mockup" tabindex="-1" id="pulse">
+    <div class="p-top">
+      <span class="p-brand"><i aria-hidden="true"></i>Rebirth Pulse</span>
+      <span class="p-tenant">Calder &amp; Vale</span>
+      <label class="p-search"><span class="sr" hidden>Search leads</span><input id="q" type="search" placeholder="Search name or suburb" aria-label="Search leads"><kbd>/</kbd></label>
+    </div>
+    <div class="p-body">
+      <div class="p-list">
+        <div class="p-tabs" role="group" aria-label="Filter by status" id="tabs">
+          <button type="button" data-f="open" aria-pressed="true">Needs action</button>
+          <button type="button" data-f="new" aria-pressed="false">New</button>
+          <button type="button" data-f="contacted" aria-pressed="false">Contacted</button>
+          <button type="button" data-f="quoted" aria-pressed="false">Quoted</button>
+          <button type="button" data-f="all" aria-pressed="false">All</button>
+        </div>
+        <div id="list" role="listbox" aria-label="Leads"></div>
+      </div>
+      <div class="p-detail" id="detail" aria-live="polite"></div>
+    </div>
+    <div class="keys"><span><kbd>J</kbd> <kbd>K</kbd> move</span><span><kbd>C</kbd> contacted</span><span><kbd>Q</kbd> quoted</span><span><kbd>W</kbd> won</span><span><kbd>/</kbd> search</span><span>Click the panel first to use keys</span></div>
+  </section>
+
+  <div class="section-head"><span class="label">04</span><h2>Tokens</h2></div>
+  <section aria-label="Tokens">
+    <div class="swatches">
+      <div class="sw"><i style="background:#F1F2EE"></i><div>bg · Honed stone<br>#F1F2EE</div></div>
+      <div class="sw"><i style="background:#1B2320"></i><div>text · Basalt<br>#1B2320 · 14.3:1</div></div>
+      <div class="sw"><i style="background:#4F5954"></i><div>muted<br>#4F5954 · 6.5:1</div></div>
+      <div class="sw"><i style="background:#74561C"></i><div>link · Brass deep<br>#74561C · 6.0:1</div></div>
+      <div class="sw"><i style="background:#C9A45C"></i><div>brass · decor only<br>#C9A45C</div></div>
+      <div class="sw"><i style="background:#1F2B26"></i><div>cta · Eucalypt basalt<br>#1F2B26 · 13.0:1</div></div>
+      <div class="sw"><i style="background:#276150"></i><div>pulse accent<br>#276150 · 6.7:1</div></div>
+    </div>
+    <div class="typesample">
+      <span style="font:400 3rem/1.05 var(--f-display)">Bodoni Moda, display</span>
+      <span style="font:400 1.25rem/1.6 var(--f-body)">Karla for body and UI. Scale 1.25 (major third) from 16px.</span>
+      <span style="font:500 0.9rem/1.6 var(--f-mono)">JetBrains Mono for labels, lead IDs and money · L-1042 · $72,000</span>
+    </div>
+  </section>
+  <footer>Mockup only. Business, people and numbers are fictional. Ratios checked by <code>check-contrast.mjs</code>.</footer>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="../shared/mockup.js"></script>
+<script>
+(() => {
+  const KEY = 'pulse-demo-a';
+  const steps = [
+    { t: 'Project', q: 'What are we renovating?', name: 'room', opts: [['Kitchen', 'Layout, joinery, benchtops'], ['Bathroom', 'Main or ensuite'], ['Kitchen + bathroom', 'One build, one crew'], ['Laundry', 'Often paired with a bathroom']] },
+    { t: 'Scope', q: 'Budget and timing', groups: [
+      { name: 'budget', label: 'Budget range', opts: [['$25–40k'], ['$40–60k'], ['$60–90k'], ['$90k+']] },
+      { name: 'time', label: 'When would you like to start?', opts: [['ASAP'], ['In 1–3 months'], ['In 3–6 months'], ['Just planning']] } ] },
+    { t: 'Location', q: 'Where is the home?', fields: [{ id: 'suburb', label: 'Suburb', ac: 'address-level2', ph: 'e.g. Paddington', req: true, err: 'Enter your suburb so we can check we cover it.' }, { id: 'postcode', label: 'Postcode', ac: 'postal-code', im: 'numeric', pat: '4[0-9]{3}', err: 'Queensland postcodes start with 4, like 4064.' }] },
+    { t: 'Contact', q: 'How should we reach you?', fields: [{ id: 'name', label: 'Your name', ac: 'name', req: true, err: 'Enter your name.' }, { id: 'tel', label: 'Mobile', ac: 'tel', type: 'tel', im: 'tel', req: true, pat: '0[0-9 ]{9,11}', err: 'Enter a mobile like 0400 000 000.' }, { id: 'email', label: 'Email', ac: 'email', type: 'email', req: true, err: 'Enter an email like name@example.com.' }] },
+  ];
+  let state = { step: 0, data: {} };
+  try { state = JSON.parse(localStorage.getItem(KEY)) || state; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+  const form = document.getElementById('form'), stages = document.getElementById('stages');
+  const swap = (fn) => (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) ? document.startViewTransition(fn) : fn();
+  const opt = (name, [v, sub]) => `<label class="choice"><input type="radio" name="${name}" value="${v}" ${state.data[name] === v ? 'checked' : ''} required><span>${v}${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+  const field = (f) => `<div class="field"><label for="${f.id}">${f.label}${f.req ? '' : ' <span class="hint">(optional)</span>'}</label><input id="${f.id}" name="${f.id}" type="${f.type || 'text'}" autocomplete="${f.ac}" ${f.im ? `inputmode="${f.im}"` : ''} ${f.pat ? `pattern="${f.pat}"` : ''} ${f.req ? 'required' : ''} placeholder="${f.ph || ''}" value="${state.data[f.id] || ''}"><span class="err">${f.err}</span></div>`;
+  function render() {
+    stages.innerHTML = steps.map((s, i) => `<li ${i === state.step ? 'aria-current="step"' : ''} class="${i < state.step ? 'done' : ''}">${i < state.step ? `<button type="button" data-go="${i}">` : ''}<span class="n">Step ${i + 1} of 4</span><span class="t">${s.t}</span>${i < state.step ? '</button>' : ''}</li>`).join('');
+    if (state.step === 4) { form.innerHTML = `<div class="step done-state"><span class="label">Enquiry sent</span><h3>Thanks ${state.data.name || ''}. Mara will call you within one business day.</h3><p class="hint">A copy is on its way to ${state.data.email || 'your inbox'}. Reference L-1043.</p><div><button class="btn ghost" type="button" id="reset">Start a new enquiry</button></div></div>`; document.getElementById('reset').onclick = () => { state = { step: 0, data: {} }; save(); swap(render); }; return; }
+    const s = steps[state.step];
+    let body = '';
+    if (s.opts) body = `<fieldset style="border:0;padding:0;margin:0"><legend class="sr" hidden>${s.q}</legend><div class="choices">${s.opts.map((o) => opt(s.name, o)).join('')}</div></fieldset>`;
+    if (s.groups) body = s.groups.map((g) => `<fieldset style="border:0;padding:0;margin:0;display:grid;gap:12px"><legend class="field" style="font-weight:700;padding:0;margin-bottom:12px">${g.label}</legend><div class="choices">${g.opts.map((o) => opt(g.name, o)).join('')}</div></fieldset>`).join('');
+    if (s.fields) body = `<div class="row">${s.fields.map(field).join('')}</div>`;
+    if (state.step === 3) body += `<p class="consent">We use these details only to respond to this enquiry and, if you go ahead, to plan your project. See our privacy policy for how we store them and how to ask for access or correction. Pages you viewed on this site are sent with your enquiry so we can understand what you're after.</p><input type="text" name="company" tabindex="-1" autocomplete="off" hidden>`;
+    form.innerHTML = `<div class="step"><h3>${s.q}</h3>${body}<div class="actions"><span class="saved">${Object.keys(state.data).length ? 'Progress saved on this device' : 'Takes about a minute'}</span><div style="display:flex;gap:8px">${state.step ? '<button class="btn ghost" type="button" id="back">Back</button>' : ''}<button class="btn" type="submit">${state.step === 3 ? 'Send enquiry' : 'Continue'}</button></div></div></div>`;
+    const back = document.getElementById('back'); if (back) back.onclick = () => { state.step--; save(); swap(render); };
+  }
+  stages.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { state.step = +b.dataset.go; save(); swap(render); } });
+  form.addEventListener('input', () => { new FormData(form).forEach((v, k) => { if (k !== 'company') state.data[k] = v; }); save(); });
+  form.addEventListener('change', (e) => { if (e.target.type === 'radio' && steps[state.step].opts) { state.data[e.target.name] = e.target.value; state.step++; save(); swap(render); } });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!form.checkValidity()) { form.querySelectorAll('input').forEach((i) => i.checkValidity() || i.dispatchEvent(new Event('blur'))); const bad = form.querySelector(':invalid'); if (bad) { bad.focus(); form.reportValidity(); } return; }
+    new FormData(form).forEach((v, k) => { if (k !== 'company') state.data[k] = v; });
+    state.step++; save(); swap(render);
+  });
+  document.querySelectorAll('[data-room]').forEach((b) => b.addEventListener('click', () => { state.data.room = b.dataset.room; state.step = Math.max(state.step, 1); save(); render(); document.getElementById('enquiry').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }));
+  render();
+
+  // Dashboard
+  let f = 'open';
+  const q = document.getElementById('q');
+  const badge = (l) => `<span class="badge b-${l.status}">${PULSE_STATUS[l.status]}</span>` + (pulseOverdue(l) ? ' <span class="badge b-overdue">Over 24h</span>' : '');
+  const detail = document.getElementById('detail');
+  const list = pulseList({
+    listEl: document.getElementById('list'), searchEl: q, scope: document.getElementById('pulse'),
+    toast: pulseToaster(document.getElementById('toast')),
+    filter: (l) => (f === 'all' || (f === 'open' ? ['new', 'contacted'].includes(l.status) : l.status === f)) && (!q.value || (l.name + l.suburb).toLowerCase().includes(q.value.toLowerCase())),
+    render: (l, sel) => `<div class="lead" role="option" data-id="${l.id}" aria-selected="${sel}"><span class="nm">${l.name}</span><span class="age">${pulseAge(l.age)} ago</span><span class="sub">${l.job} · ${l.suburb}</span><span class="val">${l.budget}</span><span style="grid-column:1/-1;margin-top:6px">${badge(l)}</span></div>`,
+    onSelect: (l) => { detail.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="label" style="color:var(--p-muted)">${l.id}</span><h3>${l.name}</h3><div style="margin-top:6px">${badge(l)}</div></div><div class="quick"><button class="qbtn primary" type="button" data-q="contacted">Call 0491 570 156</button><button class="qbtn" type="button" data-q="contacted">Mark contacted <kbd>C</kbd></button><button class="qbtn" type="button" data-q="quoted">Quote sent <kbd>Q</kbd></button></div></div><dl class="facts"><div><dt>Project</dt><dd>${l.job}</dd></div><div><dt>Budget</dt><dd>${l.budget}</dd></div><div><dt>Start</dt><dd>${l.time}</dd></div><div><dt>Suburb</dt><dd>${l.suburb}</dd></div></dl><div><span class="label" style="color:var(--p-muted)">How they found you</span><ul class="journey" style="margin-top:10px"><li><time>Visit 1</time>${l.source}</li><li><time>${l.pages} pages</time>Viewed Kitchens, 2 projects, Reviews</li><li><time>${pulseAge(l.age)}</time>Sent enquiry from the homepage</li></ul></div>`; detail.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { document.getElementById('pulse').dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.q[0], bubbles: true })); }); },
+  });
+  q.addEventListener('input', list.redraw);
+  document.getElementById('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; f = b.dataset.f; document.querySelectorAll('#tabs button').forEach((x) => x.setAttribute('aria-pressed', x === b)); list.redraw(); });
+})();
+</script>
+</body>
+</html>
