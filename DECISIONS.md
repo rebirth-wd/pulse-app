@@ -1,8 +1,42 @@
 # Decisions
 
-Running log of agreed decisions. Newest last. RESEARCH.md §9 holds the Phase 1 decisions awaiting approval.
+Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEARCH.md).
 
-| # | Date | Decision | Source |
+## 2026-11-29 · Phase 2 (Design)
+
+| # | Area | Decision | Why (short) |
 |---|---|---|---|
-| D-001 | 2026-11-28 | The demo client site (rebirth-wd/dummy) is built with **Astro 7** and hosted on **Cloudflare Workers** (static assets), not Cloudflare Pages. Design-system components and mockups must stay framework-agnostic HTML/CSS so they port into Astro 7 components. | Alex, project chat |
-| D-002 | 2026-11-29 | Universal design direction is **B · Subtropic** (`design/proposals/b-subtropic/`): its tokens, navigation (floating pill nav, Cmd+K palette, mobile dock), one-question enquiry flow with ballpark price range, and card-list Pulse dashboard become `packages/design-system`. The ballpark range needs per-tenant price bands in Pulse (added to V1 scope). | Alex, project thread |
+| D14 | Design direction | **B · Subtropic** (`design/proposals/b-subtropic/`) becomes the universal design system in `packages/design-system`: its tokens, navigation (floating pill nav, Cmd+K palette, mobile dock), one-question enquiry flow with ballpark price range, and card-list Pulse dashboard. The ballpark range needs per-tenant price bands in Pulse (added to V1 scope). | Picked by Alex |
+
+## 2026-11-28 · Site platform
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D13 | Demo site | Built with **Astro 7**, hosted on **Cloudflare Workers** (static assets), not Cloudflare Pages. Design-system components stay framework-agnostic HTML/CSS so they port into Astro 7 components. | Set by Alex |
+
+## 2026-11-28 · Phase 1 (Research)
+
+Approved by the coordinator under Alex's delegation. Every item matches the recommendation in RESEARCH.md §9.
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D1 | Database | Neon Free, Sydney (`aws-ap-southeast-2`), one project per environment, one branch per PR | Clean Hyperdrive path on Free, no 1-week pause, branching and 6 h restore included |
+| D2 | Tenant isolation | Postgres RLS (`ENABLE` + `FORCE`), a transaction-local `app.tenant_id` set only in `withTenant()` in `packages/db`, explicit `tenant_id` filters, a non-owner app role without BYPASSRLS | Hyperdrive pools in transaction mode, so session state is unsafe. RLS backstops app bugs. |
+| D3 | ORM | Drizzle + drizzle-kit, `pg` driver over Hyperdrive | Cloudflare's recommended pairing. SQL migrations kept in git. |
+| D4 | Monorepo | pnpm workspaces + Turborepo + Changesets + tsup. API router: Hono. | Turborepo's documented publishing path |
+| D5 | Package registry | npmjs public scope `@rebirth-wd` (overrides the brief's GitHub Packages default) | GitHub Packages needs a classic PAT even for public installs. The repo is already public. |
+| D6 | Widget | `<pulse-enquiry>` custom element with an open Shadow DOM. A light-DOM `<form>` fallback posts to the site's own endpoint. Versioned CDN build served from the API Worker. | Best UX and performance. Still reaches the business if the API is down. |
+| D7 | Dashboard | Vite + React SPA on Workers static assets. Clerk Organization = tenant. | No SSR inside the 10 ms CPU limit |
+| D8 | Hosting | Site and dashboard on Workers static assets | Static asset requests are free and unlimited |
+| D9 | Tracking | Journey kept in the browser and attached to the enquiry on submit. No per-page-view DB writes. | Protects the Neon CU-hours and Queues budgets. First-party only. |
+| D10 | Cron and queues | One `*/15 * * * *` cron dispatching module jobs. Queues used for email jobs only. | 5 crons per account, 10k queue ops per day |
+| D11 | Email sender | One Pulse sending domain, with `reply-to` set to the business | Resend Free allows 3 domains |
+| D12 | Repo visibility | rebirth-pulse stays public | Free Actions, consistent with D5 |
+
+Open VERIFY items (owner phase in brackets):
+- Hyperdrive idle connections vs Neon suspend, and CU-hours [P5]
+- R2 free quota for nightly `pg_dump` [P3]
+- npm trusted publishing and provenance [P3]
+- Hono bundle size and CPU [P3]
+- Turnstile inside Shadow DOM [P5]
+- Live tradie-marketplace flows [P2]
