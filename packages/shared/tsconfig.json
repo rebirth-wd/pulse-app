@@ -1,0 +1,1 @@
+{ "extends": "@rebirth-wd/tsconfig/base.json", "include": ["src"] }

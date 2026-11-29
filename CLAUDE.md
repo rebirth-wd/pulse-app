@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: the monorepo is scaffolded in Phase 3. Until then the layout and commands below are the target, not yet runnable.
+> Status: scaffolded in Phase 3. Every package builds, lints, typechecks and tests. `apps/*`, `packages/shared`, `packages/widget` and `packages/db` are skeletons until Phases 5 and 6.
 
 ## Layout
 
@@ -35,9 +35,26 @@ pnpm test
 pnpm build
 pnpm --filter @rebirth-wd/<pkg> <script>   # one package
 pnpm changeset                             # every change to a published package
+pnpm changeset --empty                     # PR touches no published package behaviour
+pnpm --filter @rebirth-wd/api dev          # wrangler dev, localhost:8787
+pnpm --filter @rebirth-wd/dashboard dev    # vite, localhost:5173
 ```
 
-CI runs lint, typecheck and test on every PR. A PR that changes a published package without a changeset fails review.
+Node 22.12+ (CI uses 24). TypeScript is pinned `~6.0`: typescript-eslint does not support TS 7 yet. Allow new native build scripts in `pnpm-workspace.yaml` `onlyBuiltDependencies`.
+
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, test, build and `changeset status` on every PR. A PR without a changeset fails CI.
+
+## Releasing
+
+- `.github/workflows/release.yml` runs on every push to `main` and publishes each package whose `package.json` version is not on npm yet (`changeset publish`, with provenance). It skips cleanly when the `NPM_TOKEN` secret is missing.
+- To release: add changesets in feature PRs, then a PR that runs `pnpm changeset version` (bumps versions and CHANGELOGs). Merging it publishes.
+- Published today: `@rebirth-wd/design-system`. `shared` and `pulse-widget` are `"private": true` until their Phase 5 APIs exist; remove `private` and add `publishConfig` then.
+
+## Design system (packages/design-system)
+
+- `src/tokens.ts` is the single source of truth. `pnpm build` generates `dist/tokens.css` (`--ds-*` variables), `dist/tailwind.css` (Tailwind v4 `@theme inline`), `dist/components.css`, `dist/styles.css`.
+- Theme layers: `:root` / `[data-theme="site"]` = client brand (clients override in `@layer ds.brand`), `[data-theme="pulse"]` = Rebirth Pulse brand.
+- Tests check every colour pair against WCAG contrast, that tokens match `design/proposals/b-subtropic/tokens.json`, and that components use only defined tokens, no raw colours, and drop all motion under reduced motion. Changing a token value or renaming a class is a breaking change.
 
 ## Feature modules
 

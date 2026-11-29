@@ -1,0 +1,26 @@
+{
+  "name": "@rebirth-wd/pulse-widget",
+  "version": "0.0.0",
+  "private": true,
+  "description": "<pulse-enquiry> custom element (open Shadow DOM) with light-DOM form fallback.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": { "@rebirth-wd/shared": "workspace:^" },
+  "devDependencies": {
+    "@rebirth-wd/eslint-config": "workspace:*",
+    "@rebirth-wd/tsconfig": "workspace:*",
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "happy-dom": "^21.0.4",
+    "tsup": "^9.0.0"
+  }
+}
