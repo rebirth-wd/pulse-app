@@ -68,15 +68,36 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1795989000000,
-      "tag": "0009_phase1_features",
+      "when": 1795987862705,
+      "tag": "0009_tenant_add_site",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "7",
-      "when": 1795989000600,
-      "tag": "0010_phase1_features_rls",
+      "when": 1795989877237,
+      "tag": "0010_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795989878237,
+      "tag": "0011_analytics_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795990449676,
+      "tag": "0012_phase1_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795990450162,
+      "tag": "0013_phase1_features_rls",
       "breakpoints": true
     }
   ]

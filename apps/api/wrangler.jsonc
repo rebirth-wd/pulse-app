@@ -36,6 +36,9 @@
     "BILLING_PRICES_AUD": "leads:29,site:59,pro:99",
     // D40: Stripe Tax Rate id for GST (10%, inclusive). Empty = not GST-registered: no GST line, no ABN collection.
     "BILLING_GST_TAX_RATE_ID": "",
+    // D37: the Cloudflare account whose Web Analytics sites can be connected (public id). Empty = Cloudflare
+    // analytics off. Also needs the secret CF_ANALYTICS_API_TOKEN (Account Analytics: Read).
+    "CF_ANALYTICS_ACCOUNT_ID": "",
     // Phase 1 features. OpenRouter model for suggested replies when a client has none set. A free model: an
     // OpenRouter key with no credit works and nothing is billed. Check the id is still listed before relying on it.
     "AI_MODEL_DEFAULT": "meta-llama/llama-3.3-70b-instruct:free",
@@ -45,7 +48,8 @@
     // the provider's secrets. Until then the operator console shows SMS as "Not configured" and refuses to enable it.
   }
   // Secrets (wrangler secret put, set by the deploy workflow): RESEND_API_KEY, UNSUBSCRIBE_SECRET, TURNSTILE_SECRET_KEY (optional),
-  // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (only needed once BILLING_MODE is not "off").
+  // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (only needed once BILLING_MODE is not "off"),
+  // GA4_SERVICE_ACCOUNT_JSON and CF_ANALYTICS_API_TOKEN (D37, optional: each switches one analytics provider on).
   // Phase 1 features: SETTINGS_ENCRYPTION_KEY (made once by the deploy workflow), OPENROUTER_API_KEY (optional),
   // and for SMS later SMS_ACCOUNT, SMS_API_KEY, SMS_WEBHOOK_SECRET.
 }

@@ -1,5 +1,6 @@
 import type { ModuleKey } from "@rebirth-wd/shared";
 import type { ComponentType } from "react";
+import { Analytics } from "./analytics/Analytics";
 import { Billing } from "./billing/Billing";
 import { Inbox } from "./inbox/Inbox";
 import { Settings } from "./settings/Settings";
@@ -14,10 +15,13 @@ export interface Feature {
   component: ComponentType;
   /** The plan module this page belongs to (D33). Without it the shell shows an upgrade card instead of the page. */
   requires?: ModuleKey;
+  /** The page works on a connected website. Until the business has one, the shell shows "Add your website" (D42). */
+  needsSite?: boolean;
 }
 
 export const features: Feature[] = [
-  { path: "/", label: "Leads", component: Inbox, requires: "enquiries" },
-  { path: "/settings", label: "Settings", component: Settings, requires: "enquiries" },
+  { path: "/", label: "Leads", component: Inbox, requires: "enquiries", needsSite: true },
+  { path: "/analytics", label: "Analytics", component: Analytics, requires: "analytics" },
+  { path: "/settings", label: "Settings", component: Settings, requires: "enquiries", needsSite: true },
   { path: "/billing", label: "Plan", component: Billing },
 ];

@@ -10,6 +10,7 @@ import type {
   EnquiryListQuery,
   EnquiryNote,
   EnquiryUpdate,
+  SiteCreate,
 } from "./dashboard";
 import type {
   LinkOrgBody,
@@ -36,6 +37,7 @@ import type {
   TenantFeatures,
   TenantSettingsUpdate,
 } from "./features";
+import type { AnalyticsOverview, AnalyticsReport, AnalyticsSource, AnalyticsSourceCreate } from "./analytics";
 import type { BillingOverview, BillingRedirect, ModuleKey, OnboardingPlans, PaidPlanId, PlanId } from "./plans";
 
 export class PulseApiError extends Error {
@@ -81,11 +83,20 @@ export interface DashboardClient {
   updateEnquiry(id: string, patch: EnquiryUpdate): Promise<DashboardEnquiry>;
   addNote(id: string, body: string): Promise<EnquiryNote>;
   updateFormConfig(siteId: string, config: SiteFormConfig): Promise<DashboardSite>;
+  /** Add your website (D42): a new site with its key and a starter form. Org admins only. */
+  createSite(body: SiteCreate): Promise<DashboardSite>;
   billing(): Promise<BillingOverview>;
   /** Starts Stripe Checkout for a paid plan. Send the browser to the returned URL. */
   checkout(plan: PaidPlanId): Promise<BillingRedirect>;
   /** Opens the Stripe Customer Portal (change plan, card, cancel, invoices). */
   billingPortal(): Promise<BillingRedirect>;
+  /** Connected analytics sources and which providers this deployment can read. */
+  analytics(): Promise<AnalyticsOverview>;
+  analyticsReport(sourceId: string, days: number): Promise<AnalyticsReport>;
+  addAnalyticsSource(body: AnalyticsSourceCreate): Promise<AnalyticsSource>;
+  /** Pulls the newest day again, for after access was fixed at the provider. At most once a minute. */
+  syncAnalyticsSource(sourceId: string): Promise<AnalyticsSource>;
+  removeAnalyticsSource(sourceId: string): Promise<void>;
 }
 
 /** Dashboard client. `getToken` returns the current Clerk session token (or null when signed out). */
@@ -119,9 +130,15 @@ export function createDashboardClient(
     updateEnquiry: (id, patch) => call(`/enquiries/${encodeURIComponent(id)}`, json("PATCH", patch)),
     addNote: (id, body) => call(`/enquiries/${encodeURIComponent(id)}/notes`, json("POST", { body })),
     updateFormConfig: (siteId, config) => call(`/sites/${encodeURIComponent(siteId)}/form-config`, json("PUT", config)),
+    createSite: (body) => call("/sites", json("POST", body)),
     billing: () => call("/billing"),
     checkout: (plan) => call("/billing/checkout", json("POST", { plan })),
     billingPortal: () => call("/billing/portal", { method: "POST" }),
+    analytics: () => call("/analytics"),
+    analyticsReport: (sourceId, days) => call(`/analytics/sources/${encodeURIComponent(sourceId)}/report?days=${days}`),
+    addAnalyticsSource: (body) => call("/analytics/sources", json("POST", body)),
+    syncAnalyticsSource: (sourceId) => call(`/analytics/sources/${encodeURIComponent(sourceId)}/sync`, { method: "POST" }),
+    removeAnalyticsSource: (sourceId) => call(`/analytics/sources/${encodeURIComponent(sourceId)}`, { method: "DELETE" }),
   };
 }
 

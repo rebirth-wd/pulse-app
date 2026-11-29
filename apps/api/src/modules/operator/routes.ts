@@ -18,7 +18,7 @@ import {
 } from "@rebirth-wd/shared";
 import type { Context } from "hono";
 import type { AppEnv, PulseModule } from "../../types";
-import { makeSiteKey, STARTER_FORM, starterConsent } from "./starter";
+import { makeSiteKey, STARTER_FORM, starterConsent } from "../../lib/starter";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);

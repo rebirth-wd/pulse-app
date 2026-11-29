@@ -212,6 +212,8 @@ export function describeAudit(action: string, detail: Record<string, unknown>, t
       return `Switched ${FEATURE_LABELS[detail.feature as FeatureKey] ?? String(detail.feature ?? "a feature")} ${action === "feature_on" ? "on" : "off"} for ${tenant}`;
     case "settings":
       return `Saved email and AI settings for ${tenant}${detail.resendKey === "set" ? " (new Resend key)" : detail.resendKey === "clear" ? " (Resend key removed)" : ""}`;
+    case "add_site":
+      return `${tenant} added its website${detail.name ? ` (${String(detail.name)})` : ""}`;
     case "self_signup":
       return `${String(detail.name ?? tenant)} signed up on the Free plan`;
     default:

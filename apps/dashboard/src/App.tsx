@@ -1,11 +1,12 @@
 import { PulseApiError } from "@rebirth-wd/shared";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useAuthAdapter } from "./auth/context";
 import { Locked } from "./features/billing/Locked";
 import { PaymentBanner } from "./features/billing/PaymentBanner";
 import { features } from "./features/registry";
+import { AddWebsite } from "./features/site-setup/AddWebsite";
 import { enabled, toggledPages } from "./features/toggled";
-import { ApiContext, ExtraClientsContext, MeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
+import { ApiContext, ExtraClientsContext, MeContext, ReloadMeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
 import { LinkBusiness, NotActive } from "./features/link/LinkBusiness";
 import { OperatorApp } from "./features/operator/Operator";
 import { OperatorLink } from "./features/operator/OperatorLink";
@@ -78,7 +79,9 @@ function Business() {
   }
   return (
     <MeContext.Provider value={me.data!}>
-      <Shell />
+      <ReloadMeContext.Provider value={me.reload}>
+        <Shell />
+      </ReloadMeContext.Provider>
     </MeContext.Provider>
   );
 }
@@ -92,6 +95,15 @@ function Shell() {
   const nav = [...features.filter((f) => f.path !== "/billing"), ...extraPages, ...features.filter((f) => f.path === "/billing")];
   const feature = features.find((f) => f.path === path);
   const Page = feature?.component ?? extraPages.find((f) => f.path === path)?.component;
+  // A plan without the lead inbox opens on the first page it does include. Leads stays in the menu and
+  // explains itself when pressed.
+  useEffect(() => {
+    const has = (f: (typeof features)[number]) => !f.requires || me.entitlements.modules.includes(f.requires);
+    const home = features.find((f) => f.path === "/");
+    const first = features.find((f) => f.requires && has(f));
+    // Runs once, when the business shell first opens.
+    if (location.pathname === "/" && !location.search && home && !has(home) && first) navigate(first.path, { replace: true });
+  }, []);
   return (
     <>
       <a className="ds-skip-link" href="#main">
@@ -134,6 +146,8 @@ function Shell() {
         <PaymentBanner />
         {feature?.requires && !me.entitlements.modules.includes(feature.requires) ? (
           <Locked module={feature.requires} label={feature.label} />
+        ) : feature?.needsSite && me.sites.length === 0 ? (
+          <AddWebsite />
         ) : Page ? (
           <Page />
         ) : (

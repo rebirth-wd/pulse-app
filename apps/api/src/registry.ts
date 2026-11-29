@@ -1,3 +1,4 @@
+import { analytics } from "./modules/analytics/routes";
 import { attribution } from "./modules/attribution/routes";
 import { account } from "./modules/account/routes";
 import { billing } from "./modules/billing/routes";
@@ -9,6 +10,7 @@ import { inbox } from "./modules/inbox/routes";
 import { instantResponse } from "./modules/instant-response/routes";
 import { linkRequests } from "./modules/link-requests/routes";
 import { operator } from "./modules/operator/routes";
+import { sites } from "./modules/sites/routes";
 import { signup } from "./modules/signup/routes";
 import { sms } from "./modules/sms/routes";
 import { tenantFeaturesModule } from "./modules/tenant-features/routes";
@@ -18,7 +20,7 @@ import { widgetConfig } from "./modules/widget-config/routes";
 import type { PulseModule } from "./types";
 
 /** The only place modules register routes, queue handlers and cron jobs. One line per module. */
-export const modules: PulseModule[] = [health, widgetConfig, enquiries, notifications, unsubscribe, followups, inbox, account, linkRequests, operator, billing, signup,
+export const modules: PulseModule[] = [health, widgetConfig, enquiries, notifications, unsubscribe, followups, inbox, account, linkRequests, operator, billing, signup, sites, analytics,
   // Phase 1 prototype: each is off for every business until the operator switches it on (tenant-features).
   tenantFeaturesModule, instantResponse, attribution, consent, sms,
 ];

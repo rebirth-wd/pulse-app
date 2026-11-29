@@ -6,6 +6,7 @@
 export * from "./core";
 export * from "./dashboard";
 export * from "./plans";
+export * from "./analytics";
 export * from "./operator";
 export * from "./features";
 export {

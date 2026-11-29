@@ -120,6 +120,12 @@ export function ChoosePlan({ onStarted, disabled }: { onStarted(): void; disable
               </>
             ) : null}
             .
+            {import.meta.env.VITE_TERMS_URL ? (
+              <>
+                {" "}
+                You also agree to our <a href={import.meta.env.VITE_TERMS_URL}>terms of service</a>.
+              </>
+            ) : null}
           </p>
         </>
       )}

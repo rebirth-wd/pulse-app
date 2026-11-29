@@ -134,7 +134,7 @@ test("every feature is off by default: nothing of it shows or runs", async ({ br
     if (/\/v1\/dashboard\/(instant-response|attribution|sms)\//.test(r.url())) featureCalls.push(r.url());
   });
   await biz.goto(DASHBOARD);
-  await expect(biz.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Leads", "Settings", "Plan"]);
+  await expect(biz.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Leads", "Analytics", "Settings", "Plan"]);
   await expect(biz.getByRole("list", { name: /leads/ })).toContainText("Quiet Lead");
   await expect(biz.locator("[data-feature]")).toHaveCount(0);
   await biz.goto(`${DASHBOARD}/?lead=${quietLead}`);
@@ -301,7 +301,7 @@ test("an enquiry gets a suggested reply that is held until the owner approves it
 
   // The response clock and the sources report, which only exist because the features are on.
   await biz.goto(DASHBOARD);
-  await expect(biz.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Leads", "Settings", "Sources", "Plan"]);
+  await expect(biz.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Leads", "Analytics", "Settings", "Sources", "Plan"]);
   await expect(biz.getByTestId("response-clock")).toContainText("1 replied");
   await biz.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sources" }).click();
   await expect(biz.getByRole("row", { name: /Google ads/ })).toBeVisible();

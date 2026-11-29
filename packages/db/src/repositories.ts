@@ -4,6 +4,7 @@
  * `tenant_id` explicitly (D2): RLS is the backstop, not the only guard.
  */
 import { and, asc, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { analyticsRepos } from "./analytics";
 import type { ModuleKeyValue } from "./billing";
 import { toDb, type Db, type PgClient } from "./client";
 import { featureRepos, type FeatureKeyValue } from "./features";
@@ -55,6 +56,7 @@ export function tenantRepos(db: Db, tenantId: string) {
   return {
     ...featureRepos(db, tenantId),
     tenantId,
+    analytics: analyticsRepos(db, tenantId),
     tenant: {
       async get(): Promise<TenantRow | undefined> {
         const [row] = await db.select().from(tenants).where(eq(tenants.id, tenantId));
