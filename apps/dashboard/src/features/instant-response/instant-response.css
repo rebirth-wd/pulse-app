@@ -1,0 +1,4 @@
+/* Instant response: the reply panel in the lead drawer. --ds-* tokens only. */
+.pulse-reply { padding: var(--ds-space-4); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-md); background: var(--ds-color-surface-alt); }
+.pulse-reply > *, .pulse-reply form > * { margin: 0; }
+.pulse-reply textarea { resize: vertical; min-block-size: 10rem; }

@@ -4,6 +4,7 @@ import { useAuthAdapter } from "./auth/context";
 import { Locked } from "./features/billing/Locked";
 import { PaymentBanner } from "./features/billing/PaymentBanner";
 import { features } from "./features/registry";
+import { enabled, toggledPages } from "./features/toggled";
 import { ApiContext, ExtraClientsContext, MeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
 import { LinkBusiness, NotActive } from "./features/link/LinkBusiness";
 import { OperatorApp } from "./features/operator/Operator";
@@ -86,8 +87,11 @@ function Shell() {
   const auth = useAuthAdapter();
   const me = useMe();
   const { path } = useLocation();
+  // Pages of per-client features appear only for a business the operator switched them on for.
+  const extraPages = enabled(toggledPages, me.features);
+  const nav = [...features.filter((f) => f.path !== "/billing"), ...extraPages, ...features.filter((f) => f.path === "/billing")];
   const feature = features.find((f) => f.path === path);
-  const Page = feature?.component;
+  const Page = feature?.component ?? extraPages.find((f) => f.path === path)?.component;
   return (
     <>
       <a className="ds-skip-link" href="#main">
@@ -107,7 +111,7 @@ function Shell() {
         </a>
         <span className="ds-app-bar__tenant">{me.tenant.name}</span>
         <nav className="ds-app-bar__nav ds-segmented" aria-label="Main">
-          {features.map((f) => (
+          {nav.map((f) => (
             <a
               key={f.path}
               href={f.path}

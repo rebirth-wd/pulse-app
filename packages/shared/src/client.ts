@@ -29,7 +29,6 @@ import type {
   EnquiryAttributionState,
   FeatureKey,
   MonthlyReportQueued,
-  ReplyDraft,
   ReplyDraftSend,
   ReplyDraftState,
   ResponseClock,
@@ -239,8 +238,8 @@ export function createOnboardingClient(
 export interface FeatureClient {
   replyDraft(enquiryId: string): Promise<ReplyDraftState>;
   /** Owner approval: sends the (possibly edited) reply to the enquirer. Never called automatically. */
-  sendReplyDraft(enquiryId: string, text: ReplyDraftSend): Promise<ReplyDraft>;
-  discardReplyDraft(enquiryId: string): Promise<ReplyDraft>;
+  sendReplyDraft(enquiryId: string, text: ReplyDraftSend): Promise<ReplyDraftState>;
+  discardReplyDraft(enquiryId: string): Promise<ReplyDraftState>;
   responseClock(): Promise<ResponseClock>;
   sources(days?: number): Promise<SourcesReport>;
   enquiryAttribution(enquiryId: string): Promise<EnquiryAttributionState>;

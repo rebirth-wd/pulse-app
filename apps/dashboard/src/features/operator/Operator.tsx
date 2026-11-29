@@ -1,4 +1,4 @@
-import { ClerkOrgId, MODULE_LABELS, PLANS, PulseApiError, TenantCreate, type LinkRequest, type ModuleKey, type OperatorTenant, type PlanId, type TenantCreated } from "@rebirth-wd/shared";
+import { ClerkOrgId, FEATURE_LABELS, MODULE_LABELS, PLANS, PulseApiError, TenantCreate, type FeatureKey, type LinkRequest, type ModuleKey, type OperatorTenant, type PlanId, type TenantCreated } from "@rebirth-wd/shared";
 import { useId, useRef, useState, type ChangeEvent, type ComponentType, type FormEvent } from "react";
 import { useAuthAdapter } from "../../auth/context";
 import { useAsync, useExtraClients } from "../../lib/api";
@@ -7,6 +7,7 @@ import { formatDateTime, timeAgo } from "../../lib/format";
 import { navigate } from "../../lib/router";
 import { useToast } from "../../lib/toast";
 import { Bell, useNotifications } from "./Bell";
+import { FeaturesPanel } from "../tenant-features/FeaturesPanel";
 import { PlanEditor, planSummary } from "./PlanEditor";
 
 const ERRORS: Record<string, string> = {
@@ -206,6 +207,11 @@ export function describeAudit(action: string, detail: Record<string, unknown>, t
       const what = MODULE_LABELS[detail.module as ModuleKey] ?? String(detail.module ?? "a feature");
       return detail.mode === "grant" ? `Switched ${what} on for ${tenant}` : detail.mode === "revoke" ? `Switched ${what} off for ${tenant}` : `${what} follows the plan again for ${tenant}`;
     }
+    case "feature_on":
+    case "feature_off":
+      return `Switched ${FEATURE_LABELS[detail.feature as FeatureKey] ?? String(detail.feature ?? "a feature")} ${action === "feature_on" ? "on" : "off"} for ${tenant}`;
+    case "settings":
+      return `Saved email and AI settings for ${tenant}${detail.resendKey === "set" ? " (new Resend key)" : detail.resendKey === "clear" ? " (Resend key removed)" : ""}`;
     case "self_signup":
       return `${String(detail.name ?? tenant)} signed up on the Free plan`;
     default:
@@ -297,6 +303,7 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [editingPlan, setEditingPlan] = useState(false);
+  const [editingFeatures, setEditingFeatures] = useState(false);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const codeId = useId();
@@ -370,6 +377,7 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
             onModule={(module, mode) => void run(() => operator.setModule(t.id, module, mode), `${MODULE_LABELS[module]} updated for ${t.name}`)}
           />
         ) : null}
+        {editingFeatures ? <FeaturesPanel tenant={t} onClose={() => setEditingFeatures(false)} onChanged={onDone} /> : null}
         {pasting ? (
           <form className="pulse-row" onSubmit={submitCode} noValidate>
             <label className="ds-visually-hidden" htmlFor={codeId}>
@@ -431,6 +439,11 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
         {!editingPlan ? (
           <button type="button" className="ds-action" disabled={busy} onClick={() => setEditingPlan(true)}>
             Plan<span className="ds-visually-hidden"> for {t.name}</span>
+          </button>
+        ) : null}
+        {!editingFeatures ? (
+          <button type="button" className="ds-action" disabled={busy} onClick={() => setEditingFeatures(true)}>
+            Features<span className="ds-visually-hidden"> and settings for {t.name}</span>
           </button>
         ) : null}
         {!pasting ? (
