@@ -5,7 +5,8 @@
 //
 // It makes sure these exist in the Stripe account the key belongs to:
 //   1. one Product and one monthly AUD Price per plan that is on sale, found by lookup key (pulse_<plan>_monthly)
-//   2. a Customer Portal configuration (card update, invoices, cancel at period end)
+//   2. a Customer Portal configuration (card update, invoices, cancel at period end, and switching
+//      between plans once two or more are on sale)
 //   3. the webhook endpoint <api-url>/v1/billing/stripe/webhook for the three subscription events
 //   4. with --gst: a fixed "GST 10% inclusive" tax rate (only for a GST-registered seller, D40)
 //
@@ -99,24 +100,44 @@ export async function sync(o) {
   }
 
   // 2. Customer Portal. Ours is found by its metadata tag; the Worker passes its id, so no Dashboard step is needed.
+  // With two or more plans on sale the portal also lets a business switch between them (prorated). The price ids
+  // it may switch between are kept in metadata, so the configuration is only updated when that list changes.
+  const switchable = o.plans.length >= 2 ? o.plans.map((p) => [`pulse_${p.id}`, result.prices[p.id]]) : [];
+  const fingerprint = switchable.map(([, price]) => price).join(",");
+  const features = [
+    ["features[invoice_history][enabled]", "true"],
+    ["features[payment_method_update][enabled]", "true"],
+    ["features[customer_update][enabled]", "true"],
+    ["features[customer_update][allowed_updates][0]", "email"],
+    ["features[customer_update][allowed_updates][1]", "address"],
+    ["features[customer_update][allowed_updates][2]", "tax_id"],
+    ["features[subscription_cancel][enabled]", "true"],
+    ["features[subscription_cancel][mode]", "at_period_end"],
+    ["features[subscription_update][enabled]", switchable.length ? "true" : "false"],
+    ...(switchable.length
+      ? [
+          ["features[subscription_update][default_allowed_updates][0]", "price"],
+          ["features[subscription_update][proration_behavior]", "create_prorations"],
+          ...switchable.flatMap(([product, price], i) => [
+            [`features[subscription_update][products][${i}][product]`, product],
+            [`features[subscription_update][products][${i}][prices][0]`, price],
+          ]),
+        ]
+      : []),
+    ["metadata[pulse]", PORTAL_TAG],
+    ["metadata[pulse_prices]", fingerprint],
+  ];
   const configs = await call("GET", "/billing_portal/configurations", [["active", "true"], ["limit", "100"]]);
   const ours = configs.data?.find((c) => c.metadata?.pulse === PORTAL_TAG);
   if (ours) {
     result.portalConfiguration = ours.id;
-    log(`portal configuration: ok (${ours.id})`);
+    if ((ours.metadata?.pulse_prices ?? "") === fingerprint) log(`portal configuration: ok (${ours.id})`);
+    else {
+      await call("POST", `/billing_portal/configurations/${ours.id}`, features);
+      log(`portal configuration: updated, ${switchable.length ? `plan switching between ${o.plans.map((p) => p.name).join(", ")}` : "plan switching off"} (${ours.id})`);
+    }
   } else {
-    const made = await call("POST", "/billing_portal/configurations", [
-      ["name", "Rebirth Pulse"],
-      ["metadata[pulse]", PORTAL_TAG],
-      ["features[invoice_history][enabled]", "true"],
-      ["features[payment_method_update][enabled]", "true"],
-      ["features[customer_update][enabled]", "true"],
-      ["features[customer_update][allowed_updates][0]", "email"],
-      ["features[customer_update][allowed_updates][1]", "address"],
-      ["features[customer_update][allowed_updates][2]", "tax_id"],
-      ["features[subscription_cancel][enabled]", "true"],
-      ["features[subscription_cancel][mode]", "at_period_end"],
-    ]);
+    const made = await call("POST", "/billing_portal/configurations", [["name", "Rebirth Pulse"], ...features]);
     result.portalConfiguration = made.id;
     log(`portal configuration: created (${made.id})`);
   }

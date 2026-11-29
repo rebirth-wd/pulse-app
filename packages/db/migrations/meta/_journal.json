@@ -57,6 +57,13 @@
       "when": 1795981102534,
       "tag": "0007_billing_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795986989431,
+      "tag": "0008_operator_plans",
+      "breakpoints": true
     }
   ]
 }

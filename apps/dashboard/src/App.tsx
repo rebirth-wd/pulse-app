@@ -2,6 +2,7 @@ import { PulseApiError } from "@rebirth-wd/shared";
 import { useMemo, type ReactNode } from "react";
 import { useAuthAdapter } from "./auth/context";
 import { Locked } from "./features/billing/Locked";
+import { PaymentBanner } from "./features/billing/PaymentBanner";
 import { features } from "./features/registry";
 import { ApiContext, ExtraClientsContext, MeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
 import { LinkBusiness, NotActive } from "./features/link/LinkBusiness";
@@ -126,6 +127,7 @@ function Shell() {
         </div>
       </header>
       <main id="main" className="ds-container pulse-main" tabIndex={-1}>
+        <PaymentBanner />
         {feature?.requires && !me.entitlements.modules.includes(feature.requires) ? (
           <Locked module={feature.requires} label={feature.label} />
         ) : Page ? (

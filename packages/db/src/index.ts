@@ -32,6 +32,7 @@ export {
   type OperatorErrorCode,
   type OperatorRepo,
   type OperatorTenantRow,
+  type OperatorPlanRow,
   type LinkRequestRow,
   type OperatorLeadRow,
   type AuditRow,

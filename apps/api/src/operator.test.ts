@@ -8,7 +8,7 @@ import { createApp } from "./app";
 import { makeSiteKey } from "./modules/operator/starter";
 import { modules } from "./registry";
 import { DASHBOARD_ORIGIN, TEST_CLERK_PK, testIssuer, type TokenOpts } from "./test/clerk";
-import { demoSite, harness, provisionSite, serverUrl, type Harness } from "./test/harness";
+import { demoSite, harness, ORIGIN, provisionSite, serverUrl, type Harness } from "./test/harness";
 
 const OPERATOR = "user_operator_alex";
 
@@ -190,5 +190,77 @@ describe.skipIf(!serverUrl)("operator API (real Postgres, local Clerk stand-in)"
     expect((await req("/dashboard/me", { tok: { org: "org_gamma_new" } })).status).toBe(200);
     expect(OperatorOverview.parse(await (await op("/overview")).json()).requests).toEqual([]);
     expect((await op("/tenants", { method: "POST", body: { name: "Delta", notifyEmail: "d@d.example", website: "https://d.example", orgId: "org_gamma_new" } })).status).toBe(409);
+  });
+  describe("plans (D41)", () => {
+    const planOf = async (tenantId: string) => OperatorOverview.parse(await (await op("/overview")).json()).tenants.find((t) => t.id === tenantId)!.billing;
+    const asA: TokenOpts = { org: "org_test_a", role: "admin" };
+
+    it("overview shows each business's plan, with no Stripe ids", async () => {
+      await h.owner.query("UPDATE subscriptions SET plan = 'leads', source = 'stripe', stripe_customer_id = 'cus_private', stripe_subscription_id = 'sub_private', current_period_end = '2027-02-01T00:00:00Z' WHERE tenant_id = $1", [B.tenantId]);
+      const res = await op("/overview");
+      const text = await res.text();
+      expect(text).not.toMatch(/cus_private|sub_private/);
+      const o = OperatorOverview.parse(JSON.parse(text));
+      expect(o.tenants.find((t) => t.id === A.tenantId)!.billing).toEqual({
+        plan: "managed", source: "operator", status: "active", currentPeriodEnd: null, cancelAtPeriodEnd: false, stripeManaged: false,
+        modules: ["analytics", "enquiries", "content", "ai"], granted: [], revoked: [],
+      });
+      expect(o.tenants.find((t) => t.id === B.tenantId)!.billing).toMatchObject({ plan: "leads", source: "stripe", stripeManaged: true, currentPeriodEnd: "2027-02-01T00:00:00.000Z", modules: ["analytics", "enquiries"] });
+    });
+
+    it("setting a plan locks and unlocks the business's dashboard routes straight away, audited", async () => {
+      expect((await req("/dashboard/enquiries", { tok: asA })).status).toBe(200);
+      expect((await op(`/tenants/${A.tenantId}/plan`, { method: "PUT", body: { plan: "free" } })).status).toBe(200);
+      const locked = await req("/dashboard/enquiries", { tok: asA });
+      expect([locked.status, await locked.json()]).toEqual([402, { error: "module_locked", module: "enquiries" }]);
+      expect(DashboardMe.parse(await (await req("/dashboard/me", { tok: asA })).json()).entitlements).toMatchObject({ plan: "free", source: "free", modules: ["analytics"] });
+      // The website form of a business without the enquiry tracker falls back to the site's own form (D6).
+      expect((await app.request("/v1/widget/config?key=pk_op_api_tenant_a", { headers: { origin: ORIGIN } }, h.env)).status).toBe(402);
+
+      expect((await op(`/tenants/${A.tenantId}/plan`, { method: "PUT", body: { plan: "leads" } })).status).toBe(200);
+      expect((await req("/dashboard/enquiries", { tok: asA })).status).toBe(200);
+      expect(await planOf(A.tenantId)).toMatchObject({ plan: "leads", source: "operator", stripeManaged: false });
+      expect(await planOf(B.tenantId)).toMatchObject({ plan: "managed" });
+      const audit = (await (await op("/audit")).json()) as { items: Array<{ action: string; actor: string; tenantId: string; detail: unknown }> };
+      expect(audit.items.slice(0, 2).map((a) => [a.action, a.actor, a.tenantId, a.detail])).toEqual([
+        ["set_plan", OPERATOR, A.tenantId, { from: "free", to: "leads" }],
+        ["set_plan", OPERATOR, A.tenantId, { from: "managed", to: "free" }],
+      ]);
+    });
+
+    it("a plan cannot be set by hand while Stripe is billing the business", async () => {
+      await h.owner.query("UPDATE subscriptions SET plan = 'leads', source = 'stripe', stripe_customer_id = 'cus_b', stripe_subscription_id = 'sub_b' WHERE tenant_id = $1", [B.tenantId]);
+      const res = await op(`/tenants/${B.tenantId}/plan`, { method: "PUT", body: { plan: "managed" } });
+      expect([res.status, await res.json()]).toEqual([409, { error: "stripe_subscription_active" }]);
+      expect(await planOf(B.tenantId)).toMatchObject({ plan: "leads", source: "stripe" });
+    });
+
+    it("one module can be added or removed on top of the plan", async () => {
+      await op(`/tenants/${A.tenantId}/plan`, { method: "PUT", body: { plan: "free" } });
+      expect((await op(`/tenants/${A.tenantId}/modules/enquiries`, { method: "PUT", body: { mode: "grant" } })).status).toBe(200);
+      expect((await req("/dashboard/enquiries", { tok: asA })).status).toBe(200);
+      expect(await planOf(A.tenantId)).toMatchObject({ plan: "free", modules: ["analytics", "enquiries"], granted: ["enquiries"], revoked: [] });
+      await op(`/tenants/${A.tenantId}/modules/enquiries`, { method: "PUT", body: { mode: "revoke" } });
+      expect((await req("/dashboard/enquiries", { tok: asA })).status).toBe(402);
+      await op(`/tenants/${A.tenantId}/modules/enquiries`, { method: "PUT", body: { mode: "clear" } });
+      expect(await planOf(A.tenantId)).toMatchObject({ modules: ["analytics"], granted: [], revoked: [] });
+    });
+
+    it("refuses bad input, unknown tenants and anyone who is not an operator", async () => {
+      const missing = "00000000-0000-4000-8000-000000000000";
+      expect((await op(`/tenants/${A.tenantId}/plan`, { method: "PUT", body: { plan: "platinum" } })).status).toBe(422);
+      expect((await op(`/tenants/${A.tenantId}/plan`, { method: "PUT", body: {} })).status).toBe(422);
+      expect((await op(`/tenants/${missing}/plan`, { method: "PUT", body: { plan: "free" } })).status).toBe(404);
+      expect((await op(`/tenants/not-a-uuid/plan`, { method: "PUT", body: { plan: "free" } })).status).toBe(404);
+      expect((await op(`/tenants/${A.tenantId}/modules/billing`, { method: "PUT", body: { mode: "grant" } })).status).toBe(422);
+      expect((await op(`/tenants/${A.tenantId}/modules/ai`, { method: "PUT", body: { mode: "toggle" } })).status).toBe(422);
+      expect((await op(`/tenants/${missing}/modules/ai`, { method: "PUT", body: { mode: "grant" } })).status).toBe(404);
+      // A business admin cannot change their own plan through the operator routes.
+      expect((await req(`/operator/tenants/${A.tenantId}/plan`, { method: "PUT", body: { plan: "pro" }, tok: asA })).status).toBe(403);
+      expect((await req(`/operator/tenants/${A.tenantId}/modules/ai`, { method: "PUT", body: { mode: "grant" }, tok: asA })).status).toBe(403);
+      expect((await req(`/operator/tenants/${A.tenantId}/plan`, { method: "PUT", body: { plan: "pro" }, token: null })).status).toBe(401);
+      expect(await planOf(A.tenantId)).toMatchObject({ plan: "managed", granted: [], revoked: [] });
+      expect(((await (await op("/audit")).json()) as { items: unknown[] }).items).toEqual([]);
+    });
   });
 });

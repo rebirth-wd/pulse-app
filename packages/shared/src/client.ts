@@ -14,6 +14,7 @@ import type {
 import type {
   LinkOrgBody,
   LinkState,
+  ModuleOverrideMode,
   OperatorAuditEntry,
   OperatorMe,
   OperatorNotifications,
@@ -21,7 +22,7 @@ import type {
   TenantCreate,
   TenantCreated,
 } from "./operator";
-import type { BillingOverview, BillingRedirect, PaidPlanId } from "./plans";
+import type { BillingOverview, BillingRedirect, ModuleKey, PaidPlanId, PlanId } from "./plans";
 
 export class PulseApiError extends Error {
   constructor(
@@ -142,6 +143,9 @@ export interface OperatorClient {
   unlinkOrg(tenantId: string): Promise<{ ok: true }>;
   setSuspended(tenantId: string, suspended: boolean): Promise<{ ok: true }>;
   declineRequest(orgId: string): Promise<{ ok: true }>;
+  /** Set a business's plan by hand (D41). Rejects with 409 `stripe_subscription_active` while Stripe bills it. */
+  setPlan(tenantId: string, plan: PlanId): Promise<{ ok: true }>;
+  setModule(tenantId: string, module: ModuleKey, mode: ModuleOverrideMode): Promise<{ ok: true }>;
 }
 
 export function createOperatorClient(
@@ -161,6 +165,8 @@ export function createOperatorClient(
     unlinkOrg: (id) => call(`${t(id)}/unlink`, { method: "POST", body: {} }),
     setSuspended: (id, suspended) => call(`${t(id)}/suspend`, { method: "POST", body: { suspended } }),
     declineRequest: (orgId) => call(`/link-requests/${encodeURIComponent(orgId)}/decline`, { method: "POST", body: {} }),
+    setPlan: (id, plan) => call(`${t(id)}/plan`, { method: "PUT", body: { plan } }),
+    setModule: (id, module, mode) => call(`${t(id)}/modules/${encodeURIComponent(module)}`, { method: "PUT", body: { mode } }),
   };
 }
 

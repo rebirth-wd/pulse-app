@@ -357,6 +357,14 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       expect(stripe.calls).toEqual([]);
     });
 
+    it("lets a business whose subscription has ended subscribe again through Checkout", async () => {
+      for (const status of ["canceled", "incomplete_expired", "incomplete"]) {
+        await setPlan(A.tenantId, "leads", status);
+        const res = await call("/billing/checkout", { method: "POST", body: { plan: "leads" } });
+        expect([res.status, await res.json()], status).toEqual([200, { url: "https://checkout.stripe.com/c/pay/cs_test_fake" }]);
+      }
+    });
+
     it("answers 503 while billing is off, when the key is for the wrong mode, or the plan has no Stripe price", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       Object.assign(h.env, { BILLING_MODE: "off" });
