@@ -85,6 +85,20 @@
       "when": 1795989878237,
       "tag": "0011_analytics_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795990061906,
+      "tag": "0012_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795990062906,
+      "tag": "0013_content_rls",
+      "breakpoints": true
     }
   ]
 }

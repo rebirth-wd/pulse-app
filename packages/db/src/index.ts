@@ -61,5 +61,6 @@ export {
   type AnalyticsReport,
   type NewAnalyticsSource,
 } from "./analytics";
-export { ANALYTICS_PROVIDERS, ANALYTICS_METRICS } from "./schema";
+export { ANALYTICS_PROVIDERS, ANALYTICS_METRICS, CONTENT_KINDS, CONTENT_STATUSES } from "./schema";
+export { CONTENT_MAX_PER_KIND, type ContentItemRow, type ContentKindValue, type ContentStatusValue, type NewContentItem, type ContentPatch } from "./content";
 export { addSite, AddSiteError, ADD_SITE_ERRORS, type AddSiteErrorCode, type AddSiteInput } from "./sites";
