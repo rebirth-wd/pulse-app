@@ -6,7 +6,7 @@
  * https://<frontend-api>/.well-known/jwks.json, derived from the public CLERK_PUBLISHABLE_KEY and cached per isolate.
  */
 import { createRemoteJWKSet, importSPKI, jwtVerify, type JWTPayload, type CryptoKey } from "jose";
-import { findTenantByClerkOrg } from "@rebirth-wd/db";
+import { orgAccess } from "@rebirth-wd/db";
 import type { OrgRole } from "@rebirth-wd/shared";
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv, Bindings } from "../types";
@@ -102,40 +102,72 @@ export async function verifySessionToken(token: string, env: Bindings): Promise<
 const ALLOW_HEADERS = "authorization, content-type";
 const ALLOW_METHODS = "GET, POST, PUT, PATCH";
 
+/** Comma-separated Clerk user ids allowed into /v1/operator/* (D28). Empty = no operators. */
+export const operatorUserIds = (env: Bindings): string[] =>
+  (env.OPERATOR_USER_IDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
 /**
- * Mounted once by createApp on /v1/dashboard/*: CORS for the dashboard origins, preflight, token check,
- * tenant lookup. Modules read `c.var.auth`.
+ * What a route group needs from the session:
+ * - "tenant": an active org linked to a tenant that is not suspended (/v1/dashboard/*, sets `c.var.auth`).
+ * - "org": any active org, linked or not (/v1/onboarding/*, sets `c.var.session`): the "Link this business" button.
+ * - "operator": a user on OPERATOR_USER_IDS, any or no org (/v1/operator/*, sets `c.var.operator`).
  */
-export const dashboardAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const origin = c.req.header("origin");
-  const allowed = origin && dashboardOrigins(c.env).includes(origin) ? origin : undefined;
-  const cors: Record<string, string> = allowed ? { "access-control-allow-origin": allowed, vary: "Origin" } : { vary: "Origin" };
-  if (c.req.method === "OPTIONS") {
-    if (!allowed) return c.body(null, 204, cors);
-    return c.body(null, 204, { ...cors, "access-control-allow-methods": ALLOW_METHODS, "access-control-allow-headers": ALLOW_HEADERS, "access-control-max-age": "86400" });
-  }
-  const fail = (e: AuthError) =>
-    c.json(e.orgId ? { error: e.code, orgId: e.orgId } : { error: e.code }, e.status, {
-      ...cors,
-      ...(e.status === 401 ? { "www-authenticate": 'Bearer error="invalid_token"' } : {}),
-    });
-  const header = c.req.header("authorization") ?? "";
-  const token = /^Bearer (\S+)$/.exec(header)?.[1];
-  if (!token) return fail(new AuthError(401, "unauthenticated"));
-  try {
-    const session = await verifySessionToken(token, c.env);
-    if (!session.orgId || !session.role) throw new AuthError(403, "org_required");
-    const tenantId = await findTenantByClerkOrg(await c.var.db(), session.orgId);
-    if (!tenantId) throw new AuthError(403, "org_not_linked", session.orgId);
-    c.set("auth", { userId: session.userId, orgId: session.orgId, role: session.role, tenantId });
-  } catch (e) {
-    if (e instanceof AuthError) return fail(e);
-    throw e;
-  }
-  await next();
-  for (const [k, v] of Object.entries(cors)) c.header(k, v);
-  c.header("cache-control", "private, no-store");
-};
+export type SessionMode = "tenant" | "org" | "operator";
+
+/**
+ * Mounted once per route group by createApp: CORS for the dashboard origins, preflight, token check, then the
+ * mode's own rule. Modules only read `c.var.auth`, `c.var.session` or `c.var.operator`.
+ */
+export function sessionAuth(mode: SessionMode): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const origin = c.req.header("origin");
+    const allowed = origin && dashboardOrigins(c.env).includes(origin) ? origin : undefined;
+    const cors: Record<string, string> = allowed ? { "access-control-allow-origin": allowed, vary: "Origin" } : { vary: "Origin" };
+    if (c.req.method === "OPTIONS") {
+      if (!allowed) return c.body(null, 204, cors);
+      return c.body(null, 204, { ...cors, "access-control-allow-methods": ALLOW_METHODS, "access-control-allow-headers": ALLOW_HEADERS, "access-control-max-age": "86400" });
+    }
+    const fail = (e: AuthError) =>
+      c.json(e.orgId ? { error: e.code, orgId: e.orgId } : { error: e.code }, e.status, {
+        ...cors,
+        "cache-control": "private, no-store",
+        ...(e.status === 401 ? { "www-authenticate": 'Bearer error="invalid_token"' } : {}),
+      });
+    const header = c.req.header("authorization") ?? "";
+    const token = /^Bearer (\S+)$/.exec(header)?.[1];
+    if (!token) return fail(new AuthError(401, "unauthenticated"));
+    try {
+      const session = await verifySessionToken(token, c.env);
+      if (mode === "operator") {
+        // The org is ignored: an operator works across tenants. Only the verified user id counts.
+        if (!operatorUserIds(c.env).includes(session.userId)) throw new AuthError(403, "not_operator");
+        c.set("operator", { userId: session.userId });
+      } else {
+        if (!session.orgId || !session.role) throw new AuthError(403, "org_required");
+        if (mode === "org") {
+          c.set("session", { userId: session.userId, orgId: session.orgId, role: session.role });
+        } else {
+          const access = await orgAccess(await c.var.db(), session.orgId);
+          if (access.state === "unlinked") throw new AuthError(403, "org_not_linked", session.orgId);
+          if (access.suspended) throw new AuthError(403, "tenant_suspended");
+          c.set("auth", { userId: session.userId, orgId: session.orgId, role: session.role, tenantId: access.tenantId });
+        }
+      }
+    } catch (e) {
+      if (e instanceof AuthError) return fail(e);
+      throw e;
+    }
+    await next();
+    for (const [k, v] of Object.entries(cors)) c.header(k, v);
+    c.header("cache-control", "private, no-store");
+  };
+}
+
+/** /v1/dashboard/*: a linked, active tenant (D25). */
+export const dashboardAuth = sessionAuth("tenant");
 
 /** For admin-only routes, after dashboardAuth. */
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {

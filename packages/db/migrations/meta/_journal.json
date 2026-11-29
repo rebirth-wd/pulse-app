@@ -29,6 +29,20 @@
       "when": 1795944444674,
       "tag": "0003_dashboard_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795979657456,
+      "tag": "0004_operator",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795979658132,
+      "tag": "0005_operator_functions",
+      "breakpoints": true
     }
   ]
 }

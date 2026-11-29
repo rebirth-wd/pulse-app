@@ -6,6 +6,8 @@ export const API = "http://127.0.0.1:8787";
 export const DASHBOARD = "http://127.0.0.1:5173";
 export const CLERK_ORG = "org_e2e_calder";
 export const OTHER_ORG = "org_e2e_other";
+/** Clerk user id on the API's OPERATOR_USER_IDS in E2E (D28). */
+export const E2E_OPERATOR = "user_e2e_operator";
 /** Fake Clerk instance for E2E: the API derives this issuer from the publishable key. */
 export const E2E_CLERK_HOST = "pulse-e2e.clerk.accounts.dev";
 export const E2E_CLERK_PK = `pk_test_${Buffer.from(`${E2E_CLERK_HOST}$`).toString("base64")}`;

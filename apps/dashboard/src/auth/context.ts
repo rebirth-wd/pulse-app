@@ -9,6 +9,8 @@ export interface Auth {
   status: "loading" | "signed-out" | "signed-in";
   /** Active Organization id; null when signed in without one. */
   orgId: string | null;
+  /** Active Organization's display name, when known (shown to the operator with a link request). */
+  orgName?: string | null;
   getToken(): Promise<string | null>;
   /** Full-screen sign-in. */
   SignIn: ComponentType;

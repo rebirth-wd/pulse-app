@@ -15,13 +15,14 @@ const read = (): string | null => {
   }
 };
 
-function orgFrom(token: string | null): string | null {
-  if (!token) return null;
+function orgFrom(token: string | null): { id: string | null; name: string | null } {
+  if (!token) return { id: null, name: null };
   try {
-    const payload = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { o?: { id?: string } };
-    return payload.o?.id ?? null;
+    const payload = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { o?: { id?: string; slg?: string } };
+    // The org's slug stands in for its display name (Clerk's React SDK supplies the real name).
+    return { id: payload.o?.id ?? null, name: payload.o?.slg ?? null };
   } catch {
-    return null;
+    return { id: null, name: null };
   }
 }
 
@@ -30,7 +31,8 @@ export function TestAuth({ children }: { children: ReactNode }) {
   const value = useMemo<Auth>(
     () => ({
       status: token ? "signed-in" : "signed-out",
-      orgId: orgFrom(token),
+      orgId: orgFrom(token).id,
+      orgName: orgFrom(token).name,
       getToken: async () => token,
       SignIn: () => (
         <div className="ds-empty">

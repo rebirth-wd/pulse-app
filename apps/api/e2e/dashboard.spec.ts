@@ -112,17 +112,15 @@ async function expectCentred(page: Page) {
   expect(Math.abs(left - (vp.width - right))).toBeLessThan(4);
 }
 
+// D30 replaced the copy-the-code screen with one "Link this business" button; operator.spec covers pressing it.
 test("an org that is not linked to Pulse sees how to connect it", async ({ page }) => {
   await signIn(page, "org_e2e_unlinked");
   await page.goto(DASHBOARD);
-  await expect(page.getByRole("heading", { name: "This business isn't connected to Pulse yet" })).toBeVisible();
-  await expect(page.getByText("org_e2e_unlinked")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect org_e2e_unlinked to Pulse" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Link this business" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Copy code" })).toHaveCount(0);
+  await expect(page.locator(".ds-app-bar__tenant")).toHaveCount(0);
   await expectCentred(page);
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.getByRole("button", { name: "Copy code" }).click();
-  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Code copied");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("org_e2e_unlinked");
   await axe(page);
 });
 

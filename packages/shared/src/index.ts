@@ -5,4 +5,15 @@
  */
 export * from "./core";
 export * from "./dashboard";
-export { createPulseClient, createDashboardClient, PulseApiError, type PulseClient, type DashboardClient } from "./client";
+export * from "./operator";
+export {
+  createPulseClient,
+  createDashboardClient,
+  createOperatorClient,
+  createOnboardingClient,
+  PulseApiError,
+  type PulseClient,
+  type DashboardClient,
+  type OperatorClient,
+  type OnboardingClient,
+} from "./client";
