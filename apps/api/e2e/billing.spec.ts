@@ -209,6 +209,34 @@ test("Choose Leads sends the browser to Checkout and back (API billing responses
   await axe(page);
 });
 
+test("a failed card payment shows a banner on every page, with the way to fix it", async ({ page }) => {
+  const { tenantId } = await freeTenantWithSite();
+  await db(
+    "UPDATE subscriptions SET plan = 'leads', source = 'stripe', status = 'past_due', stripe_customer_id = 'cus_e2e_due', stripe_subscription_id = 'sub_e2e_due', current_period_end = '2027-01-15T00:00:00Z' WHERE tenant_id = $1",
+    [tenantId],
+  );
+  await signIn(page, FREE_ORG);
+  await page.goto(DASHBOARD);
+  // past_due keeps the plan while Stripe retries the card: the inbox still opens.
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  const banner = page.getByRole("alert").filter({ hasText: "Your last payment didn't go through. Update your card to keep your plan." });
+  await expect(banner).toBeVisible();
+  await axe(page);
+  await noSideScroll(page);
+  await banner.getByRole("link", { name: "Go to your plan" }).click();
+  await expect(page).toHaveURL(`${DASHBOARD}/billing`);
+  // The Plan page has its own notice, so the banner is not repeated there.
+  await expect(page.getByRole("alert").filter({ hasText: "Update your card in Manage billing to keep your plan." })).toBeVisible();
+  await expect(banner).toHaveCount(0);
+
+  // Stripe gave up: the business is back on Free, told why, and nothing is lost.
+  await db("UPDATE subscriptions SET status = 'unpaid' WHERE tenant_id = $1", [tenantId]);
+  await page.goto(DASHBOARD);
+  await expect(page.getByRole("alert").filter({ hasText: "Your plan is on hold because a payment didn't go through." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
+  await axe(page);
+});
+
 test("a plan picked on the website is preselected; with payments off the account starts on Free and says so", async ({ page }) => {
   await signIn(page, NEW_ORG, { name: "Corner Cafe" });
   // The marketing site's "Choose Leads" button lands here.

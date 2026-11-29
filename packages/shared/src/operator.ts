@@ -6,6 +6,7 @@
  * Also the "Link this business" request a not-yet-linked org sends: /v1/onboarding/link-request.
  */
 import { z } from "zod";
+import { ModuleKey, PlanId, SubscriptionSource, SubscriptionStatus } from "./plans";
 
 /** Clerk Organization id, e.g. org_2abc... */
 export const ClerkOrgId = z
@@ -15,6 +16,24 @@ export const ClerkOrgId = z
 
 export const OperatorMe = z.object({ userId: z.string() });
 export type OperatorMe = z.infer<typeof OperatorMe>;
+
+/** A business's plan as the operator sees it (D41). No Stripe ids. */
+export const OperatorTenantPlan = z.object({
+  plan: PlanId,
+  source: SubscriptionSource,
+  status: SubscriptionStatus,
+  /** ISO time the paid period ends or renews. Null without a Stripe subscription. */
+  currentPeriodEnd: z.string().nullable(),
+  cancelAtPeriodEnd: z.boolean(),
+  /** True while Stripe is billing this business: the plan cannot be set by hand until that subscription ends. */
+  stripeManaged: z.boolean(),
+  /** What the business may use right now. */
+  modules: z.array(ModuleKey),
+  /** Modules the operator added, and removed, on top of the plan. */
+  granted: z.array(ModuleKey),
+  revoked: z.array(ModuleKey),
+});
+export type OperatorTenantPlan = z.infer<typeof OperatorTenantPlan>;
 
 export const OperatorTenant = z.object({
   id: z.string().uuid(),
@@ -30,6 +49,7 @@ export const OperatorTenant = z.object({
   /** `new` and older than 24 h. */
   overdueCount: z.number().int(),
   lastLeadAt: z.string().nullable(),
+  billing: OperatorTenantPlan,
 });
 export type OperatorTenant = z.infer<typeof OperatorTenant>;
 
@@ -84,6 +104,16 @@ export type LinkOrgBody = z.infer<typeof LinkOrgBody>;
 /** POST /v1/operator/tenants/:id/suspend */
 export const SuspendBody = z.object({ suspended: z.boolean() });
 export type SuspendBody = z.infer<typeof SuspendBody>;
+
+/** PUT /v1/operator/tenants/:id/plan: set the plan by hand (a comp, or back to Free). 409 while Stripe bills it. */
+export const SetPlanBody = z.object({ plan: PlanId });
+export type SetPlanBody = z.infer<typeof SetPlanBody>;
+
+/** PUT /v1/operator/tenants/:id/modules/:module. `grant` adds it, `revoke` removes it, `clear` follows the plan again. */
+export const ModuleOverrideMode = z.enum(["grant", "revoke", "clear"]);
+export type ModuleOverrideMode = z.infer<typeof ModuleOverrideMode>;
+export const SetModuleBody = z.object({ mode: ModuleOverrideMode });
+export type SetModuleBody = z.infer<typeof SetModuleBody>;
 
 /** POST /v1/operator/tenants: onboard a business. The API makes the site key and a starter form. */
 export const TenantCreate = z.object({

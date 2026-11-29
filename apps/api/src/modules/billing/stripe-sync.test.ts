@@ -59,13 +59,22 @@ function fakeStripeAccount(opts: { livemode?: boolean } = {}) {
       return Response.json(product);
     }
     if (method === "GET" && path === "/billing_portal/configurations") return Response.json({ data: state.configs });
-    if (method === "POST" && path === "/billing_portal/configurations") {
-      const config = {
-        id: `bpc_${++n}`,
-        metadata: { pulse: p.get("metadata[pulse]") },
+    if (method === "POST" && path.startsWith("/billing_portal/configurations")) {
+      const id = path.split("/")[3];
+      const fields = {
+        metadata: { pulse: p.get("metadata[pulse]"), pulse_prices: p.get("metadata[pulse_prices]") },
         cancel: [p.get("features[subscription_cancel][enabled]"), p.get("features[subscription_cancel][mode]")],
         updates: list(p, "features[customer_update][allowed_updates]"),
+        switching: p.get("features[subscription_update][enabled]"),
+        switchProducts: [...p].filter(([k]) => /^features\[subscription_update\]\[products\]\[\d+\]\[product\]$/.test(k)).map(([, v]) => v),
+        switchPrices: [...p].filter(([k]) => /^features\[subscription_update\]\[products\]\[\d+\]\[prices\]\[0\]$/.test(k)).map(([, v]) => v),
       };
+      if (id) {
+        const found = state.configs.find((x) => x.id === id);
+        if (!found) return notFound();
+        return Response.json(Object.assign(found, fields));
+      }
+      const config = { id: `bpc_${++n}`, ...fields };
       state.configs.push(config);
       return Response.json(config);
     }
@@ -116,7 +125,8 @@ describe("stripe:sync", () => {
     const first = await sync({ key: "sk_test_never_real", apiUrl: `${API_URL}/`, plans, fetch: account.fetch });
     expect(account.writes).toEqual(["POST /products", "POST /prices", "POST /billing_portal/configurations", "POST /webhook_endpoints"]);
     expect(account.state.prices).toMatchObject([{ product: "pulse_leads", currency: "aud", unit_amount: 2900, recurring: { interval: "month" }, lookup_key: "pulse_leads_monthly" }]);
-    expect(account.state.configs).toMatchObject([{ cancel: ["true", "at_period_end"], updates: ["email", "address", "tax_id"] }]);
+    // One plan on sale: nothing to switch between, so plan switching is off in the portal.
+    expect(account.state.configs).toMatchObject([{ cancel: ["true", "at_period_end"], updates: ["email", "address", "tax_id"], switching: "false", switchProducts: [] }]);
     expect(account.state.hooks).toMatchObject([{ url: HOOK_URL, enabled_events: WEBHOOK_EVENTS }]);
     expect(first.webhook).toEqual({ id: account.state.hooks[0]!.id, created: true, secret: expect.stringMatching(/^whsec_fake_/) });
     expect(first.gstTaxRate).toBeNull();
@@ -136,6 +146,27 @@ describe("stripe:sync", () => {
     expect(account.writes).toEqual(["POST /prices"]);
     expect(second.prices.leads).not.toBe(first.prices.leads);
     expect(account.state.prices.filter((x) => x.lookup_key === "pulse_leads_monthly")).toMatchObject([{ unit_amount: 3500 }]);
+  });
+
+  it("lets businesses switch plans in the portal once two plans are on sale, and updates that only when the prices change", async () => {
+    const account = fakeStripeAccount();
+    const key = "sk_test_never_real";
+    const first = await sync({ key, apiUrl: API_URL, plans, fetch: account.fetch });
+    const two: SyncPlan[] = [...plans, { id: "site", name: "Site", summary: "Content.", lookupKey: PLANS.site.lookupKey!, priceAud: 59 }];
+    account.writes.length = 0;
+    const second = await sync({ key, apiUrl: API_URL, plans: two, fetch: account.fetch });
+    expect(account.writes).toEqual(["POST /products", "POST /prices", `POST /billing_portal/configurations/${first.portalConfiguration}`]);
+    expect(second.portalConfiguration).toBe(first.portalConfiguration);
+    expect(account.state.configs).toMatchObject([
+      { switching: "true", switchProducts: ["pulse_leads", "pulse_site"], switchPrices: [second.prices.leads, second.prices.site], cancel: ["true", "at_period_end"] },
+    ]);
+    account.writes.length = 0;
+    await sync({ key, apiUrl: API_URL, plans: two, fetch: account.fetch });
+    expect(account.writes).toEqual([]);
+    // A price change replaces the price, so the portal has to learn the new one.
+    await sync({ key, apiUrl: API_URL, plans: [two[0]!, { ...two[1]!, priceAud: 65 }], fetch: account.fetch });
+    expect(account.writes).toEqual(["POST /prices", `POST /billing_portal/configurations/${first.portalConfiguration}`]);
+    expect((account.state.configs[0] as unknown as { switchPrices: string[] }).switchPrices[1]).not.toBe(second.prices.site);
   });
 
   it("--recreate-webhook issues a new signing secret; --gst adds one inclusive 10% rate", async () => {

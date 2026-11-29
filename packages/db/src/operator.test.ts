@@ -166,4 +166,77 @@ describe.skipIf(!serverUrl)("operator functions (real Postgres, app role)", () =
     await expect(op.createTenant({ ...input, orgId: null })).rejects.toEqual(new OperatorError("site_key_in_use"));
     await expect(op.createTenant({ ...input, siteKey: "pk_gamma_other_x2" })).rejects.toEqual(new OperatorError("org_in_use"));
   });
+  describe("plans (D41)", () => {
+    const planOf = async (tenantId: string) => (await operatorRepo(app, OP).plans()).find((p) => p.tenantId === tenantId)!;
+
+    it("plans() lists every tenant's plan and modules, with no Stripe ids", async () => {
+      await owner.query("UPDATE subscriptions SET stripe_customer_id = 'cus_secret', stripe_subscription_id = 'sub_secret', plan = 'leads', source = 'stripe' WHERE tenant_id = $1", [B.tenantId]);
+      const plans = await operatorRepo(app, OP).plans();
+      expect(plans).toHaveLength(2);
+      expect(await planOf(A.tenantId)).toMatchObject({ plan: "managed", source: "operator", status: "active", hasStripeSubscription: false, modules: ["analytics", "enquiries", "content", "ai"], granted: [], revoked: [] });
+      expect(await planOf(B.tenantId)).toMatchObject({ plan: "leads", source: "stripe", hasStripeSubscription: true, modules: ["analytics", "enquiries"] });
+      expect(JSON.stringify(plans)).not.toMatch(/cus_secret|sub_secret/);
+    });
+
+    it("setPlan changes what the tenant may use, is audited, and touches no other tenant", async () => {
+      const op = operatorRepo(app, OP);
+      await op.setPlan(A.tenantId, "free");
+      expect(await planOf(A.tenantId)).toMatchObject({ plan: "free", source: "free", status: "active", modules: ["analytics"] });
+      expect(await planOf(B.tenantId)).toMatchObject({ plan: "managed" });
+      await op.setPlan(A.tenantId, "leads");
+      expect(await planOf(A.tenantId)).toMatchObject({ plan: "leads", source: "operator", modules: ["analytics", "enquiries"] });
+      const audit = await op.audit();
+      expect(audit.slice(0, 2).map((a) => [a.action, a.tenantId, a.actor, a.detail])).toEqual([
+        ["set_plan", A.tenantId, OP, { from: "free", to: "leads" }],
+        ["set_plan", A.tenantId, OP, { from: "managed", to: "free" }],
+      ]);
+    });
+
+    it("setPlan is refused while a Stripe subscription is running, and allowed once it has ended", async () => {
+      const op = operatorRepo(app, OP);
+      await owner.query("UPDATE subscriptions SET plan = 'leads', source = 'stripe', status = 'past_due', stripe_customer_id = 'cus_b', stripe_subscription_id = 'sub_b', current_period_end = now() WHERE tenant_id = $1", [B.tenantId]);
+      await expect(op.setPlan(B.tenantId, "managed")).rejects.toEqual(new OperatorError("stripe_subscription_active"));
+      expect(await planOf(B.tenantId)).toMatchObject({ plan: "leads", source: "stripe" });
+      expect(await op.audit()).toEqual([]);
+      await owner.query("UPDATE subscriptions SET status = 'canceled' WHERE tenant_id = $1", [B.tenantId]);
+      await op.setPlan(B.tenantId, "managed");
+      expect(await planOf(B.tenantId)).toMatchObject({ plan: "managed", source: "operator", status: "active", hasStripeSubscription: false, currentPeriodEnd: null });
+      // The Stripe customer is kept so the business can still open its invoices and subscribe again.
+      const { rows } = await owner.query("SELECT stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE tenant_id = $1", [B.tenantId]);
+      expect(rows[0]).toEqual({ stripe_customer_id: "cus_b", stripe_subscription_id: null });
+    });
+
+    it("setModule grants, revokes and clears one module on top of the plan, audited", async () => {
+      const op = operatorRepo(app, OP);
+      await op.setPlan(A.tenantId, "free");
+      await op.setModule(A.tenantId, "enquiries", "grant");
+      expect(await planOf(A.tenantId)).toMatchObject({ modules: ["analytics", "enquiries"], granted: ["enquiries"], revoked: [] });
+      await op.setModule(A.tenantId, "enquiries", "revoke");
+      await op.setModule(A.tenantId, "analytics", "revoke");
+      expect(await planOf(A.tenantId)).toMatchObject({ modules: [], granted: [], revoked: ["analytics", "enquiries"] });
+      await op.setModule(A.tenantId, "enquiries", "clear");
+      await op.setModule(A.tenantId, "analytics", "clear");
+      expect(await planOf(A.tenantId)).toMatchObject({ modules: ["analytics"], granted: [], revoked: [] });
+      expect(await planOf(B.tenantId)).toMatchObject({ granted: [], revoked: [] });
+      expect((await op.audit())[0]).toMatchObject({ action: "set_module", tenantId: A.tenantId, detail: { module: "analytics", mode: "clear" } });
+      const { rows } = await owner.query("SELECT by_user_id FROM entitlement_overrides");
+      expect(rows).toEqual([]);
+    });
+
+    it("bad input is refused and nothing is written", async () => {
+      const op = operatorRepo(app, OP);
+      const missing = "00000000-0000-4000-8000-000000000000";
+      await expect(op.setPlan(A.tenantId, "platinum")).rejects.toEqual(new OperatorError("unknown_plan"));
+      await expect(op.setPlan(missing, "free")).rejects.toEqual(new OperatorError("tenant_not_found"));
+      await expect(op.setModule(A.tenantId, "billing", "grant")).rejects.toEqual(new OperatorError("unknown_module"));
+      await expect(op.setModule(A.tenantId, "ai", "toggle" as never)).rejects.toEqual(new OperatorError("unknown_mode"));
+      await expect(op.setModule(missing, "ai", "grant")).rejects.toEqual(new OperatorError("tenant_not_found"));
+      expect(await op.audit()).toEqual([]);
+    });
+
+    it("the app role still cannot write plans or overrides directly", async () => {
+      await expect(app.query("UPDATE subscriptions SET plan = 'pro'")).rejects.toThrow(/permission denied/);
+      await expect(app.query("INSERT INTO entitlement_overrides (tenant_id, module, granted) VALUES ($1, 'ai', true)", [A.tenantId])).rejects.toThrow(/permission denied/);
+    });
+  });
 });

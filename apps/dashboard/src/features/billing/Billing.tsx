@@ -168,7 +168,8 @@ export function Billing() {
 
 function StatusNote({ o }: { o: BillingOverview }) {
   const e = o.entitlements;
-  if (e.source === "operator") return <p className="ds-hint">Looked after by Rebirth Web Design as part of your retainer. There's nothing to pay here.</p>;
+  if (e.source === "operator")
+    return <p className="ds-hint">{e.plan === "managed" ? "Looked after by Rebirth Web Design as part of your retainer." : "Set up for you by Rebirth Web Design."} There's nothing to pay here.</p>;
   if (e.source !== "stripe") return null;
   if (e.status === "past_due")
     return (
