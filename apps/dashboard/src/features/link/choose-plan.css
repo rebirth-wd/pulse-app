@@ -1,0 +1,11 @@
+/* Plan step of signing up. --ds-* tokens only. */
+.pulse-choose { text-align: start; }
+.pulse-choose__plans { display: grid; gap: var(--ds-space-2); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.pulse-choose__plan { display: flex; gap: var(--ds-space-3); align-items: flex-start; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--ds-color-border-strong); border-radius: var(--ds-radius-md); cursor: pointer; }
+.pulse-choose__plan:has(input:checked) { border-color: var(--ds-color-accent); outline: 2px solid var(--ds-color-accent); outline-offset: -2px; }
+.pulse-choose__plan[data-disabled] { cursor: default; border-color: var(--ds-color-border); }
+.pulse-choose__plan input { flex: none; inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--ds-color-accent); }
+.pulse-choose__body { display: grid; gap: var(--ds-space-1); justify-items: start; min-inline-size: 0; }
+.pulse-choose__name { font: 800 var(--ds-text-1)/1.2 var(--ds-font-display); }
+.pulse-choose__price { font: 600 var(--ds-text-0)/1.3 var(--ds-font-body); color: var(--ds-color-text-muted); margin-inline-start: var(--ds-space-2); }
+.pulse-choose__summary { color: var(--ds-color-text-muted); }

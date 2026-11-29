@@ -1,6 +1,9 @@
 import { operatorRepo, OperatorError, type OperatorErrorCode, type OperatorRepo } from "@rebirth-wd/db";
 import {
   LinkOrgBody,
+  ModuleKey,
+  SetModuleBody,
+  SetPlanBody,
   SuspendBody,
   TenantCreate,
   type LinkRequest,
@@ -10,6 +13,7 @@ import {
   type OperatorNotifications,
   type OperatorOverview,
   type OperatorTenant,
+  type OperatorTenantPlan,
   type TenantCreated,
 } from "@rebirth-wd/shared";
 import type { Context } from "hono";
@@ -20,6 +24,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 const STATUS: Record<OperatorErrorCode, 404 | 409 | 422 | 429> = {
+  unknown_plan: 422,
+  unknown_module: 422,
+  unknown_mode: 422,
+  stripe_subscription_active: 409,
   invalid_org_id: 422,
   org_in_use: 409,
   tenant_not_found: 404,
@@ -68,6 +76,22 @@ const toRequest = (r: Awaited<ReturnType<Repo["linkRequests"]>>[number]): LinkRe
   requestedAt: r.requestedAt.toISOString(),
 });
 
+/** Every tenant has a subscription row (trigger). If one were ever missing it reads as Free with nothing unlocked. */
+const toPlan = (p: Awaited<ReturnType<Repo["plans"]>>[number] | undefined): OperatorTenantPlan =>
+  p
+    ? {
+        plan: p.plan as OperatorTenantPlan["plan"],
+        source: p.source as OperatorTenantPlan["source"],
+        status: p.status as OperatorTenantPlan["status"],
+        currentPeriodEnd: iso(p.currentPeriodEnd),
+        cancelAtPeriodEnd: p.cancelAtPeriodEnd,
+        stripeManaged: p.hasStripeSubscription,
+        modules: p.modules as OperatorTenantPlan["modules"],
+        granted: p.granted as OperatorTenantPlan["granted"],
+        revoked: p.revoked as OperatorTenantPlan["revoked"],
+      }
+    : { plan: "free", source: "free", status: "active", currentPeriodEnd: null, cancelAtPeriodEnd: false, stripeManaged: false, modules: [], granted: [], revoked: [] };
+
 /**
  * Operator (super-admin) dashboard API (D28-D31): all businesses, link requests, the bell, linking, suspending
  * and onboarding. Auth is mounted once on /v1/operator/* by createApp. Cross-tenant data comes only from the
@@ -80,7 +104,10 @@ export const operator: PulseModule = {
 
     app.get("/operator/overview", async (c) => {
       const r = await repo(c);
-      const [tenants, requests] = await Promise.all([r.tenants(), r.linkRequests()]);
+      // One connection: pg runs these one after another.
+      const tenants = await r.tenants();
+      const requests = await r.linkRequests();
+      const plans = new Map((await r.plans()).map((p) => [p.tenantId, p]));
       return c.json<OperatorOverview>({
         tenants: tenants.map(
           (t): OperatorTenant => ({
@@ -95,6 +122,7 @@ export const operator: PulseModule = {
             newCount: t.newCount,
             overdueCount: t.overdueCount,
             lastLeadAt: iso(t.lastLeadAt),
+            billing: toPlan(plans.get(t.id)),
           }),
         ),
         requests: requests.map(toRequest),
@@ -167,6 +195,27 @@ export const operator: PulseModule = {
       if (!b.ok) return b.res;
       const r = await repo(c);
       return act(c, () => r.setSuspended(id, b.data.suspended));
+    });
+
+    // Plans (D41): comp a client, move one back to Free, or add/remove a single module. Audited in SQL.
+    app.put("/operator/tenants/:id/plan", async (c) => {
+      const id = c.req.param("id");
+      if (!UUID.test(id)) return c.json({ error: "tenant_not_found" }, 404);
+      const b = await body(c, SetPlanBody);
+      if (!b.ok) return b.res;
+      const r = await repo(c);
+      return act(c, () => r.setPlan(id, b.data.plan));
+    });
+
+    app.put("/operator/tenants/:id/modules/:module", async (c) => {
+      const id = c.req.param("id");
+      if (!UUID.test(id)) return c.json({ error: "tenant_not_found" }, 404);
+      const module = ModuleKey.safeParse(c.req.param("module"));
+      if (!module.success) return c.json({ error: "unknown_module" }, 422);
+      const b = await body(c, SetModuleBody);
+      if (!b.ok) return b.res;
+      const r = await repo(c);
+      return act(c, () => r.setModule(id, module.data, b.data.mode));
     });
 
     app.post("/operator/link-requests/:orgId/decline", async (c) => {

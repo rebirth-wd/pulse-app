@@ -2,7 +2,6 @@
  * Stripe over plain fetch (D34): form-encoded REST calls and webhook signature checks with WebCrypto.
  * No stripe-node: four endpoints, about 1 ms CPU, nothing to bundle.
  */
-import type { BillingMode } from "@rebirth-wd/shared";
 import type { Bindings } from "../../types";
 
 const API = "https://api.stripe.com/v1";
@@ -16,20 +15,7 @@ export class StripeError extends Error {
   }
 }
 
-/**
- * The mode billing really runs in. "off" unless BILLING_MODE is test or live AND the key is for that same mode,
- * so a live key can never be used while the Worker is in test mode (or the other way round).
- */
-export function billingMode(env: Bindings): BillingMode {
-  const mode = env.BILLING_MODE;
-  if (mode !== "test" && mode !== "live") return "off";
-  const key = env.STRIPE_SECRET_KEY ?? "";
-  if (!new RegExp(`^(sk|rk)_${mode}_`).test(key)) {
-    if (key) console.error(`BILLING_MODE=${mode} but STRIPE_SECRET_KEY is not a ${mode}-mode key; billing stays off`);
-    return "off";
-  }
-  return mode;
-}
+export { billingMode } from "../../lib/plans";
 
 export type StripeParams = Record<string, string | number | boolean | undefined>;
 

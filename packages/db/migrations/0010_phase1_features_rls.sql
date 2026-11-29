@@ -55,6 +55,24 @@ CREATE OR REPLACE FUNCTION pulse_effective_modules(tenant uuid) RETURNS text[]
   $$;
 --> statement-breakpoint
 
+-- Same as before (0008), but the operator's plan editor only ever sees plan modules in `granted` / `revoked`:
+-- feature keys share the table and have their own toggles.
+CREATE OR REPLACE FUNCTION pulse_op_plans()
+  RETURNS TABLE (tenant_id uuid, plan text, source text, status text, current_period_end timestamptz, cancel_at_period_end boolean,
+                 has_stripe_subscription boolean, modules text[], granted text[], revoked text[])
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+  AS $$
+    SELECT s.tenant_id, s.plan, s.source, s.status, s.current_period_end, s.cancel_at_period_end,
+           s.stripe_subscription_id IS NOT NULL AND s.status NOT IN ('canceled', 'incomplete_expired'),
+           pulse_effective_modules(s.tenant_id),
+           coalesce((SELECT array_agg(o.module ORDER BY o.module) FROM entitlement_overrides o
+                      WHERE o.tenant_id = s.tenant_id AND o.granted AND NOT (o.module = ANY (pulse_feature_keys()))), '{}'),
+           coalesce((SELECT array_agg(o.module ORDER BY o.module) FROM entitlement_overrides o
+                      WHERE o.tenant_id = s.tenant_id AND NOT o.granted AND NOT (o.module = ANY (pulse_feature_keys()))), '{}')
+      FROM subscriptions s
+  $$;
+--> statement-breakpoint
+
 -- Features the operator switched on for a tenant. Keys only.
 CREATE FUNCTION pulse_tenant_features(tenant uuid) RETURNS text[]
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp

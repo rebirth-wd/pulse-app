@@ -6,7 +6,7 @@
 import type { PgClient } from "./client";
 
 /** Errors raised by the SQL functions, by message. Anything else is unexpected and rethrown as is. */
-export const OPERATOR_ERRORS = ["invalid_org_id", "org_in_use", "tenant_not_found", "request_not_found", "site_key_in_use", "too_many_requests"] as const;
+export const OPERATOR_ERRORS = ["invalid_org_id", "org_in_use", "tenant_not_found", "request_not_found", "site_key_in_use", "too_many_requests", "unknown_plan", "unknown_module", "unknown_mode", "stripe_subscription_active"] as const;
 export type OperatorErrorCode = (typeof OPERATOR_ERRORS)[number];
 
 export class OperatorError extends Error {
@@ -101,6 +101,22 @@ export interface NewTenantInput {
   orgId: string | null;
 }
 
+/** A tenant's plan as the operator sees it (D41). No Stripe ids: only whether a subscription is running. */
+export interface OperatorPlanRow {
+  tenantId: string;
+  plan: string;
+  source: string;
+  status: string;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+  hasStripeSubscription: boolean;
+  /** What the tenant may use right now. */
+  modules: string[];
+  /** Modules added, and removed, on top of the plan. */
+  granted: string[];
+  revoked: string[];
+}
+
 /** Operator repository. `actor` is the verified operator's Clerk user id; it is written to every audit row. */
 export function operatorRepo(client: PgClient, actor: string) {
   return {
@@ -152,6 +168,29 @@ export function operatorRepo(client: PgClient, actor: string) {
         detail: r.detail as Record<string, unknown>,
         createdAt: r.created_at as Date,
       }));
+    },
+    async plans(): Promise<OperatorPlanRow[]> {
+      const { rows } = await client.query<Record<string, unknown>>("SELECT * FROM pulse_op_plans()");
+      return rows.map((r) => ({
+        tenantId: r.tenant_id as string,
+        plan: r.plan as string,
+        source: r.source as string,
+        status: r.status as string,
+        currentPeriodEnd: (r.current_period_end as Date | null) ?? null,
+        cancelAtPeriodEnd: r.cancel_at_period_end as boolean,
+        hasStripeSubscription: r.has_stripe_subscription as boolean,
+        modules: r.modules as string[],
+        granted: r.granted as string[],
+        revoked: r.revoked as string[],
+      }));
+    },
+    /** Sets the plan by hand (a comp, or back to Free). Refused while a Stripe subscription is running. */
+    async setPlan(tenantId: string, plan: string): Promise<void> {
+      await run(client.query("SELECT pulse_op_set_plan($1, $2, $3)", [actor, tenantId, plan]));
+    },
+    /** Adds or removes one module on top of the plan, or clears the override. */
+    async setModule(tenantId: string, module: string, mode: "grant" | "revoke" | "clear"): Promise<void> {
+      await run(client.query("SELECT pulse_op_set_module($1, $2, $3, $4)", [actor, tenantId, module, mode]));
     },
     async link(tenantId: string, orgId: string): Promise<void> {
       await run(client.query("SELECT pulse_op_link($1, $2, $3)", [actor, tenantId, orgId]));

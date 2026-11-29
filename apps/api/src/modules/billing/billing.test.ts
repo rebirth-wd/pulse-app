@@ -4,7 +4,7 @@
  * are signed with a throwaway secret using the same HMAC code the Worker verifies with.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BillingOverview, DashboardMe, MODULE_KEYS, PLAN_IDS, PLANS, type PlanId } from "@rebirth-wd/shared";
+import { BillingOverview, DashboardMe, MODULE_KEYS, OnboardingPlans, PLAN_IDS, PLANS, type PlanId } from "@rebirth-wd/shared";
 import { createApp, createScheduled } from "../../app";
 import { modules } from "../../registry";
 import { DASHBOARD_ORIGIN, TEST_CLERK_PK, testIssuer, type TokenOpts } from "../../test/clerk";
@@ -357,6 +357,14 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       expect(stripe.calls).toEqual([]);
     });
 
+    it("lets a business whose subscription has ended subscribe again through Checkout", async () => {
+      for (const status of ["canceled", "incomplete_expired", "incomplete"]) {
+        await setPlan(A.tenantId, "leads", status);
+        const res = await call("/billing/checkout", { method: "POST", body: { plan: "leads" } });
+        expect([res.status, await res.json()], status).toEqual([200, { url: "https://checkout.stripe.com/c/pay/cs_test_fake" }]);
+      }
+    });
+
     it("answers 503 while billing is off, when the key is for the wrong mode, or the plan has no Stripe price", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       Object.assign(h.env, { BILLING_MODE: "off" });
@@ -540,6 +548,27 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       expect((await start({ org: "org_test_a" }, { orgName: "Renamed" })).status).toBe(201);
       const me = DashboardMe.parse(await (await call("/me")).json());
       expect([me.tenant.name, me.entitlements.plan]).toEqual(["Alpha Kitchens", "managed"]);
+    });
+
+    it("GET /onboarding/plans gives an unlinked org the catalogue, prices and billing mode; a session is required", async () => {
+      const plans = async (tok?: TokenOpts) =>
+        app.request("/v1/onboarding/plans", { headers: { origin: DASHBOARD_ORIGIN, ...(tok ? { authorization: `Bearer ${await issuer.token(tok)}` } : {}) } }, h.env);
+      expect((await plans()).status).toBe(401);
+      const res = await plans(fresh);
+      expect(res.status).toBe(200);
+      const body = OnboardingPlans.parse(await res.json());
+      expect(body.plans.map((p) => [p.id, p.priceAud, p.available])).toEqual([
+        ["free", 0, true],
+        ["leads", 29, true],
+        ["site", 59, PLANS.site.available],
+        ["pro", 99, PLANS.pro.available],
+      ]);
+      expect(body.mode).toBe("test");
+      Object.assign(h.env, { BILLING_MODE: "off" });
+      expect(OnboardingPlans.parse(await (await plans(fresh)).json()).mode).toBe("off");
+      Object.assign(h.env, { BILLING_MODE: "test" });
+      // Asking for plans creates nothing.
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM tenants")).rows[0].n).toBe(2);
     });
 
     it("answers 429 after three signups by one user in a day", async () => {

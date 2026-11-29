@@ -54,10 +54,13 @@ async function cleanUp() {
   await db("DELETE FROM link_requests");
   await db("DELETE FROM tenants WHERE id NOT IN (SELECT tenant_id FROM site_keys WHERE key IN ($1, 'pk_e2e_other_0001'))", [SITE_KEY]);
   await db("UPDATE tenants SET suspended_at = NULL");
+  await db("DELETE FROM entitlement_overrides");
+  await db("UPDATE subscriptions SET plan = 'managed', source = 'operator', status = 'active', stripe_customer_id = NULL, stripe_subscription_id = NULL, current_period_end = NULL, cancel_at_period_end = false");
   await db("UPDATE tenants SET clerk_org_id = $1 WHERE id = (SELECT tenant_id FROM site_keys WHERE key = $2)", [CLERK_ORG, SITE_KEY]);
 }
 
 test.beforeEach(cleanUp);
+test.afterAll(cleanUp);
 test.afterAll(cleanUp);
 
 test("a business presses Link this business, the operator adds it, and its leads open", async ({ browser }, info) => {
@@ -172,5 +175,59 @@ test("only operators get in: a client sees no Operator link and /operator says s
   await op.getByRole("link", { name: "Operator" }).click();
   await expect(op.getByRole("heading", { name: "Businesses" })).toBeVisible();
   await client.context().close();
+  await op.context().close();
+});
+
+test("operator sets a business's plan and switches one feature on; the business sees it straight away", async ({ browser }) => {
+  const biz = await pageAs(browser, "user_e2e_amy", CLERK_ORG, "Calder Vale");
+  await biz.goto(DASHBOARD);
+  await expect(biz.getByRole("searchbox")).toBeVisible(); // Managed: the lead inbox is open
+
+  const op = await pageAs(browser, E2E_OPERATOR, "org_e2e_other");
+  await op.goto(`${DASHBOARD}/operator`);
+  const tenant = op.locator("li", { has: op.locator(".ds-lead__name", { hasText: "Calder + Vale" }) });
+  await expect(tenant.getByText("Plan: Managed · on your retainer")).toBeVisible();
+  await tenant.getByRole("button", { name: "Plan for Calder + Vale" }).click();
+  await expect(tenant.getByLabel("Plan for Calder + Vale")).toHaveValue("managed");
+  await expect(tenant.getByRole("button", { name: "Save plan" })).toBeDisabled(); // nothing changed yet
+  await axe(op);
+  expect(await op.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  await tenant.getByLabel("Plan for Calder + Vale").selectOption({ label: "Free" });
+  await tenant.getByRole("button", { name: "Save plan" }).click();
+  await expect(op.getByRole("status").filter({ hasText: "Calder + Vale is now on Free" })).toBeVisible();
+  await expect(tenant.getByText("Plan: Free", { exact: true })).toBeVisible();
+  await expect(op.getByText("Moved Calder + Vale from Managed to Free")).toBeVisible();
+  await biz.reload();
+  await expect(biz.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
+
+  // One feature on top of the plan: the enquiry tracker, always on.
+  await tenant.getByLabel(/^Enquiry tracker/).selectOption({ label: "Always on" });
+  await expect(op.getByRole("status").filter({ hasText: "Enquiry tracker updated for Calder + Vale" })).toBeVisible();
+  await expect(tenant.getByText("Plan: Free · extra: Enquiry tracker")).toBeVisible();
+  await expect(tenant.getByLabel(/^Enquiry tracker/)).toHaveValue("grant");
+  await expect(op.getByText("Switched Enquiry tracker on for Calder + Vale")).toBeVisible();
+  await biz.reload();
+  await expect(biz.getByRole("heading", { name: /isn't part of your plan/ })).toHaveCount(0);
+  await expect(biz.getByRole("searchbox")).toBeVisible();
+  expect(await db("SELECT plan, source FROM subscriptions s JOIN tenants t ON t.id = s.tenant_id WHERE t.clerk_org_id = $1", [CLERK_ORG])).toEqual([{ plan: "free", source: "free" }]);
+  await biz.context().close();
+  await op.context().close();
+});
+
+test("a business that pays by card cannot have its plan set by hand", async ({ browser }) => {
+  await db(
+    "UPDATE subscriptions SET plan = 'leads', source = 'stripe', status = 'active', stripe_customer_id = 'cus_e2e_op', stripe_subscription_id = 'sub_e2e_op', current_period_end = '2027-03-05T00:00:00Z' WHERE tenant_id = (SELECT id FROM tenants WHERE clerk_org_id = $1)",
+    [CLERK_ORG],
+  );
+  const op = await pageAs(browser, E2E_OPERATOR, "org_e2e_other");
+  await op.goto(`${DASHBOARD}/operator`);
+  const tenant = op.locator("li", { has: op.locator(".ds-lead__name", { hasText: "Calder + Vale" }) });
+  await expect(tenant.getByText("Plan: Leads · pays by card · renews 5 Mar 2027")).toBeVisible();
+  await tenant.getByRole("button", { name: "Plan for Calder + Vale" }).click();
+  await expect(tenant.getByLabel("Plan for Calder + Vale")).toBeDisabled();
+  await expect(tenant.getByText("This business pays by card through Stripe.", { exact: false })).toBeVisible();
+  await expect(op.getByText("cus_e2e_op")).toHaveCount(0);
+  await axe(op);
   await op.context().close();
 });

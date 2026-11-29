@@ -330,7 +330,7 @@ describe.skipIf(!serverUrl)("phase 1 features (tenant isolation, real Postgres)"
 
 /**
  * The brief: "Test the migration against a copy of the current schema." Builds a database with only the
- * migrations that are live today (0000-0007), fills it like production (a tenant, a site, enquiries, a plan
+ * migrations that are live today (0000-0008), fills it like production (a tenant, a site, enquiries, a plan
  * override), then applies the Phase 1 migrations on top and checks nothing existing changed.
  */
 describe.skipIf(!serverUrl)("phase 1 migration on top of the current schema", () => {
@@ -353,7 +353,7 @@ describe.skipIf(!serverUrl)("phase 1 migration on top of the current schema", ()
       const journalPath = join(old, "meta/_journal.json");
       const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };
       journal.entries = journal.entries.filter((e) => !e.tag.includes("phase1"));
-      expect(journal.entries.at(-1)!.tag).toBe("0007_billing_rls");
+      expect(journal.entries.at(-1)!.tag).toBe("0008_operator_plans");
       writeFileSync(journalPath, JSON.stringify(journal));
       const c = await connect(ownerUrl);
       try {
@@ -386,6 +386,7 @@ describe.skipIf(!serverUrl)("phase 1 migration on top of the current schema", ()
       overrides: (await owner.query("SELECT * FROM entitlement_overrides ORDER BY tenant_id, module")).rows,
       modules: (await owner.query("SELECT pulse_effective_modules($1) AS m", [ids.tenantId])).rows[0].m,
       siteForKey: (await owner.query("SELECT * FROM pulse_site_for_key('pk_live_like_001')")).rows,
+      operatorPlans: (await owner.query("SELECT * FROM pulse_op_plans() ORDER BY tenant_id")).rows,
     });
     const before = await snapshot();
     expect(before.modules).toEqual(["analytics", "enquiries", "ai"]);
