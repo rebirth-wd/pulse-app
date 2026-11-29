@@ -22,7 +22,7 @@ import type {
   TenantCreate,
   TenantCreated,
 } from "./operator";
-import type { BillingOverview, BillingRedirect, ModuleKey, PaidPlanId, PlanId } from "./plans";
+import type { BillingOverview, BillingRedirect, ModuleKey, OnboardingPlans, PaidPlanId, PlanId } from "./plans";
 
 export class PulseApiError extends Error {
   constructor(
@@ -176,6 +176,8 @@ export interface OnboardingClient {
   requestLink(orgName: string): Promise<LinkState>;
   /** Self-serve signup (D35): a new tenant on the Free plan for the session's org. Org admins only. */
   startFree(orgName: string): Promise<LinkState>;
+  /** The plans and prices for the plan step, before the org has a Pulse account. */
+  plans(): Promise<OnboardingPlans>;
 }
 
 export function createOnboardingClient(
@@ -188,5 +190,6 @@ export function createOnboardingClient(
     linkState: () => call("/link-request"),
     requestLink: (orgName) => call("/link-request", { method: "POST", body: { orgName } }),
     startFree: (orgName) => call("/start-free", { method: "POST", body: { orgName } }),
+    plans: () => call("/plans"),
   };
 }

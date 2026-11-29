@@ -1,5 +1,6 @@
 import { OperatorError, selfProvision } from "@rebirth-wd/db";
-import { StartFreeRequest, type LinkState } from "@rebirth-wd/shared";
+import { StartFreeRequest, type LinkState, type OnboardingPlans } from "@rebirth-wd/shared";
+import { billingMode, planCatalogue } from "../../lib/plans";
 import type { PulseModule } from "../../types";
 
 /**
@@ -10,6 +11,11 @@ import type { PulseModule } from "../../types";
 export const signup: PulseModule = {
   name: "signup",
   routes(app) {
+    // The plan step shown before a tenant exists: the same catalogue and prices as the plan page.
+    app.get("/onboarding/plans", (c) =>
+      c.json<OnboardingPlans>({ mode: billingMode(c.env), plans: planCatalogue(c.env), gst: Boolean(c.env.BILLING_GST_TAX_RATE_ID?.trim()) }),
+    );
+
     app.post("/onboarding/start-free", async (c) => {
       const { orgId, userId, role } = c.var.session;
       if (role !== "admin") return c.json({ error: "forbidden" }, 403);
