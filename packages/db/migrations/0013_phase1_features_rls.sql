@@ -200,13 +200,26 @@ CREATE FUNCTION pulse_sms_inbound(msisdn text, opt_out boolean) RETURNS integer
   $$;
 --> statement-breakpoint
 
+-- Operator pressed "Send the monthly report now" for a client. Audit only: the report itself is queued by the API.
+CREATE FUNCTION pulse_op_log_report(actor text, tenant uuid, period text) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM 1 FROM tenants t WHERE t.id = tenant;
+    IF NOT FOUND THEN RAISE EXCEPTION 'tenant_not_found'; END IF;
+    INSERT INTO operator_audit (actor, action, tenant_id, detail) VALUES (actor, 'monthly_report', tenant, jsonb_build_object('period', period));
+  END
+  $$;
+--> statement-breakpoint
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'pulse_tenant_features(uuid)', 'pulse_site_access(text)', 'pulse_op_set_feature(text,uuid,text,boolean)',
     'pulse_op_tenant_settings(uuid)', 'pulse_op_set_tenant_settings(text,uuid,text,text,text,text)',
-    'pulse_tenants_due_report(text,integer)', 'pulse_purge_consent_log(timestamptz)', 'pulse_sms_inbound(text,boolean)'
+    'pulse_tenants_due_report(text,integer)', 'pulse_purge_consent_log(timestamptz)', 'pulse_sms_inbound(text,boolean)',
+    'pulse_op_log_report(text,uuid,text)'
   ] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pulse_app', f);

@@ -137,6 +137,7 @@ describe.skipIf(!serverUrl)("phase 1 features (tenant isolation, real Postgres)"
         expect(await r.attribution.get(leadB)).toBeUndefined();
         expect(await r.reports.list()).toEqual([]);
         expect(await r.consent.recent()).toEqual([]);
+        expect(await r.consent.countSince(new Date(0))).toBe(0);
         expect(await r.sms.list()).toEqual([]);
         expect(await r.sms.isOptedOut("+61400000001")).toBe(false);
       });
@@ -146,6 +147,8 @@ describe.skipIf(!serverUrl)("phase 1 features (tenant isolation, real Postgres)"
         expect((await r.attribution.get(leadB))?.source).toBe("google");
         expect(await r.reports.list()).toHaveLength(1);
         expect(await r.consent.recent()).toHaveLength(1);
+        expect(await r.consent.countSince(new Date(0))).toBe(1);
+        expect(await r.consent.countSince(new Date(Date.now() + 60_000))).toBe(0);
         expect(await r.sms.list()).toHaveLength(1);
         expect(await r.sms.isOptedOut("+61400000001")).toBe(true);
       });

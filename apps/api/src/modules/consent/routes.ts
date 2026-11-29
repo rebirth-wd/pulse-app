@@ -12,6 +12,12 @@ const FEATURE = "consent-banner" as const;
 const TTL = 300;
 /** Consent choices are kept this long as evidence of what was agreed, then deleted. */
 export const CONSENT_RETENTION_MONTHS = 24;
+/**
+ * At most this many choices are logged per business per minute. The endpoint is public and unauthenticated, so
+ * this bounds how fast anyone can fill the log. Beyond it the answer is 429; the visitor's choice still applies in
+ * their browser, only the server-side record is dropped.
+ */
+export const CONSENT_LOG_PER_MINUTE = 60;
 
 interface CachedSite {
   enabled: boolean;
@@ -92,9 +98,11 @@ export const consent: PulseModule = {
       if (!site.features.includes(FEATURE)) return c.json({ error: "feature_off", feature: FEATURE }, 404, cors);
       const { cookies, tracking, action, version } = parsed.data;
       // The button decides what can be true: "Necessary only" is never stored as a yes.
-      const row = await inTenant(client, site.tenantId, (r) =>
-        r.consent.log({ siteId: site.siteId, cookies: action === "necessary" ? false : action === "all" ? true : cookies, tracking: action === "necessary" ? false : action === "all" ? true : tracking, action, bannerVersion: version }),
-      );
+      const row = await inTenant(client, site.tenantId, async (r) => {
+        if ((await r.consent.countSince(new Date(Date.now() - 60_000))) >= CONSENT_LOG_PER_MINUTE) return null;
+        return r.consent.log({ siteId: site.siteId, cookies: action === "necessary" ? false : action === "all" ? true : cookies, tracking: action === "necessary" ? false : action === "all" ? true : tracking, action, bannerVersion: version });
+      });
+      if (!row) return c.json({ error: "rate_limited" }, 429, { ...cors, "retry-after": "60" });
       return c.json<ConsentRecorded>({ id: row.id, at: row.createdAt.toISOString() }, 201, cors);
     });
   },

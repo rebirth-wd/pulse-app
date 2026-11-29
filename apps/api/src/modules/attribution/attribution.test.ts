@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { EnquiryAttributionState, EnquiryCreated, MonthlyReportQueued, SourcesReport } from "@rebirth-wd/shared";
 import { brisbane, currentPeriod, duration, periodLabel, periodRange, previousPeriod } from "../../lib/time";
 import { serverUrl } from "../../test/harness";
-import { featureFetch, kit, type Kit, type Tenant } from "../../test/features";
+import { featureFetch, kit, OPERATOR, type Kit, type Tenant } from "../../test/features";
 import { isReportWindow } from "./jobs";
 import { classify, monthlyReport, sourceLabel } from "./service";
 
@@ -247,5 +247,11 @@ describe.skipIf(!serverUrl)("attribution (real Postgres, Resend mocked)", () => 
     await k.drain();
     expect(f.emails()).toHaveLength(2);
     expect((await k.h.owner.query("SELECT kind FROM monthly_reports")).rows).toEqual([{ kind: "manual" }, { kind: "manual" }]);
+    // Each accepted press is in the operator audit log; the refused ones (feature off, not an operator, no such tenant) are not.
+    const audit = (await k.h.owner.query("SELECT actor, tenant_id, detail FROM operator_audit WHERE action = 'monthly_report'")).rows;
+    expect(audit).toEqual([
+      { actor: OPERATOR, tenant_id: A.tenantId, detail: { period } },
+      { actor: OPERATOR, tenant_id: A.tenantId, detail: { period } },
+    ]);
   });
 });

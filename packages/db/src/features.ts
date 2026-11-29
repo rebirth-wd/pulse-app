@@ -211,6 +211,14 @@ export function featureRepos(db: Db, tenantId: string) {
           .returning();
         return row!;
       },
+      /** Choices logged for this tenant since `since`. Used to cap how fast the public endpoint can fill the log. */
+      async countSince(since: Date): Promise<number> {
+        const [row] = await db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(consentLog)
+          .where(and(eq(consentLog.tenantId, tenantId), gte(consentLog.createdAt, since)));
+        return row?.n ?? 0;
+      },
       async recent(limit = 50): Promise<ConsentLogRow[]> {
         return db.select().from(consentLog).where(eq(consentLog.tenantId, tenantId)).orderBy(desc(consentLog.createdAt)).limit(limit);
       },
@@ -331,6 +339,10 @@ export function operatorFeatureRepo(client: PgClient, actor: string) {
         resendKeyUpdatedAt: (r.resend_key_updated_at as Date | null) ?? null,
         features: r.features as FeatureKeyValue[],
       };
+    },
+    /** Audits an operator's "send the monthly report now". */
+    async logReport(tenantId: string, period: string): Promise<void> {
+      await run(client.query("SELECT pulse_op_log_report($1, $2, $3)", [actor, tenantId, period]));
     },
     async setFeature(tenantId: string, feature: string, enabled: boolean): Promise<void> {
       await run(client.query("SELECT pulse_op_set_feature($1, $2, $3, $4)", [actor, tenantId, feature, enabled]));

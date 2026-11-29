@@ -56,6 +56,7 @@ Fixed by the brief and not decided here: each client has its own Resend account 
 | P31 | The banner config is cached at the edge for 5 minutes. | Page views must not reach the database (D9). Cost: switching the toggle can take up to 5 minutes to show on the site. |
 | P32 | The site announces the choice as a `pulse:consent` document event and `getConsent(siteKey)`, so the host site can hold back its own scripts. Any `[data-pulse-consent]` element reopens the banner. | Pulse cannot block scripts it does not load; the site needs a signal. The attribute gives the footer link without site code. |
 | P33 | Escape closes the reopened banner without changing anything, but not on the first visit. The first banner does not trap focus or cover the page. | A first visit needs an answer; a non-modal banner keeps the page usable and keyboard reachable. |
+| P34a | The public consent-logging endpoint accepts at most 60 choices per business per minute, counted in the log table itself; beyond that it answers 429 and the choice still applies in the visitor's browser. | Nobody can flood the log, with no extra service: the free tier has no rate limiter to lean on. |
 | P34 | With the banner on, the API drops pages viewed from an enquiry unless the visitor allowed tracking, whatever the browser sent. | The promise is enforced on the server, not only in the widget. |
 
 ## Attribution and the monthly report
@@ -66,6 +67,7 @@ Fixed by the brief and not decided here: each client has its own Resend account 
 | P36 | Pipeline status and job value are the existing lead fields. Nothing new was added for them. | They already exist (Phase 6). |
 | P37 | The monthly email goes out from 8 am Brisbane on the 1st, for the previous month, with days 2 and 3 as a catch-up window. It rides the existing 15-minute cron, at most 10 tenants per tick. | D10 allows one cron trigger; outside the window the job returns before touching the database, so Neon stays asleep. |
 | P38 | A `monthly_reports` row per tenant and month makes the scheduled report send once. "Send now" in the operator console covers the month so far and can be pressed any number of times. | Idempotent schedule, and a test button that does not use up the real send. |
+| P38a | Each accepted "Send now" press is written to `operator_audit` (`monthly_report`) through `pulse_op_log_report`. | Every operator action on a client is audited (D29). |
 | P39 | Brisbane time is fixed UTC+10. | Queensland has no daylight saving. |
 | P40 | Won jobs are counted in the month the enquiry arrived, not the month it was won. | Simplest correct-enough rule for a prototype. Known gap, listed in the PR. |
 

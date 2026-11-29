@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { CONSENT_BANNER_VERSION, ConsentConfig, ConsentRecorded } from "@rebirth-wd/shared";
 import { serverUrl } from "../../test/harness";
 import { kit, ORIGIN, type Kit, type Tenant } from "../../test/features";
+import { CONSENT_LOG_PER_MINUTE } from "./routes";
 
 describe.skipIf(!serverUrl)("consent banner API (real Postgres)", () => {
   let k: Kit;
@@ -95,6 +96,28 @@ describe.skipIf(!serverUrl)("consent banner API (real Postgres)", () => {
       ["all", true, true],
       ["custom", false, true],
     ]);
+  });
+
+  it("caps how fast one business's log can be filled; another business and the next minute are unaffected", async () => {
+    await k.feature(A, "consent-banner");
+    await k.feature(B, "consent-banner");
+    await k.h.owner.query(
+      "INSERT INTO consent_log (tenant_id, site_id, cookies, tracking, action, banner_version) SELECT $1, $2, false, false, 'necessary', 1 FROM generate_series(1, $3::int)",
+      [A.tenantId, A.siteId, CONSENT_LOG_PER_MINUTE - 1],
+    );
+    expect((await record(choice())).status).toBe(201); // the last one inside the cap
+    const over = await record(choice());
+    expect(over.status).toBe(429);
+    expect(await over.json()).toEqual({ error: "rate_limited" });
+    expect(over.headers.get("retry-after")).toBe("60");
+    expect(over.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(await rows()).toHaveLength(CONSENT_LOG_PER_MINUTE);
+    // Tenant B's site, same moment: not affected by A's flood.
+    const b = await k.app.request("/v1/consent", { method: "POST", headers: { "content-type": "text/plain", origin: ORIGIN }, body: JSON.stringify(choice({ siteKey: "pk_feat_tenant_b" })) }, k.h.env);
+    expect(b.status).toBe(201);
+    // Once the minute has passed, A's choices are logged again.
+    await k.h.owner.query("UPDATE consent_log SET created_at = created_at - interval '2 minutes' WHERE tenant_id = $1", [A.tenantId]);
+    expect((await record(choice())).status).toBe(201);
   });
 
   it("deletes choices older than 24 months on the daily tick, and only then", async () => {

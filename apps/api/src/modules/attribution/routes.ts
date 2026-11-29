@@ -91,10 +91,12 @@ export const attribution: PulseModule = {
     app.post("/operator/tenants/:id/monthly-report", async (c) => {
       const id = c.req.param("id");
       if (!UUID.test(id)) return c.json({ error: "tenant_not_found" }, 404);
-      const s = await operatorFeatureRepo(await c.var.db(), c.var.operator.userId).settings(id);
+      const repo = operatorFeatureRepo(await c.var.db(), c.var.operator.userId);
+      const s = await repo.settings(id);
       if (!s) return c.json({ error: "tenant_not_found" }, 404);
       if (!s.features.includes(FEATURE)) return c.json({ error: "feature_off", feature: FEATURE }, 409);
       const period = currentPeriod(new Date());
+      await repo.logReport(id, period);
       await c.env.EMAIL_QUEUE.send({ type: "email.monthly_report", tenantId: id, period, kind: "manual" });
       return c.json<MonthlyReportQueued>({ queued: true, period }, 202);
     });
