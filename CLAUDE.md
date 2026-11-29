@@ -1,6 +1,6 @@
 # rebirth-pulse
 
-Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared packages. Cross-repo rules (budget, workflow, compliance, phases) are in the project instructions; this file covers this repo only.
+Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared packages. Cross-repo rules (budget, workflow, compliance, phases) are in the project instructions; this file covers this repo only. Phases start automatically once the previous phase's exit criteria are met; there is no confirmation gate.
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
