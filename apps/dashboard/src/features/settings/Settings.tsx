@@ -1,20 +1,92 @@
 import { FormConfigUpdate, PulseApiError, type DashboardSite, type SiteFormConfig } from "@rebirth-wd/shared";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { CopyCode } from "../../lib/CopyCode";
 import { useApi, useMe } from "../../lib/api";
 import { formatRange } from "../../lib/format";
 import { useToast } from "../../lib/toast";
+import "./settings.css";
 
 /** Settings: each site's embed code and its enquiry form (projects with price bands, budgets, timings; D20). */
 export function Settings() {
   const me = useMe();
   return (
-    <>
-      <h1 className="ds-heading">Settings</h1>
+    <div className="pulse-settings">
+      <header className="pulse-settings__intro">
+        <h1 className="ds-heading">Settings</h1>
+        <p>Your website connection and the enquiry form your visitors fill in.</p>
+      </header>
       {me.sites.length === 0 ? <p>No websites are connected to {me.tenant.name} yet.</p> : null}
       {me.sites.map((s) => (
         <SiteSettings key={s.id} site={s} canEdit={me.role === "admin"} />
       ))}
-    </>
+    </div>
+  );
+}
+
+type Tone = "info" | "success" | "warning" | "accent";
+
+const icon = (d: ReactNode) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {d}
+  </svg>
+);
+const Icons = {
+  globe: icon(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+    </>,
+  ),
+  code: icon(<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" />),
+  tag: icon(
+    <>
+      <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" />
+      <circle cx="8" cy="8" r="1.5" />
+    </>,
+  ),
+  list: icon(<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />),
+  chat: icon(<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z" />),
+};
+
+/** A section with a tinted, icon-led header. Tones map to design-system colour pairs that pass AA. */
+function Panel({
+  tone,
+  icon,
+  title,
+  intro,
+  children,
+  level = 3,
+}: {
+  tone: Tone;
+  icon: ReactNode;
+  title: string;
+  intro?: string;
+  children: ReactNode;
+  level?: 3 | 4;
+}) {
+  const id = useId();
+  const H = level === 4 ? "h4" : "h3";
+  return (
+    <section className={`pulse-panel pulse-panel--${tone}`} aria-labelledby={id}>
+      <div className="pulse-panel__head">
+        <span className="pulse-panel__icon">{icon}</span>
+        <div>
+          <H id={id} className="pulse-panel__title">
+            {title}
+          </H>
+          {intro ? <p className="pulse-panel__intro">{intro}</p> : null}
+        </div>
+      </div>
+      <div className="pulse-panel__body">{children}</div>
+    </section>
   );
 }
 
@@ -24,24 +96,44 @@ function SiteSettings({ site, canEdit }: { site: DashboardSite; canEdit: boolean
   const headingId = useId();
   const key = site.keys[0];
   return (
-    <section className="ds-card pulse-stack" aria-labelledby={headingId}>
-      <h2 id={headingId} className="ds-heading" style={{ margin: 0 }}>
-        {site.name}
-      </h2>
-      <dl className="ds-facts">
-        <dt>Site key</dt>
-        <dd>
-          <code>{key ?? "none"}</code>
-        </dd>
-        <dt>Allowed websites</dt>
-        <dd>{site.allowedOrigins.join(", ") || "none"}</dd>
-      </dl>
-      {key ? (
-        <details>
-          <summary>Embed code</summary>
-          <pre className="pulse-code">{`<script type="module" src="${WIDGET_SRC}"></script>\n<pulse-enquiry site-key="${key}">\n  <form method="post" action="/api/contact">…your fallback form…</form>\n</pulse-enquiry>`}</pre>
-        </details>
-      ) : null}
+    <section className="pulse-site" aria-labelledby={headingId}>
+      <div className="pulse-site__hero">
+        <span className="pulse-panel__icon">{Icons.globe}</span>
+        <div>
+          <p className="pulse-site__eyebrow">Website</p>
+          <h2 id={headingId} className="pulse-site__name">
+            {site.name}
+          </h2>
+        </div>
+        <ul className="pulse-site__origins" aria-label="Allowed websites">
+          {site.allowedOrigins.length ? (
+            site.allowedOrigins.map((o) => <li key={o}>{o.replace(/^https?:\/\//, "")}</li>)
+          ) : (
+            <li>No websites allowed yet</li>
+          )}
+        </ul>
+      </div>
+      <div className="pulse-site__grid">
+        <Panel tone="info" icon={Icons.tag} title="Site key" intro="Public. It tells Pulse which business an enquiry belongs to.">
+          {key ? <CopyCode code={key} label="Copy key" /> : <p>No site key yet.</p>}
+        </Panel>
+        {key ? (
+          <Panel
+            tone="success"
+            icon={Icons.code}
+            title="Embed code"
+            intro="Paste this where the enquiry form should appear on your website."
+          >
+            <details className="pulse-embed">
+              <summary>Show embed code</summary>
+              <CopyCode
+                code={`<script type="module" src="${WIDGET_SRC}"></script>\n<pulse-enquiry site-key="${key}">\n  <form method="post" action="/api/contact">…your fallback form…</form>\n</pulse-enquiry>`}
+                label="Copy embed code"
+              />
+            </details>
+          </Panel>
+        ) : null}
+      </div>
       {canEdit ? <FormEditor site={site} /> : <FormSummary form={site.formConfig} />}
     </section>
   );
@@ -49,18 +141,18 @@ function SiteSettings({ site, canEdit }: { site: DashboardSite; canEdit: boolean
 
 function FormSummary({ form }: { form: SiteFormConfig }) {
   return (
-    <>
-      <h3>Enquiry form</h3>
-      <p className="ds-lead__meta">Only admins of your business can change the form.</p>
-      <ul>
+    <Panel tone="accent" icon={Icons.list} title="Enquiry form" intro="Only admins of your business can change the form.">
+      <ul className="pulse-chips">
         {form.projects.map((p) => (
           <li key={p.value}>
-            {p.label}
-            {p.priceMin != null && p.priceMax != null ? `: ${formatRange({ min: p.priceMin, max: p.priceMax })}` : ""}
+            <strong>{p.label}</strong>
+            {p.priceMin != null && p.priceMax != null ? (
+              <span className="ds-badge ds-badge--won">{formatRange({ min: p.priceMin, max: p.priceMax })}</span>
+            ) : null}
           </li>
         ))}
       </ul>
-    </>
+    </Panel>
   );
 }
 
@@ -94,7 +186,12 @@ function FormEditor({ site }: { site: DashboardSite }) {
   const toast = useToast();
   const f = site.formConfig;
   const [rows, setRows] = useState<ProjectRow[]>(
-    f.projects.map((p) => ({ value: p.value, label: p.label, min: p.priceMin?.toString() ?? "", max: p.priceMax?.toString() ?? "" })),
+    f.projects.map((p) => ({
+      value: p.value,
+      label: p.label,
+      min: p.priceMin?.toString() ?? "",
+      max: p.priceMax?.toString() ?? "",
+    })),
   );
   const [budgets, setBudgets] = useState(f.budgets.join("\n"));
   const [timings, setTimings] = useState(f.timings.join("\n"));
@@ -107,7 +204,10 @@ function FormEditor({ site }: { site: DashboardSite }) {
 
   const build = (): unknown => ({
     projects: rows.map((r) => {
-      const p: Record<string, unknown> = { value: r.value || slug(r.label), label: r.label.trim() };
+      const p: Record<string, unknown> = {
+        value: r.value || slug(r.label),
+        label: r.label.trim(),
+      };
       const min = toNumber(r.min);
       const max = toNumber(r.max);
       if (min !== undefined) p.priceMin = min;
@@ -159,91 +259,173 @@ function FormEditor({ site }: { site: DashboardSite }) {
 
   return (
     <form className="pulse-stack" onSubmit={(e) => void onSubmit(e)} noValidate>
-      <h3 style={{ margin: 0 }}>Enquiry form</h3>
+      <div className="pulse-settings__section-head">
+        <h3 className="pulse-panel__title">Enquiry form</h3>
+        <p>What visitors choose from on your website.</p>
+      </div>
       {err("projects") || err("_") ? (
         <div className="ds-alert ds-alert--danger" role="alert">
           {err("projects") ?? err("_")}
         </div>
       ) : null}
-      <fieldset className="ds-fieldset">
-        <legend className="ds-label">Projects and ballpark prices</legend>
-        <p className="ds-hint">Visitors pick one. Set both prices to show a ballpark range, or leave both empty.</p>
-        {rows.map((r, i) => {
-          const base = `${id}-p${i}`;
-          return (
-            <div className="pulse-project" key={i}>
-              <div className="ds-field">
-                <label className="ds-label" htmlFor={`${base}-label`}>
-                  Project {i + 1} name
-                </label>
-                <input className="ds-input" maxLength={60} value={r.label} onChange={(e) => update(i, { label: e.target.value })} {...fieldProps(`projects.${i}.label`, `${base}-label`)} />
-                <ErrorText path={`projects.${i}.label`} fid={`${base}-label`} />
-                <ErrorText path={`projects.${i}.value`} fid={`${base}-label`} />
+      <Panel
+        tone="accent"
+        icon={Icons.tag}
+        title="Projects and ballpark prices"
+        level={4}
+        intro="Visitors pick one. Set both prices to show a ballpark range, or leave both empty."
+      >
+        <fieldset className="ds-fieldset">
+          <legend className="ds-visually-hidden">Projects and ballpark prices</legend>
+          {rows.map((r, i) => {
+            const base = `${id}-p${i}`;
+            return (
+              <div className="pulse-project" key={i}>
+                <div className="ds-field">
+                  <label className="ds-label" htmlFor={`${base}-label`}>
+                    Project {i + 1} name
+                  </label>
+                  <input
+                    className="ds-input"
+                    maxLength={60}
+                    value={r.label}
+                    onChange={(e) => update(i, { label: e.target.value })}
+                    {...fieldProps(`projects.${i}.label`, `${base}-label`)}
+                  />
+                  <ErrorText path={`projects.${i}.label`} fid={`${base}-label`} />
+                  <ErrorText path={`projects.${i}.value`} fid={`${base}-label`} />
+                </div>
+                <div className="ds-field">
+                  <label className="ds-label" htmlFor={`${base}-min`}>
+                    From ($)
+                  </label>
+                  <input
+                    className="ds-input"
+                    inputMode="numeric"
+                    value={r.min}
+                    onChange={(e) => update(i, { min: e.target.value })}
+                    {...fieldProps(`projects.${i}.priceMin`, `${base}-min`)}
+                  />
+                  <ErrorText path={`projects.${i}.priceMin`} fid={`${base}-min`} />
+                </div>
+                <div className="ds-field">
+                  <label className="ds-label" htmlFor={`${base}-max`}>
+                    To ($)
+                  </label>
+                  <input
+                    className="ds-input"
+                    inputMode="numeric"
+                    value={r.max}
+                    onChange={(e) => update(i, { max: e.target.value })}
+                    {...fieldProps(`projects.${i}.priceMax`, `${base}-max`)}
+                  />
+                  <ErrorText path={`projects.${i}.priceMax`} fid={`${base}-max`} />
+                </div>
+                <button
+                  type="button"
+                  className="ds-action"
+                  disabled={rows.length <= 1}
+                  onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+                >
+                  Remove
+                  <span className="ds-visually-hidden"> {r.label || `project ${i + 1}`}</span>
+                </button>
+                <RangePreview min={r.min} max={r.max} />
               </div>
-              <div className="ds-field">
-                <label className="ds-label" htmlFor={`${base}-min`}>
-                  From ($)
-                </label>
-                <input className="ds-input" inputMode="numeric" value={r.min} onChange={(e) => update(i, { min: e.target.value })} {...fieldProps(`projects.${i}.priceMin`, `${base}-min`)} />
-                <ErrorText path={`projects.${i}.priceMin`} fid={`${base}-min`} />
-              </div>
-              <div className="ds-field">
-                <label className="ds-label" htmlFor={`${base}-max`}>
-                  To ($)
-                </label>
-                <input className="ds-input" inputMode="numeric" value={r.max} onChange={(e) => update(i, { max: e.target.value })} {...fieldProps(`projects.${i}.priceMax`, `${base}-max`)} />
-                <ErrorText path={`projects.${i}.priceMax`} fid={`${base}-max`} />
-              </div>
-              <button type="button" className="ds-action" disabled={rows.length <= 1} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
-                Remove<span className="ds-visually-hidden"> {r.label || `project ${i + 1}`}</span>
-              </button>
-            </div>
-          );
-        })}
-        <button type="button" className="ds-action" disabled={rows.length >= 20} onClick={() => setRows((rs) => [...rs, { value: "", label: "", min: "", max: "" }])}>
-          Add a project
-        </button>
-      </fieldset>
+            );
+          })}
+          <button
+            type="button"
+            className="ds-action"
+            disabled={rows.length >= 20}
+            onClick={() => setRows((rs) => [...rs, { value: "", label: "", min: "", max: "" }])}
+          >
+            Add a project
+          </button>
+        </fieldset>
+      </Panel>
 
-      <div className="ds-field">
-        <label className="ds-label" htmlFor={`${id}-budgets`}>
-          Budget options
-        </label>
-        <span className="ds-hint">One per line.</span>
-        <textarea className="ds-input" rows={4} value={budgets} onChange={(e) => setBudgets(e.target.value)} {...fieldProps("budgets", `${id}-budgets`)} />
-        <ErrorText path="budgets" fid={`${id}-budgets`} />
-      </div>
-      <div className="ds-field">
-        <label className="ds-label" htmlFor={`${id}-timings`}>
-          Timing options
-        </label>
-        <span className="ds-hint">One per line.</span>
-        <textarea className="ds-input" rows={4} value={timings} onChange={(e) => setTimings(e.target.value)} {...fieldProps("timings", `${id}-timings`)} />
-        <ErrorText path="timings" fid={`${id}-timings`} />
-      </div>
-      <div className="ds-field">
-        <label className="ds-label" htmlFor={`${id}-re`}>
-          Reassurance line
-        </label>
-        <span className="ds-hint">Shown under the suburb question, e.g. “Most bathrooms take 3 to 4 weeks.”</span>
-        <input className="ds-input" maxLength={200} value={reassurance} onChange={(e) => setReassurance(e.target.value)} {...fieldProps("reassurance", `${id}-re`)} />
-        <ErrorText path="reassurance" fid={`${id}-re`} />
-      </div>
-      <div className="ds-field">
-        <label className="ds-label" htmlFor={`${id}-tt`}>
-          Thank-you heading
-        </label>
-        <input className="ds-input" maxLength={80} value={thanksTitle} onChange={(e) => setThanksTitle(e.target.value)} {...fieldProps("thanks.title", `${id}-tt`)} />
-        <ErrorText path="thanks.title" fid={`${id}-tt`} />
-      </div>
-      <div className="ds-field">
-        <label className="ds-label" htmlFor={`${id}-tb`}>
-          Thank-you message
-        </label>
-        <textarea className="ds-input" rows={3} maxLength={400} value={thanksBody} onChange={(e) => setThanksBody(e.target.value)} {...fieldProps("thanks.body", `${id}-tb`)} />
-        <ErrorText path="thanks.body" fid={`${id}-tb`} />
-      </div>
-      <div>
+      <Panel tone="info" icon={Icons.list} title="Budget and timing options" level={4} intro="One option per line.">
+        <div className="pulse-settings__pair">
+          <div className="ds-field">
+            <label className="ds-label" htmlFor={`${id}-budgets`}>
+              Budget options
+            </label>
+            <textarea
+              className="ds-input"
+              rows={4}
+              value={budgets}
+              onChange={(e) => setBudgets(e.target.value)}
+              {...fieldProps("budgets", `${id}-budgets`)}
+            />
+            <ErrorText path="budgets" fid={`${id}-budgets`} />
+          </div>
+          <div className="ds-field">
+            <label className="ds-label" htmlFor={`${id}-timings`}>
+              Timing options
+            </label>
+            <textarea
+              className="ds-input"
+              rows={4}
+              value={timings}
+              onChange={(e) => setTimings(e.target.value)}
+              {...fieldProps("timings", `${id}-timings`)}
+            />
+            <ErrorText path="timings" fid={`${id}-timings`} />
+          </div>
+        </div>
+      </Panel>
+
+      <Panel
+        tone="success"
+        icon={Icons.chat}
+        title="Messages"
+        level={4}
+        intro="Short lines that reassure visitors and thank them after they send."
+      >
+        <div className="ds-field">
+          <label className="ds-label" htmlFor={`${id}-re`}>
+            Reassurance line
+          </label>
+          <span className="ds-hint">Shown under the suburb question, e.g. “Most bathrooms take 3 to 4 weeks.”</span>
+          <input
+            className="ds-input"
+            maxLength={200}
+            value={reassurance}
+            onChange={(e) => setReassurance(e.target.value)}
+            {...fieldProps("reassurance", `${id}-re`)}
+          />
+          <ErrorText path="reassurance" fid={`${id}-re`} />
+        </div>
+        <div className="ds-field">
+          <label className="ds-label" htmlFor={`${id}-tt`}>
+            Thank-you heading
+          </label>
+          <input
+            className="ds-input"
+            maxLength={80}
+            value={thanksTitle}
+            onChange={(e) => setThanksTitle(e.target.value)}
+            {...fieldProps("thanks.title", `${id}-tt`)}
+          />
+          <ErrorText path="thanks.title" fid={`${id}-tt`} />
+        </div>
+        <div className="ds-field">
+          <label className="ds-label" htmlFor={`${id}-tb`}>
+            Thank-you message
+          </label>
+          <textarea
+            className="ds-input"
+            rows={3}
+            maxLength={400}
+            value={thanksBody}
+            onChange={(e) => setThanksBody(e.target.value)}
+            {...fieldProps("thanks.body", `${id}-tb`)}
+          />
+          <ErrorText path="thanks.body" fid={`${id}-tb`} />
+        </div>
+      </Panel>
+      <div className="pulse-settings__save">
         <button type="submit" className="ds-button ds-button--accent" disabled={saving}>
           {saving ? "Saving…" : "Save form"}
         </button>
@@ -252,11 +434,30 @@ function FormEditor({ site }: { site: DashboardSite }) {
   );
 }
 
+/** Shows how the project's price will read on the website, as the owner types. */
+function RangePreview({ min, max }: { min: string; max: string }) {
+  const lo = toNumber(min);
+  const hi = toNumber(max);
+  const ok = lo !== undefined && hi !== undefined && Number.isInteger(lo) && Number.isInteger(hi) && lo >= 0 && hi >= lo;
+  return (
+    <p className="pulse-project__preview">
+      {ok ? (
+        <>
+          Shows as <span className="ds-badge ds-badge--won">{formatRange({ min: lo, max: hi })}</span>
+        </>
+      ) : lo === undefined && hi === undefined ? (
+        <span className="ds-badge">No price shown</span>
+      ) : null}
+    </p>
+  );
+}
+
 /** Zod's default messages are for developers; say what to do instead. */
 function friendly(path: PropertyKey[], message: string): string {
   const last = String(path.at(-1));
   if (last === "label") return "Give the project a name.";
-  if (last === "priceMin" || last === "priceMax") return message.startsWith("The ") || message.startsWith("Set ") ? message : "Enter a whole dollar amount.";
+  if (last === "priceMin" || last === "priceMax")
+    return message.startsWith("The ") || message.startsWith("Set ") ? message : "Enter a whole dollar amount.";
   if (path[0] === "projects" && path.length === 1) return "Add at least one project.";
   return message;
 }
