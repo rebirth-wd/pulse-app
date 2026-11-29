@@ -2,6 +2,12 @@
 
 Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEARCH.md).
 
+## 2026-11-29 · Tooling
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D15 | Browser tests | Playwright for all autonomous and CI browser tests, against localhost (Astro preview, `wrangler dev`, `vite preview`). Cloud threads use the Chromium pre-installed at `/opt/pw-browsers` (Playwright 1.63.0): pin `@playwright/test@1.63.0` or launch with `executablePath: '/opt/pw-browsers/chromium'`. Never run `playwright install` in a cloud thread. Claude in Chrome only for signed-in flows on Alex's Mac. | Tested 2026-11-28 in two fresh cloud threads: test passed with no install. Playwright download hosts return proxy 403. No setup script needed. |
+
 ## 2026-11-29 · Phase 2 (Design)
 
 | # | Area | Decision | Why (short) |
