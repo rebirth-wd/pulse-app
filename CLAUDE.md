@@ -46,7 +46,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test, build and `changeset
 
 ## Releasing
 
-- `.github/workflows/release.yml` runs on every push to `main` and publishes each package whose `package.json` version is not on npm yet (`changeset publish`, with provenance). It skips cleanly when the `NPM_TOKEN` secret is missing.
+- `.github/workflows/release.yml` runs on every push to `main` and publishes each package whose `package.json` version is not on npm yet (`changeset publish`, with provenance). It skips cleanly when the `NPM_TOKEN` secret is missing. Cloud threads cannot dispatch or re-run workflows (GitHub returns 403), so a publish is triggered by merging a PR to `main`; Alex can also run it from the Actions tab.
 - To release: add changesets in feature PRs, then a PR that runs `pnpm changeset version` (bumps versions and CHANGELOGs). Merging it publishes.
 - Published today: `@rebirth-wd/design-system`. `shared` and `pulse-widget` are `"private": true` until their Phase 5 APIs exist; remove `private` and add `publishConfig` then.
 
