@@ -46,6 +46,8 @@ export interface Bindings {
   CF_ANALYTICS_ACCOUNT_ID?: string;
   /** Secret: a Google service-account key (the whole JSON file) with the Analytics Data API enabled. */
   GA4_SERVICE_ACCOUNT_JSON?: string;
+  /** Site content (D38): R2 bucket for uploaded images. Not bound = uploads off, images are added by address. */
+  CONTENT_BUCKET?: R2Bucket;
 }
 
 /** Per-request services, swappable in tests. */

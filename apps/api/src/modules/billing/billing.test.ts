@@ -268,7 +268,7 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       expect(o.gst).toBe(false);
       expect(o.canManage).toBe(false);
       expect(o.entitlements.plan).toBe("free");
-      expect(o.plans.map((p) => [p.id, p.priceAud, p.available])).toEqual([["free", 0, true], ["leads", 29, true], ["site", 59, false], ["pro", 99, false]]);
+      expect(o.plans.map((p) => [p.id, p.priceAud, p.available])).toEqual([["free", 0, true], ["leads", 29, true], ["site", 59, true], ["pro", 99, false]]);
       expect(o.plans[1]!.modules).toEqual(["analytics", "enquiries"]);
     });
 
@@ -318,7 +318,8 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
 
     it("does not sell a plan whose module is not built yet", async () => {
       expect(PLANS.leads.available).toBe(true);
-      for (const plan of ["site", "pro"] as const) {
+      expect(PLANS.site.available).toBe(true); // site content shipped (D38)
+      for (const plan of ["pro"] as const) {
         expect(PLANS[plan].available, plan).toBe(false);
         const res = await call("/billing/checkout", { method: "POST", body: { plan } });
         expect([res.status, await res.json()]).toEqual([409, { error: "plan_coming_soon" }]);

@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists.
+> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics, content) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists.
 
 ## Layout
 
@@ -115,6 +115,14 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Only codes from `AnalyticsErrorCode` are stored in `last_error`; never a vendor message. The cron skips a failed source for 6 hours (`pulse_analytics_due`).
 - Tests never call Google or Cloudflare: API tests stub `fetch`; E2E seeds `analytics_daily` and runs with no provider configured.
 - Pulse never tracks visitors itself (D9). Do not add a beacon or per-visitor rows.
+
+## Site content (D38)
+
+- `apps/api/src/modules/content/` (`routes.ts`, `images.ts`), `packages/db/src/content.ts`, contract in `packages/shared/src/content.ts`, SPA in `apps/dashboard/src/features/content/`. A new kind of content is a value in `CONTENT_KINDS` (shared and db), the kind check constraint, and labels in the SPA.
+- Rules that span fields live in `contentProblems()` (shared) and are checked on the item as it would be after a change. Do not duplicate them in the SPA.
+- Public reads (`GET /v1/content`, `/v1/content/media/:file`) return published rows only, never ids or drafts, and are cached 5 minutes per site key and kind. Websites read them at build time or through a cache, never per page view (D9).
+- Uploads exist only when the R2 binding `CONTENT_BUCKET` is configured in `wrangler.jsonc`; without it the API answers `uploads_off` and the editor shows the address field only. The file type comes from the bytes (`sniffImage`); never accept SVG.
+- Bodies are Markdown text. Pulse never turns them into HTML; the website's renderer must escape raw HTML.
 
 ## Tenancy (D2)
 

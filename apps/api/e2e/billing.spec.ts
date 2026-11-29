@@ -88,7 +88,7 @@ test("a new business starts free, finds the enquiry tracker locked, and sees the
   // Free is preselected; plans whose module is not built cannot be picked.
   await expect(page.getByRole("radio", { name: /^Free/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /^Leads \$29 a month/ })).toBeEnabled();
-  await expect(page.getByRole("radio", { name: /^Site/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /^Site \$59 a month/ })).toBeEnabled();
   await expect(page.getByRole("radio", { name: /^Pro/ })).toBeDisabled();
   await expect(page.getByText("No card needed.")).toBeVisible();
   await noSideScroll(page);
@@ -128,7 +128,7 @@ test("a new business starts free, finds the enquiry tracker locked, and sees the
   await expect(plans.getByRole("heading", { level: 3 })).toHaveText(["Free", "Leads", "Site", "Pro"]);
   await expect(plans.locator(".pulse-billing__price")).toHaveText(["$0", "$29 a month", "$59 a month", "$99 a month"]);
   await expect(plans.getByText("including GST")).toHaveCount(0); // not GST-registered by default (D40)
-  await expect(plans.getByText("Coming soon", { exact: true })).toHaveCount(2); // Site and Pro are not built yet
+  await expect(plans.getByText("Coming soon", { exact: true })).toHaveCount(1); // Pro (AI drafts) is not built yet
   // Billing is off in E2E, as it is until a Stripe account exists: no way to pay is offered.
   await expect(plans.getByRole("note")).toHaveText("Online payments aren't switched on yet. To change your plan, contact Rebirth Web Design.");
   await expect(page.getByRole("button", { name: /Choose|Manage billing/ })).toHaveCount(0);
@@ -149,7 +149,7 @@ test("a Rebirth client is on the Managed plan: everything open, nothing to pay",
   await page.goto(`${DASHBOARD}/billing`);
   const current = page.getByRole("region", { name: "Managed" });
   await expect(current.getByText("There's nothing to pay here.")).toBeVisible();
-  await expect(current.getByRole("listitem")).toHaveText(["Website analytics", "Enquiry tracker", "Site content (coming soon)", "AI drafts (coming soon)"]);
+  await expect(current.getByRole("listitem")).toHaveText(["Website analytics", "Enquiry tracker", "Site content", "AI drafts (coming soon)"]);
   await expect(page.getByRole("region", { name: "All plans" })).toHaveCount(0);
   await axe(page);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Leads" }).click();
@@ -208,7 +208,7 @@ test("Choose Leads sends the browser to Checkout and back (API billing responses
   });
   await page.goto(`${DASHBOARD}/billing`);
   const plans = page.getByRole("region", { name: "All plans" });
-  await expect(plans.getByRole("button")).toHaveText(["Choose Leads"]); // Site and Pro are not sold yet
+  await expect(plans.getByRole("button")).toHaveText(["Choose Leads", "Choose Site"]); // Pro is not sold yet
   await expect(plans.getByText("Your card details go to Stripe and are never stored in Pulse", { exact: false })).toBeVisible();
   await axe(page);
   await plans.getByRole("button", { name: "Choose Leads" }).click();

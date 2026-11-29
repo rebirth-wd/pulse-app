@@ -4,8 +4,8 @@ import "@rebirth-wd/design-system/styles.css";
 import "./styles.css";
 import { App } from "./App";
 import { capturePlanChoice } from "./lib/plan-choice";
+import { API_BASE } from "./lib/api-base";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "https://rebirth-pulse-api.alexharris0079.workers.dev";
 
 // Build-time switch: `VITE_AUTH_MODE=test` (E2E only) swaps Clerk for the test adapter. Vite inlines the
 // value, so the deployed bundle contains only the Clerk branch.

@@ -7,12 +7,14 @@ export * from "./core";
 export * from "./dashboard";
 export * from "./plans";
 export * from "./analytics";
+export * from "./content";
 export * from "./operator";
 export {
   createPulseClient,
   createDashboardClient,
   createOperatorClient,
   createOnboardingClient,
+  fetchPublishedContent,
   PulseApiError,
   type PulseClient,
   type DashboardClient,

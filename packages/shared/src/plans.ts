@@ -61,7 +61,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     sites: 1,
     aiPerDay: 0,
     lookupKey: "pulse_site_monthly",
-    available: false,
+    available: true,
   },
   pro: {
     id: "pro",
@@ -99,7 +99,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
  * Modules that exist today. The others are planned (docs/plans/billing-and-tiers.md) and shown as "coming soon";
  * a plan whose own module is not built is not sold (`available: false`). Add a module here when it ships.
  */
-export const LIVE_MODULES: readonly ModuleKey[] = ["analytics", "enquiries"];
+export const LIVE_MODULES: readonly ModuleKey[] = ["analytics", "enquiries", "content"];
 
 /** The cheapest paid plan that includes `module`. */
 export function cheapestPlanWith(module: ModuleKey): PaidPlanId | undefined {
