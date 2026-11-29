@@ -1,0 +1,167 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import pg from "pg";
+import { API, e2eDbUrl, HOST } from "./env";
+
+async function db<T = Record<string, unknown>>(sql: string, values: unknown[] = []): Promise<T[]> {
+  const c = new pg.Client({ connectionString: e2eDbUrl("owner") });
+  await c.connect();
+  try {
+    return (await c.query(sql, values)).rows as T[];
+  } finally {
+    await c.end();
+  }
+}
+
+const widget = (page: Page) => page.locator("pulse-enquiry");
+const heading = (page: Page) => widget(page).getByRole("heading", { level: 2 });
+
+async function axe(page: Page) {
+  // Let the step's entrance animation finish: axe measures contrast mid-fade otherwise.
+  await widget(page).evaluate((host) => Promise.all(host.shadowRoot!.getAnimations().map((a) => a.finished)));
+  const r = await new AxeBuilder({ page }).include("pulse-enquiry").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+}
+
+async function targetsAtLeast24px(scope: Locator) {
+  const small = await scope.evaluate((host) => {
+    const out: string[] = [];
+    for (const el of host.shadowRoot!.querySelectorAll<HTMLElement>("button, input, textarea, a")) {
+      if (el.closest(".hp")) continue; // honeypot is visually hidden on purpose
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height && (r.width < 24 || r.height < 24) && el.tagName !== "A") out.push(`${el.tagName}#${el.id || el.textContent?.trim()} ${r.width}x${r.height}`);
+    }
+    return out;
+  });
+  expect(small).toEqual([]);
+}
+
+test.beforeEach(async ({ page }) => {
+  await db("DELETE FROM enquiries");
+  await page.goto("/blank.html"); // same origin, no widget script: start each test with empty storage
+  await page.evaluate(() => localStorage.clear());
+});
+
+test("upgrades the fallback form, then a keyboard-only visitor gets a price range and sends an enquiry", async ({ page }) => {
+  await page.goto("/about.html");
+  await page.goto("/index.html?utm_source=e2e");
+  await expect(widget(page)).toHaveAttribute("data-state", "widget");
+  await expect(page.locator("#fallback")).toBeHidden();
+  await expect(heading(page)).toHaveText("What's the project?");
+  await expect(widget(page).getByText("1 of 5")).toBeVisible();
+  await axe(page);
+  await targetsAtLeast24px(widget(page));
+
+  // Keyboard only: Tab to an option, Enter to choose. Focus follows the new question.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter"); // Bathroom
+  await expect(heading(page)).toHaveText(/budget/);
+  await expect(heading(page)).toBeFocused();
+  await widget(page).getByRole("button", { name: "$30k to $50k" }).press("Enter");
+  await expect(heading(page)).toHaveText(/start/);
+  await widget(page).getByRole("button", { name: "Skip this question" }).press("Enter");
+  await expect(heading(page)).toHaveText(/suburb/);
+  await expect(widget(page).getByText("Most bathrooms take 3 to 4 weeks.")).toBeVisible();
+  await widget(page).getByLabel("Suburb").fill("Paddington");
+  await page.keyboard.press("Enter");
+
+  await expect(heading(page)).toHaveText("Where should we send your price range?");
+  await expect(widget(page).locator(".estimate")).toContainText("$28,000 to $65,000");
+  await expect(widget(page).getByRole("list", { name: "Your answers" }).getByRole("button")).toHaveText(["Bathroom", "$30k to $50k", "Skipped", "Paddington"]);
+  await axe(page);
+  await targetsAtLeast24px(widget(page));
+
+  // Submitting empty shows inline errors and moves focus to the first one.
+  await widget(page).getByRole("button", { name: "Send my enquiry" }).click();
+  await expect(widget(page).getByText("Enter your name.")).toBeVisible();
+  await expect(widget(page).getByLabel(/Your name/)).toBeFocused();
+  await axe(page);
+
+  await widget(page).getByLabel(/Your name/).fill("Sam Lead");
+  await widget(page).getByLabel(/Email/).fill("sam@lead.example");
+  await widget(page).getByLabel(/Phone/).fill("0400 000 000");
+  await widget(page).getByRole("checkbox").check();
+  await expect(widget(page).getByRole("link", { name: "Read our privacy policy" })).toHaveAttribute("href", `${HOST}/privacy/`);
+  await widget(page).getByRole("button", { name: "Send my enquiry" }).click();
+
+  await expect(heading(page)).toHaveText("Thanks, we have your enquiry");
+  await expect(widget(page).locator(".estimate")).toContainText("$28,000 to $65,000");
+  await axe(page);
+
+  const rows = await db<{ project: string; budget: string; timing: string | null; suburb: string; name: string; consent_text: string; journey: { pages: { path: string }[]; utm?: Record<string, string> } }>(
+    "SELECT project, budget, timing, suburb, name, consent_text, journey FROM enquiries",
+  );
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ project: "bathroom", budget: "$30k to $50k", timing: null, suburb: "Paddington", name: "Sam Lead" });
+  expect(rows[0]!.consent_text).toMatch(/^I agree to Calder \+ Vale/);
+  expect(rows[0]!.journey.pages.map((p) => p.path)).toEqual(["/about.html", "/index.html"]);
+});
+
+test("answers survive a reload and the ?project= link preselects a project", async ({ page }) => {
+  await page.goto("/index.html?project=kitchen");
+  await expect(heading(page)).toHaveText(/budget/);
+  await widget(page).getByRole("button", { name: "Under $30k" }).click();
+  await expect(heading(page)).toHaveText(/start/);
+  await page.goto("/index.html");
+  await expect(heading(page)).toHaveText(/start/);
+  await expect(widget(page).getByRole("list", { name: "Your answers" }).getByRole("button")).toHaveText(["Kitchen", "Under $30k"]);
+});
+
+test("keeps the site's own fallback form when the Pulse API is down", async ({ page }) => {
+  await page.route(`${API}/v1/**`, (r) => r.abort("connectionrefused"));
+  await page.goto("/index.html");
+  await expect(widget(page)).toHaveAttribute("data-state", "fallback");
+  await expect(page.locator("#fallback")).toBeVisible();
+  await page.locator("#f-name").fill("Sam");
+  await page.locator("#fallback button").click();
+  await expect(page.getByRole("heading", { name: "fallback received" })).toBeVisible();
+});
+
+test("keeps the fallback form when the script itself never loads (no JS path)", async ({ page }) => {
+  await page.route(`${API}/widget/**`, (r) => r.abort());
+  await page.goto("/index.html");
+  await expect(page.locator("#fallback")).toBeVisible();
+});
+
+test("an origin the site does not list cannot use its key", async ({ page }) => {
+  await page.goto("http://localhost:4400/index.html"); // same server, different origin
+  await expect(widget(page)).toHaveAttribute("data-state", "fallback");
+  await expect(page.locator("#fallback")).toBeVisible();
+});
+
+test("a failed send offers the simple form instead of losing the lead", async ({ page }) => {
+  await page.goto("/index.html");
+  await widget(page).getByRole("button", { name: "Kitchen" }).click();
+  await widget(page).getByRole("button", { name: "Skip this question" }).click();
+  await widget(page).getByRole("button", { name: "Skip this question" }).click();
+  await widget(page).getByRole("button", { name: "Next" }).click();
+  await page.route(`${API}/v1/enquiries`, (r) => r.fulfill({ status: 500, body: "{}" }));
+  await widget(page).getByLabel(/Your name/).fill("Sam");
+  await widget(page).getByLabel(/Email/).fill("sam@lead.example");
+  await widget(page).getByRole("checkbox").check();
+  await widget(page).getByRole("button", { name: "Send my enquiry" }).click();
+  await expect(widget(page).getByRole("alert")).toContainText("did not send");
+  await widget(page).getByRole("button", { name: "use the simple form" }).click();
+  await expect(page.locator("#fallback")).toBeVisible();
+  expect(await db("SELECT 1 FROM enquiries")).toHaveLength(0);
+});
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+  test("no animations or transitions run when the visitor asks for reduced motion", async ({ page }) => {
+    await page.goto("/index.html");
+    await widget(page).getByRole("button", { name: "Kitchen" }).click();
+    const motion = await widget(page).evaluate((host) => {
+      const els = [...host.shadowRoot!.querySelectorAll<HTMLElement>("*")];
+      return {
+        running: host.shadowRoot!.getAnimations().length,
+        styled: els.filter((e) => {
+          const s = getComputedStyle(e);
+          return s.animationName !== "none" || (s.transitionDuration.split(",").some((d) => parseFloat(d) > 0) && s.transitionProperty !== "all");
+        }).length,
+      };
+    });
+    expect(motion).toEqual({ running: 0, styled: 0 });
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApp, createScheduled } from "./app";
-import type { PulseModule } from "./types";
+import type { Bindings, PulseModule } from "./types";
 
 describe("module registry wiring", () => {
   it("an app with no modules still builds and 404s", async () => {
@@ -19,7 +19,7 @@ describe("module registry wiring", () => {
       { name: "b", jobs: [{ name: "ok", run: ok }] },
     ];
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
-    await createScheduled(mods)({} as ScheduledController, {}, ctx);
+    await createScheduled(mods)({} as ScheduledController, {} as Bindings, ctx);
     expect(bad).toHaveBeenCalledOnce();
     expect(ok).toHaveBeenCalledOnce();
     expect(err).toHaveBeenCalledWith("cron job bad failed", expect.any(Error));

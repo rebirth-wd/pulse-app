@@ -1,20 +1,35 @@
 {
   "name": "@rebirth-wd/shared",
   "version": "0.0.0",
-  "private": true,
-  "description": "Rebirth Pulse API contract: types, Zod schemas, API client.",
+  "description": "Rebirth Pulse API contract: Zod schemas, types and a tiny fetch client for the v1 API.",
   "license": "UNLICENSED",
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean",
+    "build": "tsup src/index.ts src/client.ts --format esm --dts --clean",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
-  "dependencies": { "zod": "^4.6.7" },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
   "devDependencies": {
     "@rebirth-wd/eslint-config": "workspace:*",
     "@rebirth-wd/tsconfig": "workspace:*",
@@ -22,5 +37,15 @@
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
     "tsup": "^9.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rebirth-wd/rebirth-pulse.git",
+    "directory": "packages/shared"
+  },
+  "homepage": "https://github.com/rebirth-wd/rebirth-pulse/tree/main/packages/shared#readme",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

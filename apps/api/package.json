@@ -4,23 +4,31 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "build": "wrangler deploy --dry-run --outdir dist",
+    "dev": "node scripts/copy-widget.mjs && wrangler dev",
+    "build": "node scripts/copy-widget.mjs && wrangler deploy --dry-run --outdir dist",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@rebirth-wd/db": "workspace:*",
     "@rebirth-wd/shared": "workspace:^",
     "hono": "^4.13.23"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@cloudflare/workers-types": "^5.20261128.1",
+    "@playwright/test": "1.63.0",
     "@rebirth-wd/eslint-config": "workspace:*",
+    "@rebirth-wd/pulse-widget": "workspace:*",
     "@rebirth-wd/tsconfig": "workspace:*",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "eslint": "^10.16.0",
+    "pg": "^8.23.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
-    "@cloudflare/workers-types": "^5.20261128.1",
     "wrangler": "^4.169.0"
   }
 }

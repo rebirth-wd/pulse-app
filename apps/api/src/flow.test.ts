@@ -1,0 +1,273 @@
+/**
+ * End-to-end through the Hono app, the queue consumer and the cron job, against real Postgres as pulse_app.
+ * Resend and Turnstile are mocked (no real email, no quota).
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { EnquiryCreated, WidgetConfig } from "@rebirth-wd/shared";
+import { createApp, createQueue, createScheduled } from "./app";
+import type { Job } from "./lib/jobs";
+import { signUnsubscribe } from "./lib/unsubscribe-token";
+import { modules } from "./registry";
+import { demoSite, fakeFetch, harness, ORIGIN, provisionSite, serverUrl, type Harness } from "./test/harness";
+
+const body = (over: Record<string, unknown> = {}) => ({
+  siteKey: "pk_demo_site_001",
+  project: "kitchen",
+  budget: "$30k to $50k",
+  timing: "Just planning",
+  suburb: "Paddington",
+  name: "Sam Lead",
+  email: "sam@lead.example",
+  phone: "0400 000 000",
+  consent: true,
+  page: "/get-a-price/",
+  journey: { landing: "/", referrer: "https://www.google.com/", device: "mobile", pages: [{ path: "/", at: 1 }] },
+  ...over,
+});
+
+describe.skipIf(!serverUrl)("Pulse API v1 (real Postgres, mocked Resend/Turnstile)", () => {
+  let h: Harness;
+  let app: ReturnType<typeof createApp>;
+  let site: { tenantId: string; siteId: string };
+
+  const post = (b: unknown, origin: string | null = ORIGIN, type = "text/plain;charset=UTF-8") =>
+    app.request(
+      "/v1/enquiries",
+      { method: "POST", body: typeof b === "string" ? b : JSON.stringify(b), headers: { "content-type": type, ...(origin ? { origin } : {}) } },
+      h.env,
+    );
+
+  async function runQueue(jobs: Job[]) {
+    const acked: string[] = [];
+    const retried: string[] = [];
+    const messages = jobs.map((body, i) => ({
+      id: String(i),
+      body,
+      attempts: 1,
+      timestamp: new Date(),
+      ack: () => acked.push(body.type),
+      retry: () => retried.push(body.type),
+    }));
+    await createQueue(modules, h.deps)({ messages, queue: "pulse-email" } as unknown as MessageBatch<Job>, h.env, {} as ExecutionContext);
+    return { acked, retried };
+  }
+
+  beforeAll(async () => {
+    h = await harness("pulse_test_api");
+    app = createApp(modules, h.deps);
+  });
+  afterAll(() => h?.close());
+  beforeEach(async () => {
+    await h.reset();
+    site = await provisionSite(h.owner, demoSite());
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  describe("GET /v1/widget/config", () => {
+    it("returns the site's form config with a CORS header for an allowed origin", async () => {
+      const res = await app.request("/v1/widget/config?key=pk_demo_site_001", { headers: { origin: ORIGIN } }, h.env);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+      const cfg = WidgetConfig.parse(await res.json());
+      expect(cfg.form.projects[0]).toMatchObject({ value: "kitchen", priceMin: 35000 });
+      expect(cfg.turnstileSiteKey).toBeNull();
+    });
+    it("rejects bad keys, unknown sites and other origins", async () => {
+      expect((await app.request("/v1/widget/config?key=nope", {}, h.env)).status).toBe(400);
+      expect((await app.request("/v1/widget/config?key=pk_unknown_0001", { headers: { origin: ORIGIN } }, h.env)).status).toBe(404);
+      const other = await app.request("/v1/widget/config?key=pk_demo_site_001", { headers: { origin: "https://evil.example" } }, h.env);
+      expect(other.status).toBe(403);
+      expect(other.headers.get("access-control-allow-origin")).toBeNull();
+    });
+  });
+
+  describe("POST /v1/enquiries", () => {
+    it("stores the lead, computes the ballpark server-side and enqueues two email jobs", async () => {
+      const res = await post(body());
+      expect(res.status).toBe(201);
+      expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+      const out = EnquiryCreated.parse(await res.json());
+      expect(out.estimate).toEqual({ min: 35000, max: 90000 });
+      const { rows } = await h.owner.query("SELECT * FROM enquiries");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        id: out.id,
+        tenant_id: site.tenantId,
+        project_label: "Kitchen",
+        budget: "$30k to $50k",
+        consent_text: "I agree to Calder + Vale using my details to reply.",
+        estimate_min: 35000,
+        status: "new",
+      });
+      expect(rows[0].journey).toMatchObject({ referrer: "https://www.google.com/", page: "/get-a-price/" });
+      expect(h.queue.map((j) => j.type)).toEqual(["email.business_alert", "email.lead_confirmation"]);
+    });
+
+    it("drops budget/timing values that are not in the site's lists, and has no estimate when none is set", async () => {
+      const res = await post(body({ project: "other", budget: "a million", timing: "yesterday" }));
+      expect(res.status).toBe(201);
+      expect(((await res.json()) as { estimate: unknown }).estimate).toBeNull();
+      const { rows } = await h.owner.query("SELECT budget, timing FROM enquiries");
+      expect(rows[0]).toEqual({ budget: null, timing: null });
+    });
+
+    it("also accepts application/json and answers its preflight", async () => {
+      const pre = await app.request("/v1/enquiries", { method: "OPTIONS", headers: { origin: ORIGIN } }, h.env);
+      expect(pre.status).toBe(204);
+      expect(pre.headers.get("access-control-allow-headers")).toBe("content-type");
+      expect((await post(body(), ORIGIN, "application/json")).status).toBe(201);
+    });
+
+    it("returns visitor-safe field errors", async () => {
+      const res = await post(body({ consent: false, email: "x" }));
+      expect(res.status).toBe(422);
+      const err = (await res.json()) as { fields: Record<string, string> };
+      expect(Object.keys(err.fields).sort()).toEqual(["consent", "email"]);
+      expect((await post(body({ project: "pool" }))).status).toBe(422);
+      expect((await post("{not json")).status).toBe(400);
+      expect((await post("x".repeat(70_000))).status).toBe(413);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries")).rows[0].n).toBe(0);
+    });
+
+    it("refuses origins the site does not list, and unknown site keys", async () => {
+      expect((await post(body(), "https://evil.example")).status).toBe(403);
+      expect((await post(body(), null)).status).toBe(403);
+      expect((await post(body({ siteKey: "pk_unknown_0001" }))).status).toBe(404);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries")).rows[0].n).toBe(0);
+    });
+
+    it("honeypot: looks successful, stores and sends nothing", async () => {
+      const res = await post(body({ company_website: "http://spam.example" }));
+      expect(res.status).toBe(201);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries")).rows[0].n).toBe(0);
+      expect(h.queue).toEqual([]);
+    });
+
+    it("requires a valid Turnstile token when the site has Turnstile", async () => {
+      await provisionSite(h.owner, demoSite("pk_demo_site_001", { turnstileSiteKey: "1x00000000000000000000AA" }));
+      const f = fakeFetch({ turnstile: false });
+      vi.stubGlobal("fetch", f.impl);
+      expect((await post(body())).status).toBe(403);
+      expect((await post(body({ turnstileToken: "bad" }))).status).toBe(403);
+      vi.stubGlobal("fetch", fakeFetch({ turnstile: true }).impl);
+      expect((await post(body({ turnstileToken: "XXXX.DUMMY.TOKEN.XXXX" }))).status).toBe(201);
+      expect(f.calls[0]?.body).toMatchObject({ secret: h.env.TURNSTILE_SECRET_KEY, response: "bad" });
+    });
+
+    it("a site key only ever writes into its own tenant", async () => {
+      const other = await provisionSite(h.owner, demoSite("pk_other_site_01", { allowedOrigins: ["https://other.example"] }));
+      expect((await post(body({ siteKey: "pk_other_site_01" }), "https://other.example")).status).toBe(201);
+      expect((await post(body())).status).toBe(201);
+      const { rows } = await h.owner.query("SELECT tenant_id FROM enquiries ORDER BY created_at");
+      expect(rows.map((r) => r.tenant_id)).toEqual([other.tenantId, site.tenantId]);
+    });
+  });
+
+  describe("email jobs (queue consumer)", () => {
+    it("business alert goes to the business with reply-to the lead, once", async () => {
+      await post(body());
+      const f = fakeFetch();
+      vi.stubGlobal("fetch", f.impl);
+      const alert = h.queue.filter((j) => j.type === "email.business_alert");
+      expect(await runQueue(alert)).toEqual({ acked: ["email.business_alert"], retried: [] });
+      await runQueue(alert); // redelivery
+      expect(f.calls).toHaveLength(1);
+      expect(f.calls[0]!.body).toMatchObject({ to: ["owner@calder.example"], reply_to: "sam@lead.example" });
+      expect((f.calls[0]!.body as { subject: string }).subject).toBe("New enquiry: Kitchen, Paddington (Sam Lead)");
+    });
+
+    it("lead confirmation carries one-click unsubscribe headers and honours suppression", async () => {
+      await post(body());
+      const lead = h.queue.filter((j) => j.type === "email.lead_confirmation");
+      const f = fakeFetch();
+      vi.stubGlobal("fetch", f.impl);
+      await runQueue(lead);
+      const sent = f.calls[0]!.body as { to: string[]; reply_to: string; headers: Record<string, string>; html: string };
+      expect(sent.to).toEqual(["sam@lead.example"]);
+      expect(sent.reply_to).toBe("hello@calder.example");
+      expect(sent.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+      const url = sent.headers["List-Unsubscribe"]!.slice(1, -1);
+      expect(url.startsWith("https://api.pulse.example/v1/unsubscribe?t=")).toBe(true);
+      expect(sent.html).toContain("$35,000 to $90,000");
+
+      // Following the link unsubscribes; a second enquiry from the same person gets no confirmation.
+      const res = await app.request(url.replace("https://api.pulse.example", ""), {}, h.env);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("You are unsubscribed");
+      h.queue.length = 0;
+      await post(body());
+      await runQueue(h.queue.filter((j) => j.type === "email.lead_confirmation"));
+      expect(f.calls).toHaveLength(1);
+    });
+
+    it("sandbox mode sends business mail but never lead mail (Resend sandbox, D17)", async () => {
+      await post(body());
+      const f = fakeFetch();
+      vi.stubGlobal("fetch", f.impl);
+      await runQueue(h.queue.map((j) => j));
+      expect(f.calls).toHaveLength(2);
+      f.calls.length = 0;
+      await h.reset();
+      await provisionSite(h.owner, demoSite());
+      await post(body());
+      const env = { ...h.env, EMAIL_MODE: "sandbox" as const };
+      await createQueue(modules, h.deps)(
+        { messages: h.queue.map((b, i) => ({ id: String(i), body: b, attempts: 1, timestamp: new Date(), ack() {}, retry() {} })) } as unknown as MessageBatch<Job>,
+        env,
+        {} as ExecutionContext,
+      );
+      expect(f.calls.map((c) => (c.body as { to: string[] }).to[0])).toEqual(["owner@calder.example"]);
+    });
+
+    it("a Resend failure retries the job and does not mark it sent", async () => {
+      await post(body());
+      vi.stubGlobal("fetch", fakeFetch({ resendStatus: 500 }).impl);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const alert = h.queue.filter((j) => j.type === "email.business_alert");
+      expect(await runQueue(alert)).toEqual({ acked: [], retried: ["email.business_alert"] });
+      expect((await h.owner.query("SELECT business_notified_at FROM enquiries")).rows[0].business_notified_at).toBeNull();
+      const ok = fakeFetch();
+      vi.stubGlobal("fetch", ok.impl);
+      await runQueue(alert);
+      expect(ok.calls).toHaveLength(1);
+    });
+
+    it("acks unknown job types instead of retrying forever", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(await runQueue([{ type: "nope" } as unknown as Job])).toEqual({ acked: ["nope"], retried: [] });
+    });
+  });
+
+  describe("unsubscribe", () => {
+    it("rejects a tampered token and supports RFC 8058 POST", async () => {
+      const good = await signUnsubscribe(h.env.UNSUBSCRIBE_SECRET!, site.tenantId, "Sam@Lead.example");
+      const bad = good.slice(0, -2) + (good.endsWith("AA") ? "BB" : "AA");
+      expect((await app.request(`/v1/unsubscribe?t=${bad}`, {}, h.env)).status).toBe(400);
+      expect((await app.request(`/v1/unsubscribe`, {}, h.env)).status).toBe(400);
+      const res = await app.request(`/v1/unsubscribe?t=${encodeURIComponent(good)}`, { method: "POST", body: "List-Unsubscribe=One-Click" }, h.env);
+      expect(res.status).toBe(200);
+      const { rows } = await h.owner.query("SELECT tenant_id, email FROM email_suppressions");
+      expect(rows).toEqual([{ tenant_id: site.tenantId, email: "sam@lead.example" }]);
+    });
+  });
+
+  describe("follow-up cron", () => {
+    it("flags new leads older than 24 h once and enqueues one digest per tenant", async () => {
+      await post(body({ name: "Old Lead" }));
+      await post(body({ name: "Fresh Lead" }));
+      await h.owner.query("UPDATE enquiries SET created_at = now() - interval '25 hours' WHERE name = 'Old Lead'");
+      h.queue.length = 0;
+      const tick = () => createScheduled(modules, h.deps)({} as ScheduledController, h.env, {} as ExecutionContext);
+      await tick();
+      expect(h.queue).toHaveLength(1);
+      expect(h.queue[0]).toMatchObject({ type: "email.overdue_digest", tenantId: site.tenantId });
+      await tick();
+      expect(h.queue).toHaveLength(1);
+      const f = fakeFetch();
+      vi.stubGlobal("fetch", f.impl);
+      await runQueue(h.queue);
+      expect((f.calls[0]!.body as { subject: string }).subject).toBe("1 enquiry has waited over 24 hours");
+      expect((f.calls[0]!.body as { text: string }).text).toContain("Old Lead");
+    });
+  });
+});

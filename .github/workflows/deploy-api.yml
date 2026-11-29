@@ -1,0 +1,114 @@
+name: Deploy API
+# Deploys the Pulse API Worker (with the widget CDN build) on every push to main, and on "Run workflow".
+# Idempotent: applies migrations, then creates the queue, the Hyperdrive config and the stable secrets
+# only if they are missing. Needs repo secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+# DATABASE_URL_MIGRATIONS (owner role, D2) and RESEND_API_KEY. Skips cleanly while any is missing.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DATABASE_URL_MIGRATIONS: ${{ secrets.DATABASE_URL_MIGRATIONS }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Check secrets
+        id: gate
+        run: |
+          missing=""
+          for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID DATABASE_URL_MIGRATIONS; do
+            [ -n "${!n}" ] || missing="$missing $n"
+          done
+          if [ -n "$missing" ]; then echo "::notice::Skipping deploy, missing secrets:$missing"; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ok == 'true'
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: steps.gate.outputs.ok == 'true'
+        run: pnpm install --frozen-lockfile && pnpm build --filter @rebirth-wd/api...
+
+      - name: Apply migrations (owner role)
+        if: steps.gate.outputs.ok == 'true'
+        run: pnpm --filter @rebirth-wd/db migrate
+
+      - name: Ensure queue pulse-email
+        if: steps.gate.outputs.ok == 'true'
+        working-directory: apps/api
+        run: npx wrangler queues info pulse-email >/dev/null 2>&1 || npx wrangler queues create pulse-email
+
+      - name: Ensure Hyperdrive pulse-db (app role, D2/D3)
+        if: steps.gate.outputs.ok == 'true'
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          find_id() { npx wrangler hyperdrive list 2>/dev/null | grep -E '\bpulse-db\b' | grep -oE '[0-9a-f]{32}' | head -1 || true; }
+          id="$(find_id)"
+          if [ -z "$id" ]; then
+            echo "Creating Hyperdrive pulse-db with a fresh pulse_app password"
+            pw="$(openssl rand -hex 24)"
+            echo "::add-mask::$pw"
+            PW="$pw" node -e '
+              const pg = require("pg");
+              const c = new pg.Client({ connectionString: process.env.DATABASE_URL_MIGRATIONS });
+              c.connect().then(() => c.query(`ALTER ROLE pulse_app WITH LOGIN PASSWORD ${c.escapeLiteral(process.env.PW)}`)).then(() => c.end());
+            '
+            url="$(PW="$pw" node -e '
+              const u = new URL(process.env.DATABASE_URL_MIGRATIONS);
+              u.username = "pulse_app"; u.password = process.env.PW;
+              u.hostname = u.hostname.replace("-pooler.", ".");
+              console.log(u.toString());
+            ')"
+            echo "::add-mask::$url"
+            npx wrangler hyperdrive create pulse-db --connection-string="$url" >/dev/null
+            id="$(find_id)"
+          fi
+          [ -n "$id" ] || { echo "::error::Hyperdrive pulse-db not found"; exit 1; }
+          sed -i "s/00000000000000000000000000000000/$id/" wrangler.jsonc
+          echo "Hyperdrive id $id"
+
+      - name: Deploy Worker
+        if: steps.gate.outputs.ok == 'true'
+        working-directory: apps/api
+        run: npx wrangler deploy
+
+      - name: Set secrets (RESEND_API_KEY every deploy; UNSUBSCRIBE_SECRET once, it must stay stable)
+        if: steps.gate.outputs.ok == 'true'
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          existing="$(npx wrangler secret list 2>/dev/null | sed -n '/^\[/,$p' || true)"
+          node -e '
+            let have = null;
+            try { have = new Set(JSON.parse(process.argv[1]).map((s) => s.name)); } catch { console.log("::warning::could not read the secret list; leaving UNSUBSCRIBE_SECRET untouched"); }
+            const out = {};
+            if (process.env.RESEND_API_KEY) out.RESEND_API_KEY = process.env.RESEND_API_KEY;
+            if (have && !have.has("UNSUBSCRIBE_SECRET")) out.UNSUBSCRIBE_SECRET = require("crypto").randomBytes(32).toString("hex");
+            require("fs").writeFileSync("secrets.json", JSON.stringify(out));
+            console.log("setting:", Object.keys(out).join(", ") || "nothing");
+          ' "$existing"
+          if [ "$(cat secrets.json)" != "{}" ]; then npx wrangler secret bulk secrets.json; fi
+          rm -f secrets.json
+
+      - name: Smoke test
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          for i in 1 2 3 4 5; do
+            curl -fsS https://rebirth-pulse-api.alexharris0079.workers.dev/v1/health && break || sleep 5
+          done
+          curl -fsSI https://rebirth-pulse-api.alexharris0079.workers.dev/widget/v1/pulse.js | grep -i "access-control-allow-origin"

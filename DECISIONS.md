@@ -2,6 +2,20 @@
 
 Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEARCH.md).
 
+## 2026-11-29 · Phase 5 (API, database, widget)
+
+Made by the Phase 5 thread under Alex's standing autonomy. D18 changes how D1's "one branch per PR" is applied; flagged to Alex in the thread report.
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D18 | DB tests in CI | CI runs DB tests and E2E against a throwaway `postgres:17` service container, not a Neon branch per PR. Migrations reach Neon only in `deploy-api.yml`. A Neon branch per PR stays available if a test ever needs Neon-specific behaviour. | $0 and no Neon CU-hours per push; same Postgres major as Neon. Faster and works for fork PRs (no secrets). |
+| D19 | Tenant lookup | Unauthenticated requests find their tenant through `site_keys` (public key -> ids, no RLS, SELECT-only for `pulse_app`). Cross-tenant cron work starts from SECURITY DEFINER functions that return ids only. All tenant data is read inside `inTenant()`. | Keeps RLS ENABLE + FORCE on every tenant table with no bypass in the app role (D2). |
+| D20 | Price bands | Per-site form config (`sites.form_config`, shape `SiteFormConfig` in `@rebirth-wd/shared`): projects with `priceMin`/`priceMax`, budgets, timings, reassurance and thank-you copy. The server recomputes the ballpark; the client never sends it. | Simple config, no ML (D14). Dashboard can edit it in Phase 6. |
+| D21 | Widget loading | `<pulse-enquiry>` loads its config only when it nears the viewport, the config is edge-cached 5 min (Cache API) and browser-cached 5 min, and enquiries post as `text/plain` JSON (CORS simple request, no preflight). | Page views mostly never reach the Worker's DB path (D9); half the requests per enquiry. |
+| D22 | Email mode | `EMAIL_MODE=sandbox` until a Pulse sending domain is verified in Resend: business alerts and 24 h digests send, lead confirmations are skipped. `live` sends both, each lead email with a signed one-click unsubscribe (`List-Unsubscribe` + RFC 8058 POST). | Resend sandbox only delivers to the account owner (D17). Spam Act. |
+| D23 | Provisioning | `deploy-api.yml` creates queue `pulse-email`, Hyperdrive `pulse-db` and `UNSUBSCRIBE_SECRET` if missing. The `pulse_app` password is generated in CI once and stored only in Hyperdrive. Client sites are onboarded with `pnpm --filter @rebirth-wd/db provision` (owner role). | No manual Cloudflare steps, no new GitHub secrets. |
+| D24 | Turnstile | Optional per site (`sites.turnstile_site_key`). When set, the API requires a valid token. The widget renders Turnstile into a light-DOM `slot="turnstile"`, so its iframe is never inside the shadow root. | Resolves the Shadow DOM VERIFY by design; a live Turnstile check waits for a real widget. |
+
 ## 2026-11-29 · Phase 4 (Demo site)
 
 | # | Area | Decision | Why (short) |
@@ -51,5 +65,5 @@ Open VERIFY items (owner phase in brackets):
 - R2 free quota for nightly `pg_dump` [P3]
 - npm trusted publishing and provenance [P3]
 - Hono bundle size and CPU [P3]
-- Turnstile inside Shadow DOM [P5]
+- Turnstile inside Shadow DOM [P5]: avoided by a light-DOM slot (D24); live check pending a real Turnstile widget
 - Live tradie-marketplace flows [P2]
