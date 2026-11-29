@@ -7,6 +7,7 @@
  * contact details, saved to localStorage between visits.
  */
 import { createPulseClient, PulseApiError, type EnquiryCreate, type EnquiryCreated, type PulseClient, type WidgetConfig } from "@rebirth-wd/shared/client";
+import { consentAllows, onConsentChange, submitConsent } from "./consent-state";
 import { clearJourney, readJourney } from "./journey";
 import { css } from "./styles";
 
@@ -54,6 +55,7 @@ export class PulseEnquiry extends HTMLElement {
   private turnstileToken?: string;
   private result?: EnquiryCreated;
   private started = false;
+  private stopConsent?: () => void;
 
   get siteKey() {
     return this.getAttribute("site-key") ?? "";
@@ -70,6 +72,11 @@ export class PulseEnquiry extends HTMLElement {
       this.root.addEventListener("input", (e) => this.onInput(e));
     }
     this.render();
+    // The visitor just allowed "Cookies": keep what they have typed so far from now on.
+    this.stopConsent?.();
+    this.stopConsent = onConsentChange(() => {
+      if (Object.keys(this.answers).length) this.save();
+    });
     if (!this.siteKey) return this.setMode("fallback");
     // Load config only when the element is close to the viewport: most page views never call the API (D9).
     if ("IntersectionObserver" in window && !this.hasAttribute("eager")) {
@@ -84,6 +91,11 @@ export class PulseEnquiry extends HTMLElement {
       );
       io.observe(this);
     } else queueMicrotask(() => void this.start()); // after the current task, so callers can inject `client`
+  }
+
+  disconnectedCallback(): void {
+    this.stopConsent?.();
+    this.stopConsent = undefined;
   }
 
   private async start() {
@@ -125,7 +137,9 @@ export class PulseEnquiry extends HTMLElement {
     return this.answers[s] !== undefined;
   }
 
+  /** With a consent banner on the page, answers are kept on the device only if the visitor allowed "Cookies". */
   private restore(): Answers {
+    if (!consentAllows("cookies")) return {};
     try {
       return JSON.parse(localStorage.getItem(this.storeKey) ?? "{}") as Answers;
     } catch {
@@ -133,6 +147,7 @@ export class PulseEnquiry extends HTMLElement {
     }
   }
   private save() {
+    if (!consentAllows("cookies")) return;
     try {
       localStorage.setItem(this.storeKey, JSON.stringify(this.answers));
     } catch {
@@ -229,6 +244,7 @@ export class PulseEnquiry extends HTMLElement {
       consent: true,
       page: location.pathname,
       journey: readJourney(),
+      visitorConsent: submitConsent(),
       turnstileToken: this.turnstileToken,
       company_website: (form.elements.namedItem("company_website") as HTMLInputElement | null)?.value || undefined,
     };
