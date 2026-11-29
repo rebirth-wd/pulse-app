@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: Phase 6 built. `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings) are real.
+> Status: Phase 6 built. `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, operator dashboard at `/operator`) are real.
 
 ## Layout
 
@@ -79,9 +79,19 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Auth: `apps/api/src/lib/auth.ts` is mounted once on `/v1/dashboard/*` by `createApp`. Dashboard modules only add routes under `/dashboard/...` and read `c.var.auth` (`userId`, `orgId`, `role`, `tenantId`). Use `requireAdmin` for admin-only routes. Never take a tenant id from the request.
 - API vars: `CLERK_PUBLISHABLE_KEY` (public), `DASHBOARD_ORIGINS` (CORS + token `azp`), optional `CLERK_JWT_KEY`. No Clerk secret in the Worker.
 - SPA features: `apps/dashboard/src/features/<name>/` plus one entry in `src/features/registry.ts`. Auth only through `src/auth/context.ts` (Clerk in production, `auth/test.tsx` in E2E builds only).
-- Link a Clerk org to a tenant with the owner role: `provision` JSON `tenant.clerkOrgId`, or `UPDATE tenants SET clerk_org_id = ...`.
+- Owner-role fallback for linking: `provision` JSON `tenant.clerkOrgId`, or `UPDATE tenants SET clerk_org_id = ...`.
+- Linking is done in the operator dashboard: an unlinked org presses "Link this business" (`modules/link-requests`, `/v1/onboarding/link-request`) and an operator approves it. See Operator below.
 - E2E lives in `apps/api/e2e/` (it starts the API, the host site and the dashboard). Tokens are signed with a throwaway RSA key; never create real Clerk users or orgs in tests.
 - `.github/workflows/deploy-dashboard.yml` deploys on push to `main` to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`.
+
+## Operator (D28-D31)
+
+- Operators are the Clerk user ids in the API var `OPERATOR_USER_IDS` (public ids, comma-separated, in `wrangler.jsonc`). No operator table, no Clerk secret.
+- `sessionAuth(mode)` in `apps/api/src/lib/auth.ts` is mounted once per prefix by `createApp`: `tenant` on `/v1/dashboard/*` (`c.var.auth`; returns `org_not_linked` or `tenant_suspended`), `org` on `/v1/onboarding/*` (`c.var.session`, a signed-in org that need not be linked), `operator` on `/v1/operator/*`. Modules never verify tokens themselves.
+- Cross-tenant access goes only through the SECURITY DEFINER `pulse_op_*` functions (migration `0005`, wrapped in `packages/db/src/operator.ts`). No BYPASSRLS. Every operator change writes `operator_audit` in the same transaction. Operator reads never return lead contact details (name, email, phone, message).
+- Suspending a tenant blocks its dashboard only. The widget keeps taking enquiries and alerts keep sending (D30, default pending Alex).
+- SPA: `apps/dashboard/src/features/operator/` (routed by `App.tsx` before the business shell) and `features/link/LinkBusiness.tsx`. The bell polls every 2 minutes while the tab is visible; do not add faster polling (each call wakes Neon).
+- E2E: `apps/api/e2e/operator.spec.ts`. The operator id there is `E2E_OPERATOR` in `e2e/env.ts`.
 
 ## Tenancy (D2)
 

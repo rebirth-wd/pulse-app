@@ -16,6 +16,21 @@ export function LinkBusiness({ onLinked }: { onLinked(): void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const state = sent?.state ?? status.data?.state;
+  const { reload } = status;
+
+  // A fresh answer from the server replaces what the button got back. Without this, "Request sent" stayed
+  // on screen after the operator linked the business, because the stale `sent` hid the new state.
+  useEffect(() => setSent(null), [status.data]);
+
+  // While waiting, look again whenever the tab comes back into view. No timer: each check wakes Neon (D31).
+  useEffect(() => {
+    if (state !== "pending") return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [state, reload]);
 
   async function request() {
     setBusy(true);
@@ -44,8 +59,8 @@ export function LinkBusiness({ onLinked }: { onLinked(): void }) {
       <h1 className="ds-empty__title">Connect {auth.orgName ?? "this business"} to Pulse</h1>
       {state === "pending" ? (
         <>
-          <p role="status">Request sent. Rebirth Web Design will connect your business shortly. This page opens your leads once it's done.</p>
-          <button type="button" className="ds-button ds-button--soft" onClick={() => status.reload()} disabled={status.loading}>
+          <p role="status">Request sent. Rebirth Web Design will connect your business shortly. Your leads open here once it's done.</p>
+          <button type="button" className="ds-button ds-button--soft" onClick={reload} disabled={status.loading}>
             Check again
           </button>
         </>

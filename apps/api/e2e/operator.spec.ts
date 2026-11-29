@@ -49,6 +49,8 @@ async function axe(page: Page, include?: string) {
 }
 
 async function cleanUp() {
+  // The activity list shows operator_audit rows, so rows left by the desktop run would repeat in the mobile run.
+  await db("DELETE FROM operator_audit");
   await db("DELETE FROM link_requests");
   await db("DELETE FROM tenants WHERE id NOT IN (SELECT tenant_id FROM site_keys WHERE key IN ($1, 'pk_e2e_other_0001'))", [SITE_KEY]);
   await db("UPDATE tenants SET suspended_at = NULL");
@@ -70,9 +72,12 @@ test("a business presses Link this business, the operator adds it, and its leads
   await expect(biz.getByRole("status").filter({ hasText: "Request sent" })).toBeVisible();
 
   const op = await pageAs(browser, E2E_OPERATOR, CLERK_ORG, undefined, ctxOpts);
+  // The bell counts leads newer than this browser's "seen" marker plus pending requests, and the database
+  // still holds leads seeded by dashboard.spec. Mark those as seen so the count is the one request.
+  await op.context().addInitScript(() => localStorage.setItem("pulse:operator-seen", String(Date.now())));
   await op.goto(`${DASHBOARD}/operator`);
   await expect(op.getByRole("heading", { name: "Waiting to be linked" })).toBeVisible();
-  await expect(op.getByTestId("bell-count")).toContainText("1");
+  await expect(op.getByTestId("bell-count")).toHaveText("1 new");
   const row = op.locator(`[data-org-id="${NEW_ORG}"]`);
   await expect(row).toContainText("Newbiz Renovations");
   await axe(op);
