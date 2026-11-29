@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: Phase 6 built, plus plans and billing (D32-D36, D40). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists.
+> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists.
 
 ## Layout
 
@@ -105,7 +105,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Operator plan control (D41): `pulse_op_plans` / `pulse_op_set_plan` / `pulse_op_set_module` (migration `0008`), UI in `features/operator/PlanEditor.tsx`. A plan cannot be set by hand while Stripe bills the tenant.
 - Migrations from several threads: append your journal entry after main's last one with a newer `when` (drizzle skips older ones silently). `packages/db/src/journal.test.ts` enforces the order.
 - Sign-up plan step: the marketing site (rebirth-wd/pulse-site) links to `/sign-up?plan=<id>`; `lib/plan-choice.ts` keeps the choice for the tab and `features/link/ChoosePlan.tsx` preselects it. Every account starts as a Free tenant; a paid choice then goes to Checkout, or to `/billing?wanted=<id>` while billing is off. `apps/api/src/lib/plans.ts` holds the catalogue and `billingMode` for both the billing and signup modules.
-- Self-serve tenants (`Start free`) have no site and no site key. Linking to a Rebirth-built tenant still goes through the operator.
+- Self-serve tenants (`Start free`) start with no site and no site key. With the enquiry tracker, an org admin adds one in the dashboard (D42): `modules/sites` (`POST /v1/dashboard/sites`) calls `pulse_tenant_add_site` (migration `0009`, `packages/db/src/sites.ts`); the SPA shows `features/site-setup/AddWebsite.tsx` for any feature with `needsSite` in `features/registry.ts` while `me.sites` is empty. The embed snippet lives in `apps/dashboard/src/lib/embed.ts`. Linking to a Rebirth-built tenant still goes through the operator.
 
 ## Analytics (D37)
 

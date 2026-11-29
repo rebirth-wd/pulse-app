@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DashboardMe, LinkState, OperatorNotifications, OperatorOverview, TenantCreated } from "@rebirth-wd/shared";
 import { createApp } from "./app";
-import { makeSiteKey } from "./modules/operator/starter";
+import { makeSiteKey } from "./lib/starter";
 import { modules } from "./registry";
 import { DASHBOARD_ORIGIN, TEST_CLERK_PK, testIssuer, type TokenOpts } from "./test/clerk";
 import { demoSite, harness, ORIGIN, provisionSite, serverUrl, type Harness } from "./test/harness";

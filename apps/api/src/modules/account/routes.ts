@@ -24,7 +24,7 @@ export const account: PulseModule = {
       const entitlements = publicEntitlements(await c.var.entitlements());
       const me = await inTenant(await c.var.db(), tenantId, async (r) => {
         const t = await r.tenant.get();
-        return t ? { tenant: { id: t.id, name: t.name }, role, sites: (await r.sites.list()).map(toSite), entitlements } : undefined;
+        return t ? { tenant: { id: t.id, name: t.name, hasNotifyEmail: t.notifyEmail.trim() !== "" }, role, sites: (await r.sites.list()).map(toSite), entitlements } : undefined;
       });
       return me ? c.json<DashboardMe>(me) : c.json({ error: "not_found" }, 404);
     });

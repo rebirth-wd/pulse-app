@@ -119,7 +119,7 @@ describe.skipIf(!serverUrl)("dashboard API (real Postgres, local Clerk stand-in)
   describe("tenant isolation (org A vs tenant B)", () => {
     it("/me returns only the token org's tenant and sites", async () => {
       const me = DashboardMe.parse(await (await call("/me")).json());
-      expect(me.tenant).toEqual({ id: A.tenantId, name: "Alpha Kitchens" });
+      expect(me.tenant).toEqual({ id: A.tenantId, name: "Alpha Kitchens", hasNotifyEmail: true });
       expect(me.role).toBe("admin");
       expect(me.sites.map((s) => [s.id, s.keys])).toEqual([[A.siteId, ["pk_dash_tenant_a"]]]);
     });

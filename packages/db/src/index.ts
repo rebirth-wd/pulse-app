@@ -62,3 +62,4 @@ export {
   type NewAnalyticsSource,
 } from "./analytics";
 export { ANALYTICS_PROVIDERS, ANALYTICS_METRICS } from "./schema";
+export { addSite, AddSiteError, ADD_SITE_ERRORS, type AddSiteErrorCode, type AddSiteInput } from "./sites";

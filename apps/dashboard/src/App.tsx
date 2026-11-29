@@ -4,7 +4,8 @@ import { useAuthAdapter } from "./auth/context";
 import { Locked } from "./features/billing/Locked";
 import { PaymentBanner } from "./features/billing/PaymentBanner";
 import { features } from "./features/registry";
-import { ApiContext, ExtraClientsContext, MeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
+import { AddWebsite } from "./features/site-setup/AddWebsite";
+import { ApiContext, ExtraClientsContext, MeContext, ReloadMeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
 import { LinkBusiness, NotActive } from "./features/link/LinkBusiness";
 import { OperatorApp } from "./features/operator/Operator";
 import { OperatorLink } from "./features/operator/OperatorLink";
@@ -77,7 +78,9 @@ function Business() {
   }
   return (
     <MeContext.Provider value={me.data!}>
-      <Shell />
+      <ReloadMeContext.Provider value={me.reload}>
+        <Shell />
+      </ReloadMeContext.Provider>
     </MeContext.Provider>
   );
 }
@@ -139,6 +142,8 @@ function Shell() {
         <PaymentBanner />
         {feature?.requires && !me.entitlements.modules.includes(feature.requires) ? (
           <Locked module={feature.requires} label={feature.label} />
+        ) : feature?.needsSite && me.sites.length === 0 ? (
+          <AddWebsite />
         ) : Page ? (
           <Page />
         ) : (

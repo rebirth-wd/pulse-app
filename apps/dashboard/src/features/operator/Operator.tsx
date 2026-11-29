@@ -206,6 +206,8 @@ export function describeAudit(action: string, detail: Record<string, unknown>, t
       const what = MODULE_LABELS[detail.module as ModuleKey] ?? String(detail.module ?? "a feature");
       return detail.mode === "grant" ? `Switched ${what} on for ${tenant}` : detail.mode === "revoke" ? `Switched ${what} off for ${tenant}` : `${what} follows the plan again for ${tenant}`;
     }
+    case "add_site":
+      return `${tenant} added its website${detail.name ? ` (${String(detail.name)})` : ""}`;
     case "self_signup":
       return `${String(detail.name ?? tenant)} signed up on the Free plan`;
     default:
