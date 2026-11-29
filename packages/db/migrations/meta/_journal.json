@@ -64,6 +64,13 @@
       "when": 1795986989431,
       "tag": "0008_operator_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795987862705,
+      "tag": "0009_tenant_add_site",
+      "breakpoints": true
     }
   ]
 }

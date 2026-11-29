@@ -43,6 +43,10 @@ export function useMe(): DashboardMe {
   return m;
 }
 
+/** Fetches /me again, e.g. after a website was added. */
+export const ReloadMeContext = createContext<() => void>(() => {});
+export const useReloadMe = () => useContext(ReloadMeContext);
+
 export interface AsyncState<T> {
   data: T | undefined;
   error: unknown;

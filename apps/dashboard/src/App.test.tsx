@@ -90,5 +90,6 @@ describe("operator helpers", () => {
     expect(describeAudit("link", { previousOrgId: "org_0" }, "Calder + Vale")).toBe("Linked Calder + Vale (replacing its previous link)");
     expect(describeAudit("create_tenant", { name: "Gamma", orgId: "org_g" })).toBe("Added Gamma and linked it");
     expect(describeAudit("suspend", {}, "Gamma")).toBe("Suspended Gamma");
+    expect(describeAudit("add_site", { name: "Cafe website", siteKey: "pk_cafe_website_abc123" }, "Corner Cafe")).toBe("Corner Cafe added its website (Cafe website)");
   });
 });

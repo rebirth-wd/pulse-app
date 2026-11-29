@@ -98,13 +98,38 @@ export type DashboardSite = z.infer<typeof DashboardSite>;
 
 /** GET /v1/dashboard/me */
 export const DashboardMe = z.object({
-  tenant: z.object({ id: z.string().uuid(), name: z.string() }),
+  tenant: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    /** False for a business that has not said where new-enquiry alerts go yet (self-serve signups, D35). */
+    hasNotifyEmail: z.boolean(),
+  }),
   role: OrgRole,
   sites: z.array(DashboardSite),
   /** The tenant's plan and the modules it may use (D33). */
   entitlements: Entitlements,
 });
 export type DashboardMe = z.infer<typeof DashboardMe>;
+
+/**
+ * POST /v1/dashboard/sites (org admins only, needs the enquiry tracker). "Add your website" (D42): creates the
+ * site with a public key and a starter enquiry form. Returns DashboardSite (201). 409 `site_limit` when the plan's
+ * number of websites is used up. `notifyEmail` is required (422) while the business has no alert email.
+ */
+export const SiteCreate = z.object({
+  website: z
+    .string()
+    .trim()
+    .max(300)
+    .url("Enter your website address, e.g. https://example.com.au")
+    .refine((u) => /^https:\/\//i.test(u), "Use the https:// address of your website."),
+  /** Shown in the dashboard. Defaults to the business name. */
+  name: z.string().trim().min(2, "Enter a name for this website.").max(80).optional(),
+  notifyEmail: z.string().trim().email("Enter the email that should get new enquiries.").max(200).optional(),
+  /** Defaults to <website origin>/privacy/. */
+  privacyUrl: z.string().trim().max(300).url("Enter your privacy policy address.").optional(),
+});
+export type SiteCreate = z.input<typeof SiteCreate>;
 
 /** PUT /v1/dashboard/sites/:id/form-config (org admins only). Body: SiteFormConfig. Returns DashboardSite. */
 export const FormConfigUpdate = SiteFormConfig.superRefine((cfg, ctx) => {
