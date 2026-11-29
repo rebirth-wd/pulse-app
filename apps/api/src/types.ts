@@ -38,6 +38,8 @@ export interface Bindings {
   STRIPE_SECRET_KEY?: string;
   /** Secret: signing secret of the Stripe webhook endpoint (whsec_...). */
   STRIPE_WEBHOOK_SECRET?: string;
+  /** Stripe Customer Portal configuration id (bpc_...) made by `stripe:sync`. Empty: Stripe's default configuration. */
+  BILLING_PORTAL_CONFIGURATION?: string;
 }
 
 /** Per-request services, swappable in tests. */

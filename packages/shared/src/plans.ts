@@ -35,10 +35,12 @@ export interface PlanDefinition {
   aiPerDay: number;
   /** Stripe Price lookup key. Null for plans that are never billed through Stripe. */
   lookupKey: string | null;
+  /** False while the module this plan adds is not built yet: shown as "coming soon" and not sold. */
+  available: boolean;
 }
 
 export const PLANS: Record<PlanId, PlanDefinition> = {
-  free: { id: "free", name: "Free", summary: "Website analytics.", modules: ["analytics"], seats: 1, sites: 1, aiPerDay: 0, lookupKey: null },
+  free: { id: "free", name: "Free", summary: "Website analytics.", modules: ["analytics"], seats: 1, sites: 1, aiPerDay: 0, lookupKey: null, available: true },
   leads: {
     id: "leads",
     name: "Leads",
@@ -48,6 +50,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     sites: 1,
     aiPerDay: 0,
     lookupKey: "pulse_leads_monthly",
+    available: true,
   },
   site: {
     id: "site",
@@ -58,6 +61,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     sites: 1,
     aiPerDay: 0,
     lookupKey: "pulse_site_monthly",
+    available: false,
   },
   pro: {
     id: "pro",
@@ -68,6 +72,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     sites: 2,
     aiPerDay: 50,
     lookupKey: "pulse_pro_monthly",
+    available: false,
   },
   managed: {
     id: "managed",
@@ -78,6 +83,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     sites: 5,
     aiPerDay: 50,
     lookupKey: null,
+    available: true,
   },
 };
 
@@ -88,6 +94,12 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   content: "Site content",
   ai: "AI drafts",
 };
+
+/**
+ * Modules that exist today. The others are planned (docs/plans/billing-and-tiers.md) and shown as "coming soon";
+ * a plan whose own module is not built is not sold (`available: false`). Add a module here when it ships.
+ */
+export const LIVE_MODULES: readonly ModuleKey[] = ["enquiries"];
 
 /** The cheapest paid plan that includes `module`. */
 export function cheapestPlanWith(module: ModuleKey): PaidPlanId | undefined {
@@ -137,6 +149,8 @@ export const BillingPlan = z.object({
   sites: z.number().int(),
   /** Whole Australian dollars per month. Null when the plan is not sold online. */
   priceAud: z.number().int().nullable(),
+  /** False: the plan is announced but cannot be bought yet. */
+  available: z.boolean(),
 });
 export type BillingPlan = z.infer<typeof BillingPlan>;
 

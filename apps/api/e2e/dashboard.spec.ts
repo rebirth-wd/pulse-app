@@ -95,7 +95,7 @@ test("signed in without a business: the choose step is centred too", async ({ pa
 });
 
 /** The auth screen's content (logo to last control) sits in the middle of the viewport, phones and desktops. */
-async function expectCentred(page: Page) {
+async function expectCentred(page: Page, opts: { mayOverflow?: boolean } = {}) {
   const vp = page.viewportSize()!;
   const { top, bottom, left, right, mainHeight } = await page.locator("main").evaluate((main) => {
     const kids = [...main.children].map((k) => k.getBoundingClientRect());
@@ -108,7 +108,14 @@ async function expectCentred(page: Page) {
     };
   });
   expect(mainHeight).toBeGreaterThanOrEqual(vp.height - 1);
-  expect(Math.abs(top - (vp.height - bottom))).toBeLessThan(4);
+  if (opts.mayOverflow && bottom > vp.height) {
+    // Taller than the screen: it must start at the top and scroll, with nothing cut off above or below.
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top).toBeLessThan(120);
+    expect(mainHeight).toBeGreaterThanOrEqual(bottom);
+  } else {
+    expect(Math.abs(top - (vp.height - bottom))).toBeLessThan(4);
+  }
   expect(Math.abs(left - (vp.width - right))).toBeLessThan(4);
 }
 
@@ -120,7 +127,9 @@ test("an org that is not linked to Pulse sees how to connect it", async ({ page 
   await expect(page.getByRole("button", { name: "Link this business" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Copy code" })).toHaveCount(0);
   await expect(page.locator(".ds-app-bar__tenant")).toHaveCount(0);
-  await expectCentred(page);
+  // This screen gained the "Start free" card (D35) and no longer fits one screen, so the vertical check here
+  // is "starts at the top, scrolls, nothing clipped". It is still centred side to side.
+  await expectCentred(page, { mayOverflow: true });
   await axe(page);
 });
 

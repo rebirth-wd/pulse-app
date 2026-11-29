@@ -1,5 +1,5 @@
 import { inTenant } from "@rebirth-wd/db";
-import { CheckoutRequest, type BillingOverview, type BillingRedirect } from "@rebirth-wd/shared";
+import { CheckoutRequest, PLANS, type BillingOverview, type BillingRedirect } from "@rebirth-wd/shared";
 import type { Context } from "hono";
 import { dashboardOrigins, requireAdmin } from "../../lib/auth";
 import { publicEntitlements } from "../../lib/entitlements";
@@ -47,6 +47,8 @@ export const billing: PulseModule = {
       if (mode === "off" || !returnTo) return c.json({ error: "billing_unavailable" }, 503);
       const parsed = CheckoutRequest.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "validation", fields: { plan: "Choose a plan." } }, 422);
+      // A plan whose module is not built yet is announced, not sold.
+      if (!PLANS[parsed.data.plan].available) return c.json({ error: "plan_coming_soon" }, 409);
       const access = await c.var.entitlements();
       // Managed tenants pay Rebirth's retainer invoice, not Stripe.
       if (access.source === "operator") return c.json({ error: "managed_plan" }, 409);

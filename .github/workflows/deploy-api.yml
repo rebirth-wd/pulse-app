@@ -3,6 +3,8 @@ name: Deploy API
 # Idempotent: applies migrations, then creates the queue, the Hyperdrive config and the stable secrets
 # only if they are missing. Needs repo secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
 # DATABASE_URL_MIGRATIONS (owner role, D2) and RESEND_API_KEY. Skips cleanly while any is missing.
+# Optional repo secret STRIPE_SECRET_KEY (a TEST-mode key, D34): when present, Stripe test mode is set up
+# (products, prices, portal, webhook) and the Worker gets its Stripe secrets. A live key is ignored here.
 on:
   push:
     branches: [main]
@@ -21,6 +23,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       DATABASE_URL_MIGRATIONS: ${{ secrets.DATABASE_URL_MIGRATIONS }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check secrets
@@ -87,23 +90,39 @@ jobs:
         working-directory: apps/api
         run: npx wrangler deploy
 
-      - name: Set secrets (RESEND_API_KEY every deploy; UNSUBSCRIBE_SECRET once, it must stay stable)
+      - name: Set secrets (RESEND_API_KEY and Stripe every deploy; UNSUBSCRIBE_SECRET once, it must stay stable)
         if: steps.gate.outputs.ok == 'true'
         working-directory: apps/api
         run: |
           set -euo pipefail
           existing="$(npx wrangler secret list 2>/dev/null | sed -n '/^\[/,$p' || true)"
+          # Stripe, test mode only (D34). The webhook signing secret is shown once, when the endpoint is made,
+          # so the endpoint is re-made whenever the Worker does not hold that secret. Never fails the deploy.
+          rm -f stripe-sync.json
+          if [[ "${STRIPE_SECRET_KEY:-}" =~ ^(sk|rk)_test_ ]]; then
+            flags=""
+            echo "$existing" | grep -q '"STRIPE_WEBHOOK_SECRET"' || flags="--recreate-webhook"
+            node scripts/stripe-sync.mjs --out stripe-sync.json $flags || { rm -f stripe-sync.json; echo "::warning::Stripe sync failed; Stripe secrets left as they were"; }
+          elif [ -n "${STRIPE_SECRET_KEY:-}" ]; then
+            echo "::notice::STRIPE_SECRET_KEY is not a test-mode key. Stripe setup skipped: live mode is set up by hand."
+          fi
           node -e '
             let have = null;
             try { have = new Set(JSON.parse(process.argv[1]).map((s) => s.name)); } catch { console.log("::warning::could not read the secret list; leaving UNSUBSCRIBE_SECRET untouched"); }
             const out = {};
             if (process.env.RESEND_API_KEY) out.RESEND_API_KEY = process.env.RESEND_API_KEY;
             if (have && !have.has("UNSUBSCRIBE_SECRET")) out.UNSUBSCRIBE_SECRET = require("crypto").randomBytes(32).toString("hex");
+            try {
+              const s = JSON.parse(require("fs").readFileSync("stripe-sync.json", "utf8"));
+              out.STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
+              out.BILLING_PORTAL_CONFIGURATION = s.portalConfiguration;
+              if (s.webhook.secret) out.STRIPE_WEBHOOK_SECRET = s.webhook.secret;
+            } catch {}
             require("fs").writeFileSync("secrets.json", JSON.stringify(out));
             console.log("setting:", Object.keys(out).join(", ") || "nothing");
           ' "$existing"
           if [ "$(cat secrets.json)" != "{}" ]; then npx wrangler secret bulk secrets.json; fi
-          rm -f secrets.json
+          rm -f secrets.json stripe-sync.json
 
       - name: Smoke test
         if: steps.gate.outputs.ok == 'true'

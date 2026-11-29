@@ -268,7 +268,7 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       expect(o.gst).toBe(false);
       expect(o.canManage).toBe(false);
       expect(o.entitlements.plan).toBe("free");
-      expect(o.plans.map((p) => [p.id, p.priceAud])).toEqual([["free", 0], ["leads", 29], ["site", 59], ["pro", 99]]);
+      expect(o.plans.map((p) => [p.id, p.priceAud, p.available])).toEqual([["free", 0, true], ["leads", 29, true], ["site", 59, false], ["pro", 99, false]]);
       expect(o.plans[1]!.modules).toEqual(["analytics", "enquiries"]);
     });
 
@@ -283,19 +283,19 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
     beforeEach(() => setPlan(A.tenantId, "free"));
 
     it("creates a Stripe customer once and a subscription Checkout Session tied to the token's tenant", async () => {
-      const res = await call("/billing/checkout", { method: "POST", body: { plan: "site", tenantId: B.tenantId }, origin: "https://dash.pulse.example" });
+      const res = await call("/billing/checkout", { method: "POST", body: { plan: "leads", tenantId: B.tenantId }, origin: "https://dash.pulse.example" });
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_test_fake" });
       expect(stripe.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /customers", "GET /prices", "POST /checkout/sessions"]);
       expect(stripe.calls.every((c) => c.auth === `Bearer ${TEST_KEY}`)).toBe(true);
       expect(stripe.calls[0]).toMatchObject({ params: { name: "Alpha Kitchens", "metadata[tenant_id]": A.tenantId }, idempotencyKey: `pulse-customer-${A.tenantId}` });
-      expect(stripe.calls[1]!.params).toMatchObject({ "lookup_keys[0]": "pulse_site_monthly", active: "true" });
+      expect(stripe.calls[1]!.params).toMatchObject({ "lookup_keys[0]": "pulse_leads_monthly", active: "true" });
       expect(stripe.calls[2]!.params).toEqual({
         mode: "subscription",
         customer: "cus_fake1",
         client_reference_id: A.tenantId,
         "subscription_data[metadata][tenant_id]": A.tenantId,
-        "line_items[0][price]": "price_site",
+        "line_items[0][price]": "price_leads",
         "line_items[0][quantity]": "1",
         billing_address_collection: "required",
         success_url: "https://dash.pulse.example/billing?checkout=success",
@@ -309,9 +309,21 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
 
     it("keeps the first customer when checkout is started again", async () => {
       await call("/billing/checkout", { method: "POST", body: { plan: "leads" } });
-      await call("/billing/checkout", { method: "POST", body: { plan: "pro" } });
+      await call("/billing/checkout", { method: "POST", body: { plan: "leads" } });
       expect((await sub(A.tenantId)).stripe_customer_id).toBe("cus_fake1");
-      expect(stripe.calls.at(-1)!.params).toMatchObject({ customer: "cus_fake1", "line_items[0][price]": "price_pro" });
+      expect(stripe.calls.at(-1)!.params).toMatchObject({ customer: "cus_fake1", "line_items[0][price]": "price_leads" });
+      // The price id is looked up once per isolate.
+      expect(stripe.calls.filter((c) => c.path === "/prices")).toHaveLength(1);
+    });
+
+    it("does not sell a plan whose module is not built yet", async () => {
+      expect(PLANS.leads.available).toBe(true);
+      for (const plan of ["site", "pro"] as const) {
+        expect(PLANS[plan].available, plan).toBe(false);
+        const res = await call("/billing/checkout", { method: "POST", body: { plan } });
+        expect([res.status, await res.json()]).toEqual([409, { error: "plan_coming_soon" }]);
+      }
+      expect(stripe.calls).toEqual([]);
     });
 
     it("adds the GST tax rate and ABN collection only when a tax rate is configured", async () => {
@@ -339,7 +351,7 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       expect([managed.status, await managed.json()]).toEqual([409, { error: "managed_plan" }]);
       for (const status of ["active", "past_due", "unpaid"]) {
         await setPlan(A.tenantId, "leads", status);
-        const res = await call("/billing/checkout", { method: "POST", body: { plan: "pro" } });
+        const res = await call("/billing/checkout", { method: "POST", body: { plan: "leads" } });
         expect([res.status, await res.json()], status).toEqual([409, { error: "already_subscribed" }]);
       }
       expect(stripe.calls).toEqual([]);
@@ -381,6 +393,15 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       expect((await call("/billing/portal", { method: "POST", tok: { role: "member" } })).status).toBe(403);
       const o = BillingOverview.parse(await (await call("/billing")).json());
       expect(o.canManage).toBe(true);
+      // No configuration set: Stripe's default is used. With one (made by stripe:sync), the session names it.
+      expect(stripe.calls.at(-1)!.params).not.toHaveProperty("configuration");
+      h.env.BILLING_PORTAL_CONFIGURATION = "bpc_test_fake";
+      try {
+        await call("/billing/portal", { method: "POST" });
+        expect(stripe.calls.at(-1)).toMatchObject({ path: "/billing_portal/sessions", params: { customer: "cus_of_a", configuration: "bpc_test_fake" } });
+      } finally {
+        delete h.env.BILLING_PORTAL_CONFIGURATION;
+      }
     });
   });
 

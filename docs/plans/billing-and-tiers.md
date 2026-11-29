@@ -1,8 +1,8 @@
 # Plan: Pulse as the site back end, with free and paid tiers (Stripe)
 
-Status: **plan only, not approved**. Nothing here is built, and no Stripe resources exist yet. Tier names and prices are Alex's pick (§2). The proposed decisions (§11) become D-numbers in DECISIONS.md once approved. Their numbers start after the operator thread's D28-D31 and may shift.
+Status: **steps 1, 2 and 4 of §10 are built** (entitlements and gating, self-serve Free signup, Stripe Checkout, portal and webhook in test mode with billing switched off). The §12 questions were settled with reversible defaults, recorded as D32-D36 and D40 in [DECISIONS.md](../../DECISIONS.md) and marked "default, pending Alex". Not built: the analytics, content and AI modules (steps 3, 5, 6; D37-D39 stay proposals), an operator "comp plan" screen, and site setup for self-serve tenants. No Stripe account or Stripe resources exist yet.
 
-> **Checkpoint 2026-11-29.** Done: research, full plan (§0-§13), proposed decisions D32-D40. Open: Alex's answers to §12 (tier option and prices, seat enforcement, GST, when to start). After that, copy the approved decisions into DECISIONS.md, merge this PR, then build in the order in §10. Nothing is built and no Stripe resources exist.
+> **Checkpoint 2026-11-29.** To switch billing on in test mode: Alex creates a Stripe account and adds a test-mode secret key as the GitHub secret `STRIPE_SECRET_KEY`; the next API deploy sets up Stripe test mode (products, prices, portal, webhook) and the Worker's secrets; then `BILLING_MODE` in `apps/api/wrangler.jsonc` goes from `off` to `test`. Where this document and the code differ, DECISIONS.md and the code win (for example the webhook handles only the three `customer.subscription.*` events).
 
 Researched 2026-11-29 from current vendor docs (links inline). **PAID** marks anything that costs money beyond Stripe's per-transaction fees. **VERIFY** marks things to test at build time.
 

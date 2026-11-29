@@ -9,3 +9,8 @@ RESEND_API_KEY=re_xxx
 CLERK_PUBLISHABLE_KEY=pk_test_xxx
 DASHBOARD_ORIGINS=http://localhost:5173
 SENTRY_DSN=https://xxx@oXXX.ingest.de.sentry.io/XXX
+# Billing (D34). Off unless BILLING_MODE is test and the key is a test-mode key. Never put a live key here.
+# BILLING_MODE=test
+# STRIPE_SECRET_KEY=sk_test_xxx
+# STRIPE_WEBHOOK_SECRET=whsec_xxx
+# BILLING_PORTAL_CONFIGURATION=bpc_xxx

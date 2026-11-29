@@ -19,7 +19,7 @@ export function planCatalogue(env: Bindings): BillingPlan[] {
   const prices = parsePrices(env.BILLING_PRICES_AUD);
   return (["free", ...PAID_PLAN_IDS] as const).map((id) => {
     const p = PLANS[id];
-    return { id, name: p.name, summary: p.summary, modules: [...p.modules], seats: p.seats, sites: p.sites, priceAud: id === "free" ? 0 : (prices[id] ?? null) };
+    return { id, name: p.name, summary: p.summary, modules: [...p.modules], seats: p.seats, sites: p.sites, priceAud: id === "free" ? 0 : (prices[id] ?? null), available: p.available };
   });
 }
 
@@ -90,7 +90,12 @@ export async function createCheckout(env: Bindings, i: CheckoutInput): Promise<s
 }
 
 export async function createPortal(env: Bindings, customerId: string, returnTo: string): Promise<string> {
-  const session = await stripe<{ url: string }>(env, "POST", "/billing_portal/sessions", { customer: customerId, return_url: `${returnTo}/billing` });
+  const session = await stripe<{ url: string }>(env, "POST", "/billing_portal/sessions", {
+    customer: customerId,
+    return_url: `${returnTo}/billing`,
+    // Without this Stripe uses the account's default configuration, which must first be saved in its Dashboard.
+    configuration: env.BILLING_PORTAL_CONFIGURATION?.trim() || undefined,
+  });
   return session.url;
 }
 
