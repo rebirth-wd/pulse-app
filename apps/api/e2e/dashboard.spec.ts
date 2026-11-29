@@ -85,13 +85,44 @@ test("signed out: shows sign-in and no data", async ({ page }) => {
   await page.goto(DASHBOARD);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText("Olive Overdue")).toHaveCount(0);
+  await expectCentred(page);
 });
+
+test("signed in without a business: the choose step is centred too", async ({ page }) => {
+  await signIn(page, null);
+  await page.goto(DASHBOARD);
+  await expectCentred(page);
+});
+
+/** The auth screen's content (logo to last control) sits in the middle of the viewport, phones and desktops. */
+async function expectCentred(page: Page) {
+  const vp = page.viewportSize()!;
+  const { top, bottom, left, right, mainHeight } = await page.locator("main").evaluate((main) => {
+    const kids = [...main.children].map((k) => k.getBoundingClientRect());
+    return {
+      top: Math.min(...kids.map((r) => r.top)),
+      bottom: Math.max(...kids.map((r) => r.bottom)),
+      left: Math.min(...kids.map((r) => r.left)),
+      right: Math.max(...kids.map((r) => r.right)),
+      mainHeight: main.getBoundingClientRect().height,
+    };
+  });
+  expect(mainHeight).toBeGreaterThanOrEqual(vp.height - 1);
+  expect(Math.abs(top - (vp.height - bottom))).toBeLessThan(4);
+  expect(Math.abs(left - (vp.width - right))).toBeLessThan(4);
+}
 
 test("an org that is not linked to Pulse sees how to connect it", async ({ page }) => {
   await signIn(page, "org_e2e_unlinked");
   await page.goto(DASHBOARD);
   await expect(page.getByRole("heading", { name: "This business isn't connected to Pulse yet" })).toBeVisible();
   await expect(page.getByText("org_e2e_unlinked")).toBeVisible();
+  await expectCentred(page);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy code" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Code copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("org_e2e_unlinked");
   await axe(page);
 });
 

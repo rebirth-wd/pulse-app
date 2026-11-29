@@ -20,10 +20,14 @@ body { margin: 0; min-block-size: 100dvh; }
 .pulse-main:focus { outline: none; }
 /* Grid items default to min-width: auto; long code or URLs would widen the page on phones. */
 .pulse-main > *, .pulse-stack > *, .ds-drawer__body > * { min-inline-size: 0; }
+.pulse-copy { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; justify-content: center; max-inline-size: 100%; padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); color: var(--ds-color-text); }
+.pulse-copy code { min-inline-size: 0; overflow-wrap: anywhere; font-size: var(--ds-text-0); user-select: all; }
 .pulse-stack { display: grid; gap: var(--ds-space-4); }
 .pulse-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; }
 .pulse-grow { flex: 1; min-inline-size: 0; }
-.pulse-center { justify-content: center; inline-size: 100%; margin-block-start: var(--ds-space-6); }
+/* Sign-in, sign-up, email code, choose business and splash: centred in the viewport. */
+.pulse-auth { box-sizing: border-box; padding-block: var(--ds-space-6); min-block-size: 100dvh; align-content: center; justify-items: center; }
+.pulse-auth > * { margin-block: 0; }
 .pulse-toolbar { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; justify-content: space-between; }
 .pulse-toolbar .ds-search { flex: 1 1 16rem; max-inline-size: 24rem; }
 .pulse-keys { display: flex; flex-wrap: wrap; gap: var(--ds-space-4); margin: 0; color: var(--ds-color-text-muted); font-size: var(--ds-text-n1); }
