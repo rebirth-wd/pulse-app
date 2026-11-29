@@ -84,7 +84,14 @@ test("a new business starts free, finds the enquiry tracker locked, and sees the
   await signIn(page, NEW_ORG, { name: "Corner Cafe" });
   await page.goto(DASHBOARD);
   await expect(page.getByRole("heading", { name: "Connect Corner Cafe to Pulse" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "New to Pulse? Start free" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New to Pulse? Choose your plan" })).toBeVisible();
+  // Free is preselected; plans whose module is not built cannot be picked.
+  await expect(page.getByRole("radio", { name: /^Free/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Leads \$29 a month/ })).toBeEnabled();
+  await expect(page.getByRole("radio", { name: /^Site/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /^Pro/ })).toBeDisabled();
+  await expect(page.getByText("No card needed.")).toBeVisible();
+  await noSideScroll(page);
   await expect(page.getByText("By starting, you agree to Rebirth Web Design storing your business name")).toBeVisible();
   await axe(page);
   await page.getByRole("button", { name: "Start free" }).click();
@@ -200,4 +207,60 @@ test("Choose Leads sends the browser to Checkout and back (API billing responses
   expect(asked).toEqual({ plan: "leads" });
   await expect(page.getByRole("status").filter({ hasText: "your payment is going through" })).toBeVisible();
   await axe(page);
+});
+
+test("a plan picked on the website is preselected; with payments off the account starts on Free and says so", async ({ page }) => {
+  await signIn(page, NEW_ORG, { name: "Corner Cafe" });
+  // The marketing site's "Choose Leads" button lands here.
+  await page.goto(`${DASHBOARD}/sign-up?plan=leads`);
+  await expect(page.getByRole("radio", { name: /^Leads/ })).toBeChecked();
+  await expect(page.getByRole("note")).toHaveText("Online payments aren't switched on yet. Your account will start on Free and nothing is charged.");
+  await axe(page);
+  await page.getByRole("button", { name: "Start free" }).click();
+  await expect(page).toHaveURL(`${DASHBOARD}/billing?wanted=leads`);
+  await expect(page.locator(".ds-app-bar__tenant")).toHaveText("Corner Cafe");
+  await expect(page.getByRole("status").filter({ hasText: "You chose Leads" })).toHaveText(
+    "You chose Leads. Online payments aren't switched on yet, so your account has started on Free. Nothing has been charged.",
+  );
+  await expect(page.getByRole("region", { name: "Free" }).getByText("Your plan", { exact: true })).toBeVisible();
+  const [row] = await db<{ plan: string; source: string }>("SELECT s.plan, s.source FROM tenants t JOIN subscriptions s ON s.tenant_id = t.id WHERE t.clerk_org_id = $1", [NEW_ORG]);
+  expect(row).toEqual({ plan: "free", source: "free" });
+  await axe(page);
+  await noSideScroll(page);
+  // The choice is used once: a later visit opens the dashboard as usual.
+  await page.goto(DASHBOARD);
+  await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
+});
+
+test("a plan that isn't on sale, or isn't a real plan, falls back to Free", async ({ page }) => {
+  await signIn(page, NEW_ORG, { name: "Corner Cafe" });
+  await page.goto(`${DASHBOARD}/sign-up?plan=pro`);
+  await expect(page.getByRole("radio", { name: /^Free/ })).toBeChecked();
+  await page.goto(`${DASHBOARD}/sign-up?plan=managed`);
+  await expect(page.getByRole("radio", { name: /^Free/ })).toBeChecked();
+  await page.getByRole("button", { name: "Start free" }).click();
+  await expect(page).toHaveURL(`${DASHBOARD}/`);
+  await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
+});
+
+test("with payments on, choosing Leads creates the account and goes to Checkout (billing mode and Checkout mocked in the browser)", async ({ page }) => {
+  await signIn(page, NEW_ORG, { name: "Corner Cafe" });
+  // The local API runs with billing off. The browser is told it is in test mode and Checkout is a stand-in URL.
+  await page.route(`${API}/v1/onboarding/plans`, async (route) => {
+    const real = await route.fetch();
+    await route.fulfill({ response: real, json: { ...(await real.json()), mode: "test" } });
+  });
+  let asked: unknown;
+  await page.route(`${API}/v1/dashboard/billing/checkout`, async (route) => {
+    asked = route.request().postDataJSON();
+    await route.fulfill({ json: { url: `${DASHBOARD}/billing?checkout=success` }, headers: { "access-control-allow-origin": DASHBOARD } });
+  });
+  await page.goto(`${DASHBOARD}/sign-up?plan=leads`);
+  await expect(page.getByRole("note")).toHaveText("Next you'll pay on Stripe's secure page. Leads renews every month until you cancel, and you can cancel any time.");
+  await page.getByRole("button", { name: "Continue with Leads" }).click();
+  await expect(page).toHaveURL(`${DASHBOARD}/billing?checkout=success`);
+  expect(asked).toEqual({ plan: "leads" });
+  // The account exists (on Free until Stripe's webhook confirms the payment).
+  const [row] = await db<{ plan: string }>("SELECT s.plan FROM tenants t JOIN subscriptions s ON s.tenant_id = t.id WHERE t.clerk_org_id = $1", [NEW_ORG]);
+  expect(row).toEqual({ plan: "free" });
 });

@@ -56,6 +56,8 @@ export function Billing() {
   const managed = e.source === "operator";
   const subscribed = e.source === "stripe";
   const checkout = params.get("checkout");
+  // Set by the sign-up plan step when a paid plan was picked but could not be bought there.
+  const wanted = o.plans.find((p) => p.id === params.get("wanted") && p.id !== "free" && p.id !== e.plan);
 
   return (
     <div className="pulse-billing">
@@ -71,6 +73,13 @@ export function Billing() {
             <a href="/billing">Refresh this page</a>
           </p>
         </div>
+      ) : null}
+      {wanted && !subscribed && !managed ? (
+        <p className="ds-alert" role="status">
+          {o.mode === "off"
+            ? `You chose ${wanted.name}. Online payments aren't switched on yet, so your account has started on Free. Nothing has been charged.`
+            : `Your account has started on Free. Choose ${wanted.name} below when you're ready to pay.`}
+        </p>
       ) : null}
       {checkout === "cancelled" ? (
         <p className="ds-alert" role="status">

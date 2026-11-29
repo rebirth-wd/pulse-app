@@ -182,3 +182,16 @@ export type BillingRedirect = z.infer<typeof BillingRedirect>;
  */
 export const StartFreeRequest = z.object({ orgName: z.string().trim().min(1).max(100) });
 export type StartFreeRequest = z.infer<typeof StartFreeRequest>;
+
+/** GET /v1/onboarding/plans: what the plan step offers a signed-in org that has no Pulse account yet. */
+export const OnboardingPlans = z.object({
+  mode: BillingMode,
+  /** Free and the paid plans, cheapest first. */
+  plans: z.array(BillingPlan),
+  gst: z.boolean(),
+});
+export type OnboardingPlans = z.infer<typeof OnboardingPlans>;
+
+/** The plan a visitor picked on the marketing site, carried as `?plan=` into dashboard sign-up. Managed is never offered. */
+export const ChosenPlan = z.enum(["free", ...PAID_PLAN_IDS]);
+export type ChosenPlan = z.infer<typeof ChosenPlan>;
