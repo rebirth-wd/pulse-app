@@ -215,7 +215,6 @@ test("Choose Leads sends the browser to Checkout and back (API billing responses
   await axe(page);
 });
 
-<<<<<<< HEAD
 test("a failed card payment shows a banner on every page, with the way to fix it", async ({ page }) => {
   const { tenantId } = await freeTenantWithSite();
   await db(
@@ -246,8 +245,6 @@ test("a failed card payment shows a banner on every page, with the way to fix it
   await axe(page);
 });
 
-=======
->>>>>>> 9a0ec941c0a482c229a51ffa38d24adeed593fdd
 test("a plan picked on the website is preselected; with payments off the account starts on Free and says so", async ({ page }) => {
   await signIn(page, NEW_ORG, { name: "Corner Cafe" });
   // The marketing site's "Choose Leads" button lands here.
@@ -266,16 +263,10 @@ test("a plan picked on the website is preselected; with payments off the account
   expect(row).toEqual({ plan: "free", source: "free" });
   await axe(page);
   await noSideScroll(page);
-<<<<<<< HEAD
   // The choice is used once: a later visit opens the dashboard as usual (Free opens on Analytics).
   await page.goto(DASHBOARD);
   await expect(page).toHaveURL(`${DASHBOARD}/analytics`);
   await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
-=======
-  // The choice is used once: a later visit opens the dashboard as usual.
-  await page.goto(DASHBOARD);
-  await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
->>>>>>> 9a0ec941c0a482c229a51ffa38d24adeed593fdd
 });
 
 test("a plan that isn't on sale, or isn't a real plan, falls back to Free", async ({ page }) => {
@@ -285,13 +276,8 @@ test("a plan that isn't on sale, or isn't a real plan, falls back to Free", asyn
   await page.goto(`${DASHBOARD}/sign-up?plan=managed`);
   await expect(page.getByRole("radio", { name: /^Free/ })).toBeChecked();
   await page.getByRole("button", { name: "Start free" }).click();
-<<<<<<< HEAD
   await expect(page).toHaveURL(`${DASHBOARD}/analytics`);
   await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
-=======
-  await expect(page).toHaveURL(`${DASHBOARD}/`);
-  await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
->>>>>>> 9a0ec941c0a482c229a51ffa38d24adeed593fdd
 });
 
 test("with payments on, choosing Leads creates the account and goes to Checkout (billing mode and Checkout mocked in the browser)", async ({ page }) => {
