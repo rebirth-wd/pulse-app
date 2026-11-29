@@ -49,7 +49,7 @@ export default defineConfig({
       url: `${DASHBOARD}/`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { VITE_AUTH_MODE: "test", VITE_API_BASE_URL: "http://127.0.0.1:8787" },
+      env: { VITE_AUTH_MODE: "test", VITE_API_BASE_URL: "http://127.0.0.1:8787", VITE_PRIVACY_URL: "https://pulse.example/privacy/", VITE_TERMS_URL: "https://pulse.example/terms/" },
     },
   ],
 });
