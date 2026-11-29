@@ -20,13 +20,21 @@ export function testDatabaseUrl(): string | undefined {
  */
 export async function resetTestDatabase(serverUrl: string, dbName: string): Promise<{ ownerUrl: string; appUrl: string }> {
   if (!/^[a-z_][a-z0-9_]*$/.test(dbName)) throw new Error("bad dbName");
+  // Roles are cluster-wide, so packages testing in parallel race on CREATE/ALTER ROLE pulse_app
+  // ("tuple concurrently updated"). Serialize setup with an advisory lock held on the shared server database
+  // (advisory locks are per database, so it must be the same one for every package). Test-only: never via Hyperdrive.
   const server = await connect(serverUrl);
   try {
+    await server.query("SELECT pg_advisory_lock(hashtext('pulse_test_setup'))");
     const exists = await server.query("SELECT 1 FROM pg_database WHERE datname = $1", [dbName]);
     if (exists.rowCount === 0) await server.query(`CREATE DATABASE ${dbName}`);
+    return await setUp(serverUrl, dbName);
   } finally {
-    await server.end();
+    await server.end(); // ending the session releases the lock
   }
+}
+
+async function setUp(serverUrl: string, dbName: string): Promise<{ ownerUrl: string; appUrl: string }> {
   const o = new URL(serverUrl);
   o.pathname = `/${dbName}`;
   const ownerUrl = o.toString();
