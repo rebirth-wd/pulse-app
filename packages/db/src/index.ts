@@ -55,6 +55,7 @@ export {
   tenantFeatures,
   tenantsDueReport,
   purgeConsentLog,
+  smsInbound,
   operatorFeatureRepo,
   FeatureError,
   FEATURE_ERRORS,

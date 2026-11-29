@@ -90,6 +90,11 @@ export const EnquiryCreate = z.object({
   page: optionalText(300),
   journey: Journey.optional(),
   turnstileToken: z.string().max(4096).optional(),
+  /**
+   * What the visitor chose in the consent banner, when the site shows one. With the banner on, pages viewed are
+   * kept only if `tracking` is true.
+   */
+  visitorConsent: z.object({ cookies: z.boolean(), tracking: z.boolean() }).optional(),
   /** Honeypot. Humans leave it empty. */
   company_website: z.string().max(200).optional(),
 });

@@ -7,14 +7,19 @@ export * from "./core";
 export * from "./dashboard";
 export * from "./plans";
 export * from "./operator";
+export * from "./features";
 export {
   createPulseClient,
   createDashboardClient,
   createOperatorClient,
   createOnboardingClient,
+  createConsentClient,
+  createFeatureClient,
   PulseApiError,
   type PulseClient,
   type DashboardClient,
   type OperatorClient,
   type OnboardingClient,
+  type ConsentClient,
+  type FeatureClient,
 } from "./client";

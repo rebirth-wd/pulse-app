@@ -3,6 +3,7 @@
  * (`Authorization: Bearer <token>`). The tenant comes only from the token's active Organization (D7, D25).
  */
 import { z } from "zod";
+import { FeatureKey } from "./features";
 import { EnquiryStatus, Journey, SiteFormConfig } from "./core";
 import { Entitlements } from "./plans";
 
@@ -103,6 +104,11 @@ export const DashboardMe = z.object({
   sites: z.array(DashboardSite),
   /** The tenant's plan and the modules it may use (D33). */
   entitlements: Entitlements,
+  /**
+   * Per-client features the operator switched on (Phase 1 prototype). Off by default and never part of a plan.
+   * Optional so a newer dashboard keeps working against an API deployed before it existed.
+   */
+  features: z.array(FeatureKey).optional(),
 });
 export type DashboardMe = z.infer<typeof DashboardMe>;
 

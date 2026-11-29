@@ -21,10 +21,11 @@ export const account: PulseModule = {
   routes(app) {
     app.get("/dashboard/me", async (c) => {
       const { tenantId, role } = c.var.auth;
-      const entitlements = publicEntitlements(await c.var.entitlements());
+      const access = await c.var.entitlements();
+      const entitlements = publicEntitlements(access);
       const me = await inTenant(await c.var.db(), tenantId, async (r) => {
         const t = await r.tenant.get();
-        return t ? { tenant: { id: t.id, name: t.name }, role, sites: (await r.sites.list()).map(toSite), entitlements } : undefined;
+        return t ? { tenant: { id: t.id, name: t.name }, role, sites: (await r.sites.list()).map(toSite), entitlements, features: access.features } : undefined;
       });
       return me ? c.json<DashboardMe>(me) : c.json({ error: "not_found" }, 404);
     });

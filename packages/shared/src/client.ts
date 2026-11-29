@@ -22,6 +22,21 @@ import type {
   TenantCreated,
 } from "./operator";
 import type { BillingOverview, BillingRedirect, PaidPlanId } from "./plans";
+import type {
+  ConsentConfig,
+  ConsentRecord,
+  ConsentRecorded,
+  EnquiryAttributionState,
+  FeatureKey,
+  MonthlyReportQueued,
+  ReplyDraft,
+  ReplyDraftSend,
+  ReplyDraftState,
+  ResponseClock,
+  SourcesReport,
+  TenantFeatures,
+  TenantSettingsUpdate,
+} from "./features";
 
 export class PulseApiError extends Error {
   constructor(
@@ -110,8 +125,30 @@ export function createDashboardClient(
   };
 }
 
-export { API_VERSION, JOURNEY_MAX_PAGES } from "./constants";
+export { API_VERSION, JOURNEY_MAX_PAGES, CONSENT_BANNER_VERSION } from "./constants";
 export type { EnquiryCreate, EnquiryCreated, Journey, WidgetConfig, SiteFormConfig, ProjectOption } from "./core";
+export type { ConsentConfig, ConsentRecord, ConsentRecorded, VisitorConsent, ConsentAction } from "./features";
+
+/** Consent banner client (public routes, called by <pulse-consent>). Same text/plain trick as enquiries: no preflight. */
+export interface ConsentClient {
+  getConsentConfig(siteKey: string, init?: { signal?: AbortSignal }): Promise<ConsentConfig>;
+  recordConsent(body: ConsentRecord, init?: { signal?: AbortSignal }): Promise<ConsentRecorded>;
+}
+
+export function createConsentClient(baseUrl: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): ConsentClient {
+  const base = `${baseUrl.replace(/\/+$/, "")}/${API_VERSION}`;
+  async function call<T>(path: string, init: RequestInit): Promise<T> {
+    const res = await fetchImpl(base + path, { ...init, headers: { accept: "application/json", ...(init.headers ?? {}) } });
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new PulseApiError(res.status, body.error ?? "http_error");
+    return body as T;
+  }
+  return {
+    getConsentConfig: (siteKey, init) => call(`/consent/config?key=${encodeURIComponent(siteKey)}`, { method: "GET", signal: init?.signal ?? null }),
+    recordConsent: (body, init) =>
+      call("/consent", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "text/plain;charset=UTF-8" }, keepalive: true, signal: init?.signal ?? null }),
+  };
+}
 
 /** Authenticated JSON caller shared by the dashboard, operator and onboarding clients. */
 function authedCaller(base: string, getToken: () => Promise<string | null>, fetchImpl: typeof fetch) {
@@ -182,5 +219,42 @@ export function createOnboardingClient(
     linkState: () => call("/link-request"),
     requestLink: (orgName) => call("/link-request", { method: "POST", body: { orgName } }),
     startFree: (orgName) => call("/start-free", { method: "POST", body: { orgName } }),
+  };
+}
+
+/**
+ * Phase 1 feature routes: the business's own (/v1/dashboard/instant-response/*, /v1/dashboard/attribution/*) and
+ * the operator's per-client toggles and settings (/v1/operator/tenants/:id/...). A dashboard route answers 404
+ * `feature_off` when the operator has not switched the feature on for the business.
+ */
+export interface FeatureClient {
+  replyDraft(enquiryId: string): Promise<ReplyDraftState>;
+  /** Owner approval: sends the (possibly edited) reply to the enquirer. Never called automatically. */
+  sendReplyDraft(enquiryId: string, text: ReplyDraftSend): Promise<ReplyDraft>;
+  discardReplyDraft(enquiryId: string): Promise<ReplyDraft>;
+  responseClock(): Promise<ResponseClock>;
+  sources(days?: number): Promise<SourcesReport>;
+  enquiryAttribution(enquiryId: string): Promise<EnquiryAttributionState>;
+  tenantFeatures(tenantId: string): Promise<TenantFeatures>;
+  setTenantFeature(tenantId: string, feature: FeatureKey, enabled: boolean): Promise<TenantFeatures>;
+  saveTenantSettings(tenantId: string, settings: TenantSettingsUpdate): Promise<TenantFeatures>;
+  sendMonthlyReport(tenantId: string): Promise<MonthlyReportQueued>;
+}
+
+export function createFeatureClient(baseUrl: string, getToken: () => Promise<string | null>, fetchImpl: typeof fetch = (...a) => fetch(...a)): FeatureClient {
+  const call = authedCaller(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}`, getToken, fetchImpl);
+  const e = (id: string) => `/dashboard/instant-response/enquiries/${encodeURIComponent(id)}/draft`;
+  const t = (id: string) => `/operator/tenants/${encodeURIComponent(id)}`;
+  return {
+    replyDraft: (id) => call(e(id)),
+    sendReplyDraft: (id, text) => call(`${e(id)}/send`, { method: "POST", body: text }),
+    discardReplyDraft: (id) => call(`${e(id)}/discard`, { method: "POST", body: {} }),
+    responseClock: () => call("/dashboard/instant-response/clock"),
+    sources: (days) => call(`/dashboard/attribution/sources${days ? `?days=${days}` : ""}`),
+    enquiryAttribution: (id) => call(`/dashboard/attribution/enquiries/${encodeURIComponent(id)}`),
+    tenantFeatures: (id) => call(`${t(id)}/features`),
+    setTenantFeature: (id, feature, enabled) => call(`${t(id)}/features/${feature}`, { method: "PUT", body: { enabled } }),
+    saveTenantSettings: (id, settings) => call(`${t(id)}/settings`, { method: "PUT", body: settings }),
+    sendMonthlyReport: (id) => call(`${t(id)}/monthly-report`, { method: "POST", body: {} }),
   };
 }

@@ -280,6 +280,12 @@ export async function purgeConsentLog(client: PgClient, cutoff: Date): Promise<n
   return rows[0]?.n ?? 0;
 }
 
+/** An inbound STOP (optOut) or START reply: applies to every business that has texted the number. Returns how many. */
+export async function smsInbound(client: PgClient, phone: string, optOut: boolean): Promise<number> {
+  const { rows } = await client.query<{ n: number }>("SELECT pulse_sms_inbound($1, $2) AS n", [phone, optOut]);
+  return rows[0]?.n ?? 0;
+}
+
 export const FEATURE_ERRORS = ["unknown_feature", "tenant_not_found", "invalid_key_action", "invalid_key_ciphertext"] as const;
 export type FeatureErrorCode = (typeof FEATURE_ERRORS)[number];
 export class FeatureError extends Error {

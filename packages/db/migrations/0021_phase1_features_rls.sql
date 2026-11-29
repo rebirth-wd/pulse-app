@@ -161,13 +161,34 @@ CREATE FUNCTION pulse_purge_consent_log(cutoff timestamptz) RETURNS integer
   $$;
 --> statement-breakpoint
 
+-- SMS: a STOP (or START) reply arrives without a tenant. It applies to every business that has texted that number.
+-- Returns how many businesses were affected. Numbers only: no message content is read or returned.
+CREATE FUNCTION pulse_sms_inbound(msisdn text, opt_out boolean) RETURNS integer
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp
+  AS $$
+  DECLARE n integer;
+  BEGIN
+    IF msisdn !~ '^[+][1-9][0-9]{6,14}$' THEN RAISE EXCEPTION 'invalid_phone'; END IF;
+    IF opt_out THEN
+      INSERT INTO sms_opt_outs (tenant_id, phone)
+        SELECT DISTINCT m.tenant_id, msisdn FROM sms_messages m WHERE m.to_number = msisdn
+        ON CONFLICT DO NOTHING;
+    ELSE
+      DELETE FROM sms_opt_outs o WHERE o.phone = msisdn;
+    END IF;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RETURN n;
+  END
+  $$;
+--> statement-breakpoint
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'pulse_tenant_features(uuid)', 'pulse_site_access(text)', 'pulse_op_set_feature(text,uuid,text,boolean)',
     'pulse_op_tenant_settings(uuid)', 'pulse_op_set_tenant_settings(text,uuid,text,text,text,text)',
-    'pulse_tenants_due_report(text,integer)', 'pulse_purge_consent_log(timestamptz)'
+    'pulse_tenants_due_report(text,integer)', 'pulse_purge_consent_log(timestamptz)', 'pulse_sms_inbound(text,boolean)'
   ] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pulse_app', f);

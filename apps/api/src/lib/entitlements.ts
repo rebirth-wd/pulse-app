@@ -3,21 +3,24 @@
  * operator overrides); this file only carries them to the routes. Modules declare `requires` in their
  * PulseModule and stay free of plan logic.
  */
-import { tenantEntitlements } from "@rebirth-wd/db";
+import { tenantEntitlements, tenantFeatures } from "@rebirth-wd/db";
 import { SubscriptionStatus, type Entitlements, type ModuleKey, type ModuleLocked } from "@rebirth-wd/shared";
 import type { MiddlewareHandler } from "hono";
 import type { App, AppEnv, TenantAccess } from "../types";
 
 /** No subscription row: nothing is unlocked (fail closed). */
-const NONE: TenantAccess = { plan: "free", source: "free", status: "active", modules: [], currentPeriodEnd: null, cancelAtPeriodEnd: false, hasCustomer: false };
+const NONE: TenantAccess = { plan: "free", source: "free", status: "active", modules: [], currentPeriodEnd: null, cancelAtPeriodEnd: false, hasCustomer: false, features: [] };
 
 /** Mounted once by createApp on /v1/dashboard/*, after dashboardAuth. One query, only when a route asks. */
 export const loadEntitlements: MiddlewareHandler<AppEnv> = async (c, next) => {
   let loaded: Promise<TenantAccess> | undefined;
   c.set("entitlements", () => {
     loaded ??= (async () => {
-      const e = await tenantEntitlements(await c.var.db(), c.var.auth.tenantId);
+      const db = await c.var.db();
+      const e = await tenantEntitlements(db, c.var.auth.tenantId);
       if (!e) return NONE;
+      // Features the operator switched on for this business. Off by default, never part of a plan.
+      const features = await tenantFeatures(db, c.var.auth.tenantId);
       const status = SubscriptionStatus.safeParse(e.status);
       return {
         plan: e.plan,
@@ -27,6 +30,7 @@ export const loadEntitlements: MiddlewareHandler<AppEnv> = async (c, next) => {
         currentPeriodEnd: e.currentPeriodEnd?.toISOString() ?? null,
         cancelAtPeriodEnd: e.cancelAtPeriodEnd,
         hasCustomer: e.hasCustomer,
+        features,
       };
     })();
     return loaded;
