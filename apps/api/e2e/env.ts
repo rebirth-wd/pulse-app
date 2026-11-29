@@ -2,6 +2,8 @@ export const E2E_DB = "pulse_e2e";
 export const SITE_KEY = "pk_e2e_site_0001";
 export const HOST = "http://127.0.0.1:4400";
 export const API = "http://127.0.0.1:8787";
+/** Stand-in for Resend and OpenRouter (e2e/mock-services.mjs). */
+export const MOCK = "http://127.0.0.1:4401";
 /** Dashboard SPA, built with VITE_AUTH_MODE=test and served by vite preview. */
 export const DASHBOARD = "http://127.0.0.1:5173";
 export const CLERK_ORG = "org_e2e_calder";

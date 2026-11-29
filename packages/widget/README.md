@@ -28,6 +28,22 @@ Set `api-base` on the element to point at a non-default API.
 
 `/widget/v1/pulse.js` follows the latest v1 release (5-minute cache); `/widget/<version>/pulse.js` is immutable.
 
+## Consent banner (`<pulse-consent>`)
+
+Optional, and it shows only when the business has the consent banner switched on in Pulse. Otherwise it renders nothing and the page behaves as before.
+
+```html
+<pulse-consent site-key="pk_yoursite_key"></pulse-consent>
+<a href="#" data-pulse-consent hidden>Privacy choices</a>
+```
+
+With a bundler, call `definePulseConsent()` before `trackJourney()` and `definePulseEnquiry()`. The CDN build registers it already.
+
+- Two choices, both off until the visitor turns them on: **Cookies** (remember on this device how they found the site and a half-finished enquiry) and **Website tracking** (record pages viewed, used to personalise follow-ups).
+- Until the visitor chooses, the widget stores nothing optional in the browser.
+- The choice is kept per site for 12 months, logged by Pulse with a timestamp, and announced as a `pulse:consent` document event (`detail: { cookies, tracking, action, fresh }`). Use it, or `getConsent(siteKey)`, to hold back your own optional scripts.
+- Any element with `data-pulse-consent` reopens the banner. Give it `hidden`; it is revealed when the banner is on.
+
 ## Behaviour
 
 - Open Shadow DOM. Brand comes from the design-system `--ds-*` variables on the page; Subtropic defaults otherwise.

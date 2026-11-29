@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "demo": "playwright test --config playwright.demo.config.ts --trace off",
     "stripe:sync": "node scripts/stripe-sync.mjs"
   },
   "dependencies": {
