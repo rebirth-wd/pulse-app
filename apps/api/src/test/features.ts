@@ -77,7 +77,7 @@ export async function kit(dbName: string) {
     app,
     /** Restores the env vars a test changed. */
     resetEnv() {
-      for (const k of Object.keys(h.env)) if (!(k in baseEnv)) delete (h.env as Record<string, unknown>)[k];
+      for (const k of Object.keys(h.env)) if (!(k in baseEnv)) delete (h.env as unknown as Record<string, unknown>)[k];
       Object.assign(h.env, baseEnv);
     },
     /** Two businesses: A is linked to org_test_a, B to org_test_b. */
