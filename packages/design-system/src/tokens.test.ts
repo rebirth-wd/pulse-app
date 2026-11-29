@@ -83,4 +83,11 @@ describe("generated CSS", () => {
     expect(rm).toContain("animation: none !important");
     expect(rm).toContain("::view-transition-group(*)");
   });
+
+  it("defines every documented component class", () => {
+    const readme = readFileSync(join(import.meta.dirname, "..", "README.md"), "utf8");
+    const documented = new Set([...readme.matchAll(/`(ds-[a-z0-9_-]+)`/g)].map((m) => m[1]));
+    expect(documented.size).toBeGreaterThan(30);
+    for (const cls of documented) expect(componentsCss, cls).toMatch(new RegExp(`\\.${cls}(?![a-z0-9_-])`));
+  });
 });
