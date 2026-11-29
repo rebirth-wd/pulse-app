@@ -1,0 +1,5 @@
+/* AI draft control. --ds-* tokens only. */
+.pulse-ai { display: grid; gap: var(--ds-space-2); }
+.pulse-ai__ask, .pulse-ai__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; }
+.pulse-ai__draft { padding: var(--ds-space-4); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-md); background: var(--ds-color-surface-alt); }
+.pulse-ai textarea.ds-input { resize: vertical; font-family: var(--ds-font-body); }
