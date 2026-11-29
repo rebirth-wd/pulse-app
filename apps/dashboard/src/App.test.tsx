@@ -27,9 +27,12 @@ describe("App auth gate", () => {
     const html = render(auth({ status: "signed-out", orgId: null }));
     expect(html).toContain("<main");
     expect(html).toContain("SIGN-IN");
+    expect(html).toContain("pulse-auth");
   });
   it("asks for an organisation when signed in without one", () => {
-    expect(render(auth({ orgId: null }))).toContain("CHOOSE-ORG");
+    const html = render(auth({ orgId: null }));
+    expect(html).toContain("CHOOSE-ORG");
+    expect(html).toContain("pulse-auth");
   });
   it("shows a status while auth loads", () => {
     expect(render(auth({ status: "loading" }))).toContain('role="status"');

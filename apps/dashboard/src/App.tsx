@@ -4,6 +4,7 @@ import { useAuthAdapter } from "./auth/context";
 import { features } from "./features/registry";
 import { ApiContext, MeContext, makeClient, useApi, useAsync, useMe } from "./lib/api";
 import { navigate, useLocation } from "./lib/router";
+import { CopyCode } from "./lib/CopyCode";
 import { ToastProvider } from "./lib/toast";
 
 const Logo = () => (
@@ -51,9 +52,7 @@ function Business() {
           <div className="ds-empty">
             <h1 className="ds-empty__title">This business isn't connected to Pulse yet</h1>
             <p>Send this code to Rebirth Web Design and we'll connect it:</p>
-            <p>
-              <code>{auth.orgId}</code>
-            </p>
+            <CopyCode code={auth.orgId!} />
             <p>Or switch to another business:</p>
             <auth.AccountControls />
           </div>
@@ -137,8 +136,8 @@ function Shell() {
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <main id="main" className="ds-container pulse-main">
-      <p className="ds-app-bar__brand pulse-center">
+    <main id="main" className="ds-container pulse-main pulse-auth">
+      <p className="ds-app-bar__brand">
         <Logo />
         Rebirth Pulse
       </p>
@@ -149,7 +148,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 function Splash({ children }: { children: ReactNode }) {
   return (
-    <main id="main" className="ds-container pulse-main">
+    <main id="main" className="ds-container pulse-main pulse-auth">
       <p className="ds-empty" role="status">
         {children}
       </p>
