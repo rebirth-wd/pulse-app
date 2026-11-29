@@ -43,6 +43,20 @@
       "when": 1795979658132,
       "tag": "0005_operator_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795981101845,
+      "tag": "0006_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795981102534,
+      "tag": "0007_billing_rls",
+      "breakpoints": true
     }
   ]
 }

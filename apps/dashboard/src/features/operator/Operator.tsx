@@ -196,6 +196,8 @@ export function describeAudit(action: string, detail: Record<string, unknown>, t
       return `Declined a link request (${String(detail.orgId ?? "")})`;
     case "create_tenant":
       return `Added ${String(detail.name ?? tenant)}${detail.orgId ? " and linked it" : ""}`;
+    case "self_signup":
+      return `${String(detail.name ?? tenant)} signed up on the Free plan`;
     default:
       return action;
   }

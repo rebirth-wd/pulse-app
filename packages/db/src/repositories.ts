@@ -4,9 +4,10 @@
  * `tenant_id` explicitly (D2): RLS is the backstop, not the only guard.
  */
 import { and, asc, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import type { ModuleKeyValue } from "./billing";
 import { toDb, type Db, type PgClient } from "./client";
 import type { ENQUIRY_STATUSES} from "./schema";
-import { emailSuppressions, enquiries, enquiryNotes, siteKeys, sites, tenants } from "./schema";
+import { emailSuppressions, enquiries, enquiryNotes, siteKeys, sites, subscriptions, tenants } from "./schema";
 import { withTenant } from "./with-tenant";
 
 export type TenantRow = typeof tenants.$inferSelect;
@@ -200,6 +201,13 @@ export function tenantRepos(db: Db, tenantId: string) {
         return row;
       },
     },
+    billing: {
+      /** The tenant's Stripe customer id, if it has ever started a checkout. */
+      async customerId(): Promise<string | null> {
+        const [row] = await db.select({ id: subscriptions.stripeCustomerId }).from(subscriptions).where(eq(subscriptions.tenantId, tenantId));
+        return row?.id ?? null;
+      },
+    },
     suppressions: {
       async add(email: string): Promise<void> {
         await db
@@ -225,13 +233,14 @@ export function inTenant<T>(client: PgClient, tenantId: string, fn: (repos: Tena
   return withTenant(client, tenantId, (c) => fn(tenantRepos(toDb(c), tenantId)));
 }
 
-/** Unauthenticated entry point: resolves a public site key to its tenant and site. */
-export async function findSiteKey(client: PgClient, key: string): Promise<{ tenantId: string; siteId: string } | undefined> {
-  const [row] = await toDb(client)
-    .select({ tenantId: siteKeys.tenantId, siteId: siteKeys.siteId })
-    .from(siteKeys)
-    .where(eq(siteKeys.key, key));
-  return row;
+/**
+ * Unauthenticated entry point: resolves a public site key to its tenant and site, with the modules the tenant's
+ * plan allows (one query, via a SECURITY DEFINER function, D19 and D33).
+ */
+export async function findSiteKey(client: PgClient, key: string): Promise<{ tenantId: string; siteId: string; modules: ModuleKeyValue[] } | undefined> {
+  const { rows } = await client.query<{ tenant_id: string; site_id: string; modules: ModuleKeyValue[] }>("SELECT * FROM pulse_site_for_key($1)", [key]);
+  const r = rows[0];
+  return r ? { tenantId: r.tenant_id, siteId: r.site_id, modules: r.modules } : undefined;
 }
 
 /** Dashboard entry point: the tenant linked to a verified Clerk org id (via a SECURITY DEFINER function, ids only). */

@@ -50,6 +50,26 @@ export function LinkBusiness({ onLinked }: { onLinked(): void }) {
     }
   }
 
+  /** Self-serve signup (D35): a new Free tenant for this org, no approval needed. */
+  async function startFree() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onboarding.startFree(auth.orgName?.trim() || "My business");
+      onLinked();
+    } catch (e) {
+      setError(
+        e instanceof PulseApiError && e.status === 429
+          ? "We're getting a lot of signups right now. Please try again tomorrow."
+          : e instanceof PulseApiError && e.status === 403
+            ? "Only an admin of this business can start a Pulse account."
+            : "Couldn't start your account. Check your connection and try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
     if (state === "linked") onLinked();
   }, [state, onLinked]);
@@ -78,6 +98,29 @@ export function LinkBusiness({ onLinked }: { onLinked(): void }) {
             {busy ? "Sending…" : "Link this business"}
           </button>
         </>
+      )}
+      {state === "pending" ? null : (
+        <section className="ds-card pulse-stack" aria-labelledby="start-free">
+          <h2 id="start-free" className="ds-empty__title">
+            New to Pulse? Start free
+          </h2>
+          <p>
+            The Free plan is for website analytics, which is coming soon. You can look around now and add the enquiry tracker from the Plan page when
+            you're ready. No card needed.
+          </p>
+          <button type="button" className="ds-button ds-button--soft" onClick={startFree} disabled={busy || status.loading}>
+            Start free
+          </button>
+          <p className="ds-hint">
+            By starting, you agree to Rebirth Web Design storing your business name and account details to run your Pulse account
+            {import.meta.env.VITE_PRIVACY_URL ? (
+              <>
+                , as described in our <a href={import.meta.env.VITE_PRIVACY_URL}>privacy policy</a>
+              </>
+            ) : null}
+            .
+          </p>
+        </section>
       )}
       {error ? (
         <p className="ds-alert ds-alert--danger" role="alert">

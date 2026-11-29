@@ -6,7 +6,7 @@
  * so a row can never point at another tenant's row.
  */
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -179,4 +179,82 @@ export const linkRequests = pgTable(
   ],
 );
 
-export const schema = { tenants, sites, siteKeys, enquiries, enquiryNotes, emailSuppressions, operatorAudit, linkRequests };
+export const PLAN_IDS = ["free", "leads", "site", "pro", "managed"] as const;
+export const SUBSCRIPTION_SOURCES = ["free", "stripe", "operator"] as const;
+export const MODULE_KEYS = ["analytics", "enquiries", "content", "ai"] as const;
+
+/**
+ * One row per tenant: its plan and, for Stripe-billed plans, the Stripe ids and status (D33, D34).
+ * Created by a trigger on tenants (plan `managed`: tenants made by the owner or the operator are Rebirth clients);
+ * self-serve signup sets `free`. The app role can only read it. Writes go through the SECURITY DEFINER
+ * functions in 0007 (`pulse_billing_*`), called after the Worker has verified a Stripe signature or a session.
+ */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    tenantId: uuid("tenant_id")
+      .primaryKey()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    plan: text("plan", { enum: PLAN_IDS }).notNull().default("managed"),
+    source: text("source", { enum: SUBSCRIPTION_SOURCES }).notNull().default("operator"),
+    /** Stripe subscription status, or `active` when there is no Stripe subscription. */
+    status: text("status").notNull().default("active"),
+    stripeCustomerId: text("stripe_customer_id").unique(),
+    stripeSubscriptionId: text("stripe_subscription_id").unique(),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    /** Creation time of the newest Stripe event applied. Older events are ignored (Stripe does not order them). */
+    stripeEventAt: timestamp("stripe_event_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("subscriptions_plan_check", sql`${t.plan} in ('free','leads','site','pro','managed')`),
+    check("subscriptions_source_check", sql`${t.source} in ('free','stripe','operator')`),
+    check(
+      "subscriptions_status_check",
+      sql`${t.status} in ('active','trialing','past_due','unpaid','canceled','incomplete','incomplete_expired','paused')`,
+    ),
+  ],
+);
+
+/** Operator grants or removes one module for one tenant, on top of the plan (D33). Read-only for the app role. */
+export const entitlementOverrides = pgTable(
+  "entitlement_overrides",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    module: text("module", { enum: MODULE_KEYS }).notNull(),
+    /** true adds the module, false removes it. */
+    granted: boolean("granted").notNull(),
+    reason: text("reason"),
+    /** Clerk user id of the operator. */
+    byUserId: text("by_user_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.module] }), check("entitlement_overrides_module_check", sql`${t.module} in ('analytics','enquiries','content','ai')`)],
+);
+
+/**
+ * Stripe webhook events already handled, by event id, so a redelivery is a no-op (D34). Not tenant-owned:
+ * RLS on with no policy and no grants; only `pulse_billing_apply()` writes it.
+ */
+export const billingEvents = pgTable("billing_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const schema = {
+  tenants,
+  sites,
+  siteKeys,
+  enquiries,
+  enquiryNotes,
+  emailSuppressions,
+  operatorAudit,
+  linkRequests,
+  subscriptions,
+  entitlementOverrides,
+  billingEvents,
+};

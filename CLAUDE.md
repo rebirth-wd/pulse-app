@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: Phase 6 built. `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, operator dashboard at `/operator`) are real.
+> Status: Phase 6 built, plus plans and billing (D32-D36, D40). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists.
 
 ## Layout
 
@@ -92,6 +92,17 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Suspending a tenant blocks its dashboard only. The widget keeps taking enquiries and alerts keep sending (D30, default pending Alex).
 - SPA: `apps/dashboard/src/features/operator/` (routed by `App.tsx` before the business shell) and `features/link/LinkBusiness.tsx`. The bell polls every 2 minutes while the tab is visible; do not add faster polling (each call wakes Neon).
 - E2E: `apps/api/e2e/operator.spec.ts`. The operator id there is `E2E_OPERATOR` in `e2e/env.ts`.
+
+## Plans and billing (D32-D36, D40)
+
+- Plan catalogue: `packages/shared/src/plans.ts` (`PLANS`, `LIVE_MODULES`). The same plan-to-modules map lives in SQL (`pulse_plan_modules()`, migration `0007`); an API test fails if they differ, so change both in one PR. Prices are not in code: var `BILLING_PRICES_AUD` and Stripe Prices by lookup key.
+- Gating: an API module sets `requires: "<module>"` in its `PulseModule` and its `/dashboard/*` routes answer 402 `module_locked` when the tenant's plan lacks it. A SPA feature sets `requires` in `features/registry.ts`. Never check a plan id in a module; read `c.var.entitlements()` or use `requireModule`.
+- When a module ships: add it to `LIVE_MODULES`, set `available: true` on the plan that adds it, and run `stripe:sync` so its Price exists.
+- Every tenant has one `subscriptions` row (trigger). Only SECURITY DEFINER functions write it: `pulse_billing_set_customer`, `pulse_billing_apply` (webhook), `pulse_self_provision` (Start free). The app role has no write grant on it.
+- Stripe: `apps/api/src/modules/billing/` uses plain `fetch` (no stripe-node). `BILLING_MODE` `off | test | live` must match the key's mode or billing stays off. The webhook handles only `customer.subscription.created/updated/deleted`.
+- `pnpm --filter @rebirth-wd/api stripe:sync` sets up Stripe **test mode** (products, prices, portal configuration, webhook endpoint; `--gst` adds the GST tax rate). It refuses live keys. The deploy workflow runs it when the repo secret `STRIPE_SECRET_KEY` is a test key and sets the Worker secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `BILLING_PORTAL_CONFIGURATION`.
+- Tests: Stripe is always a local fake behind `fetch`; webhook bodies are signed with a throwaway secret. Never call api.stripe.com from a test, and never create live-mode resources or a charge from a thread.
+- Self-serve tenants (`Start free`) have no site and no site key. Linking to a Rebirth-built tenant still goes through the operator.
 
 ## Tenancy (D2)
 

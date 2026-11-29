@@ -1,6 +1,7 @@
 import { inTenant, type SiteWithKeys } from "@rebirth-wd/db";
 import { FormConfigUpdate, SiteFormConfig, type DashboardMe, type DashboardSite } from "@rebirth-wd/shared";
 import { requireAdmin } from "../../lib/auth";
+import { publicEntitlements, requireModule } from "../../lib/entitlements";
 import type { PulseModule } from "../../types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,14 +21,16 @@ export const account: PulseModule = {
   routes(app) {
     app.get("/dashboard/me", async (c) => {
       const { tenantId, role } = c.var.auth;
+      const entitlements = publicEntitlements(await c.var.entitlements());
       const me = await inTenant(await c.var.db(), tenantId, async (r) => {
         const t = await r.tenant.get();
-        return t ? { tenant: { id: t.id, name: t.name }, role, sites: (await r.sites.list()).map(toSite) } : undefined;
+        return t ? { tenant: { id: t.id, name: t.name }, role, sites: (await r.sites.list()).map(toSite), entitlements } : undefined;
       });
       return me ? c.json<DashboardMe>(me) : c.json({ error: "not_found" }, 404);
     });
 
-    app.put("/dashboard/sites/:id/form-config", requireAdmin, async (c) => {
+    // The enquiry form belongs to the enquiry tracker.
+    app.put("/dashboard/sites/:id/form-config", requireModule("enquiries"), requireAdmin, async (c) => {
       const id = c.req.param("id");
       if (!UUID.test(id)) return c.json({ error: "not_found" }, 404);
       const raw = await c.req.text();

@@ -37,3 +37,16 @@ export {
   type AuditRow,
   type NewTenantInput,
 } from "./operator";
+export {
+  tenantEntitlements,
+  setStripeCustomer,
+  applyStripeEvent,
+  selfProvision,
+  BILLING_APPLY_RESULTS,
+  type TenantEntitlements,
+  type StripeEventInput,
+  type BillingApplyResult,
+  type ModuleKeyValue,
+  type PlanIdValue,
+  type SubscriptionSourceValue,
+} from "./billing";
