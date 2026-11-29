@@ -2,6 +2,13 @@
 
 Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEARCH.md).
 
+## 2026-11-29 · Phase 4 (Demo site)
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D16 | Demo photos | Demo and template sites use Unsplash photos picked through the Unsplash API (Composio). Photos are hotlinked from `images.unsplash.com` with an imgix `srcset` (`ixid` kept), each photographer is credited with UTM links on the page and on `/credits/`, and the download endpoint is called once per photo. Listed in `src/content/photos.yaml`. Client sites swap in their own photos through `astro:assets`. | Free. Unsplash API terms require hotlinking and attribution. CI Lighthouse mobile scored 99-100 with the images loading. Approved by Alex |
+| D17 | Fallback-form email | `/api/contact` sends through Resend from `onboarding@resend.dev` until a sending domain is verified. In that mode Resend only delivers to the Resend account's own address, so `CONTACT_TO` must be that address. Secrets `RESEND_API_KEY` and `CONTACT_TO` are set with `wrangler secret put`. Without them the endpoint returns 503 and shows a "please call us" page. The demo business stays fictional: phone numbers in the ACMA 07 5550 xxxx drama range and `.example` email domains. | Resend Free sandbox rules. A fictional business avoids contacting real people. Approved by the coordinator |
+
 ## 2026-11-29 · Tooling
 
 | # | Area | Decision | Why (short) |
