@@ -1,0 +1,155 @@
+/* @rebirth-wd/design-system components (v0.1 core set). Framework-agnostic HTML/CSS (D13).
+   Uses only --ds-* tokens. All motion collapses to 0ms under prefers-reduced-motion. */
+@layer ds.tokens, ds.brand, ds.components;
+
+@layer ds.components {
+  .ds-root,
+  [data-theme] {
+    background: var(--ds-color-bg);
+    color: var(--ds-color-text);
+    font-family: var(--ds-font-body);
+    font-size: var(--ds-text-0);
+    line-height: var(--ds-leading-body);
+  }
+
+  .ds-container {
+    width: min(100% - 2 * var(--ds-space-5), 72rem);
+    margin-inline: auto;
+  }
+
+  .ds-heading {
+    font-family: var(--ds-font-display);
+    font-weight: 800;
+    line-height: var(--ds-leading-tight);
+    letter-spacing: -0.02em;
+  }
+
+  a { color: var(--ds-color-link); text-underline-offset: 0.15em; }
+
+  /* Visible focus everywhere (WCAG 2.4.7 / 2.4.11). */
+  :focus-visible {
+    outline: 3px solid var(--ds-color-focus);
+    outline-offset: 2px;
+  }
+
+  /* Skip link: first focusable element on every page. */
+  .ds-skip-link {
+    position: absolute;
+    inset-inline-start: var(--ds-space-4);
+    inset-block-start: var(--ds-space-4);
+    z-index: 1000;
+    padding: var(--ds-space-3) var(--ds-space-5);
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-accent);
+    color: var(--ds-color-on-accent);
+    font-weight: 700;
+    transform: translateY(-200%);
+  }
+  .ds-skip-link:focus-visible { transform: none; }
+
+  /* Button: pill, primary = CTA fill. Min 44px tall (beats the 24px target minimum). */
+  .ds-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ds-space-2);
+    min-block-size: 44px;
+    padding: 14px 22px;
+    border: 0;
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-cta);
+    color: var(--ds-color-on-cta);
+    font: 700 1rem/1 var(--ds-font-body);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      transform var(--ds-motion-dur-base) var(--ds-motion-ease-spring),
+      box-shadow var(--ds-motion-dur-base) var(--ds-motion-ease-standard);
+  }
+  .ds-button:hover { transform: translateY(-2px) scale(1.02); box-shadow: var(--ds-shadow-2); }
+  .ds-button:active { transform: scale(0.97); }
+  .ds-button--accent { background: var(--ds-color-accent); color: var(--ds-color-on-accent); }
+  .ds-button--soft { background: var(--ds-color-surface-alt); color: var(--ds-color-accent); }
+  .ds-button--ghost { background: transparent; color: var(--ds-color-accent); box-shadow: inset 0 0 0 2px var(--ds-color-border-strong); }
+  .ds-button:disabled,
+  .ds-button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* Chip: tap-to-choose option in the enquiry flow. Use <button aria-pressed>. */
+  .ds-chip {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding: 12px 18px;
+    border: 2px solid var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    font: 600 1rem/1 var(--ds-font-body);
+    cursor: pointer;
+    transition:
+      transform var(--ds-motion-dur-base) var(--ds-motion-ease-spring),
+      background-color var(--ds-motion-dur-fast) var(--ds-motion-ease-standard);
+  }
+  .ds-chip:hover { transform: translateY(-2px); border-color: var(--ds-color-accent); }
+  .ds-chip[aria-pressed="true"] {
+    background: var(--ds-color-accent);
+    border-color: var(--ds-color-accent);
+    color: var(--ds-color-on-accent);
+  }
+
+  /* Card / tile. */
+  .ds-card {
+    padding: var(--ds-space-6);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-xl);
+    background: var(--ds-color-surface);
+    box-shadow: var(--ds-shadow-1);
+  }
+
+  /* Form field: <div class="ds-field"><label class="ds-label"> <input class="ds-input"> <p class="ds-hint"> <p class="ds-error"> */
+  .ds-field { display: grid; gap: var(--ds-space-2); }
+  .ds-label { font-weight: 700; }
+  .ds-hint { margin: 0; color: var(--ds-color-text-muted); font-size: var(--ds-text-n1); }
+  .ds-error { margin: 0; color: var(--ds-color-danger-text); font-size: var(--ds-text-n1); font-weight: 600; }
+  .ds-input {
+    min-block-size: 48px;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 2px solid var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    font: inherit;
+  }
+  .ds-input[aria-invalid="true"] { border-color: var(--ds-color-danger-text); }
+
+  /* Status badge (dashboard pipeline + site notices). */
+  .ds-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-1);
+    padding: 4px 10px;
+    border-radius: var(--ds-radius-pill);
+    font-size: var(--ds-text-n1);
+    font-weight: 700;
+    background: var(--ds-color-info-bg);
+    color: var(--ds-color-info-text);
+  }
+  .ds-badge--new { background: var(--ds-color-info-bg); color: var(--ds-color-info-text); }
+  .ds-badge--quoted { background: var(--ds-color-warning-bg); color: var(--ds-color-warning-text); }
+  .ds-badge--won { background: var(--ds-color-success-bg); color: var(--ds-color-success-text); }
+  .ds-badge--overdue { background: var(--ds-color-danger-bg); color: var(--ds-color-danger-text); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+      scroll-behavior: auto !important;
+    }
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) { animation: none !important; }
+  }
+}

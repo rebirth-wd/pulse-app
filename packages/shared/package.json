@@ -1,0 +1,26 @@
+{
+  "name": "@rebirth-wd/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rebirth Pulse API contract: types, Zod schemas, API client.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": { "zod": "^4.6.7" },
+  "devDependencies": {
+    "@rebirth-wd/eslint-config": "workspace:*",
+    "@rebirth-wd/tsconfig": "workspace:*",
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "tsup": "^9.0.0"
+  }
+}

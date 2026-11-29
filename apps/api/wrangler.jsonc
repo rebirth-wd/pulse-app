@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rebirth-pulse-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  // D10: the ONE cron trigger for the whole account. Modules register jobs in src/registry.ts.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "minify": true,
+  "observability": { "enabled": true }
+}

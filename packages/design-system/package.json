@@ -1,0 +1,36 @@
+{
+  "name": "@rebirth-wd/design-system",
+  "version": "0.1.0",
+  "description": "Subtropic design tokens (CSS variables + Tailwind v4 theme) and framework-agnostic HTML/CSS components for Rebirth sites and Rebirth Pulse.",
+  "license": "MIT",
+  "type": "module",
+  "repository": { "type": "git", "url": "git+https://github.com/rebirth-wd/rebirth-pulse.git", "directory": "packages/design-system" },
+  "homepage": "https://github.com/rebirth-wd/rebirth-pulse/tree/main/packages/design-system#readme",
+  "keywords": ["design-tokens", "css-variables", "tailwind", "rebirth"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./styles.css": "./dist/styles.css",
+    "./tokens.css": "./dist/tokens.css",
+    "./components.css": "./dist/components.css",
+    "./tailwind.css": "./dist/tailwind.css",
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md", "CHANGELOG.md"],
+  "sideEffects": ["*.css"],
+  "publishConfig": { "access": "public", "provenance": true },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean && node scripts/build-css.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@rebirth-wd/eslint-config": "workspace:*",
+    "@rebirth-wd/tsconfig": "workspace:*",
+    "@types/node": "^22.19.0",
+    "eslint": "^10.16.0",
+    "tsup": "^9.0.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
