@@ -16,6 +16,7 @@ const readJson = async (req: Request): Promise<unknown> => {
 /** Lead inbox for the dashboard: list, detail, status/value updates, notes, Today tiles. */
 export const inbox: PulseModule = {
   name: "inbox",
+  requires: "enquiries",
   routes(app) {
     app.get("/dashboard/summary", async (c) => {
       const { tenantId } = c.var.auth;

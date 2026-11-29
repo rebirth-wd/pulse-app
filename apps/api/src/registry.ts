@@ -1,4 +1,5 @@
 import { account } from "./modules/account/routes";
+import { billing } from "./modules/billing/routes";
 import { enquiries } from "./modules/enquiries/routes";
 import { followups } from "./modules/followups/routes";
 import { health } from "./modules/health/routes";
@@ -11,4 +12,4 @@ import { widgetConfig } from "./modules/widget-config/routes";
 import type { PulseModule } from "./types";
 
 /** The only place modules register routes, queue handlers and cron jobs. One line per module. */
-export const modules: PulseModule[] = [health, widgetConfig, enquiries, notifications, unsubscribe, followups, inbox, account, linkRequests, operator];
+export const modules: PulseModule[] = [health, widgetConfig, enquiries, notifications, unsubscribe, followups, inbox, account, linkRequests, operator, billing];

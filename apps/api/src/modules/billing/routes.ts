@@ -1,0 +1,109 @@
+import { inTenant } from "@rebirth-wd/db";
+import { CheckoutRequest, type BillingOverview, type BillingRedirect } from "@rebirth-wd/shared";
+import type { Context } from "hono";
+import { dashboardOrigins, requireAdmin } from "../../lib/auth";
+import { publicEntitlements } from "../../lib/entitlements";
+import type { AppEnv, PulseModule } from "../../types";
+import { applyEvent, createCheckout, createPortal, ensureCustomer, planCatalogue, type StripeEvent } from "./service";
+import { billingMode, StripeError, verifyStripeSignature } from "./stripe";
+
+const MAX_WEBHOOK_BODY = 256 * 1024;
+
+/** Where Stripe sends the browser back to: the calling dashboard origin, if it is one of ours. */
+function returnOrigin(c: Context<AppEnv>): string | undefined {
+  const origins = dashboardOrigins(c.env);
+  const origin = c.req.header("origin");
+  return origin && origins.includes(origin) ? origin : origins[0];
+}
+
+const stripeFailed = (c: Context<AppEnv>, what: string, err: unknown) => {
+  if (!(err instanceof StripeError)) throw err;
+  console.error(`stripe ${what} failed`, err.status, err.code);
+  return c.json({ error: "stripe_error" }, 502);
+};
+
+/**
+ * Plans and Stripe billing (D34): the plan page's data, Checkout and Customer Portal sessions for org admins, and
+ * the signed webhook that turns a paid subscription into entitlements. Card details never touch Pulse.
+ */
+export const billing: PulseModule = {
+  name: "billing",
+  routes(app) {
+    app.get("/dashboard/billing", async (c) => {
+      const access = await c.var.entitlements();
+      const mode = billingMode(c.env);
+      return c.json<BillingOverview>({
+        mode,
+        entitlements: publicEntitlements(access),
+        plans: planCatalogue(c.env),
+        gst: Boolean(c.env.BILLING_GST_TAX_RATE_ID?.trim()),
+        canManage: mode !== "off" && access.hasCustomer,
+      });
+    });
+
+    app.post("/dashboard/billing/checkout", requireAdmin, async (c) => {
+      const mode = billingMode(c.env);
+      const returnTo = returnOrigin(c);
+      if (mode === "off" || !returnTo) return c.json({ error: "billing_unavailable" }, 503);
+      const parsed = CheckoutRequest.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success) return c.json({ error: "validation", fields: { plan: "Choose a plan." } }, 422);
+      const access = await c.var.entitlements();
+      // Managed tenants pay Rebirth's retainer invoice, not Stripe.
+      if (access.source === "operator") return c.json({ error: "managed_plan" }, 409);
+      // A running subscription is changed in the Customer Portal, so nobody ends up paying twice.
+      if (access.source === "stripe" && access.status !== "incomplete") return c.json({ error: "already_subscribed" }, 409);
+      const { tenantId } = c.var.auth;
+      const client = await c.var.db();
+      try {
+        const tenant = await inTenant(client, tenantId, (r) => r.tenant.get());
+        if (!tenant) return c.json({ error: "not_found" }, 404);
+        const customerId = await ensureCustomer(c.env, client, tenant);
+        if (!customerId) return c.json({ error: "managed_plan" }, 409);
+        const url = await createCheckout(c.env, { mode, tenantId, customerId, plan: parsed.data.plan, returnTo });
+        if (!url) {
+          console.error(`no active Stripe price with lookup key for plan ${parsed.data.plan}; run stripe:sync`);
+          return c.json({ error: "plan_unavailable" }, 503);
+        }
+        return c.json<BillingRedirect>({ url });
+      } catch (err) {
+        return stripeFailed(c, "checkout", err);
+      }
+    });
+
+    app.post("/dashboard/billing/portal", requireAdmin, async (c) => {
+      const mode = billingMode(c.env);
+      const returnTo = returnOrigin(c);
+      if (mode === "off" || !returnTo) return c.json({ error: "billing_unavailable" }, 503);
+      const { tenantId } = c.var.auth;
+      // The customer id is read under the tenant's own RLS scope.
+      const customerId = await inTenant(await c.var.db(), tenantId, (r) => r.billing.customerId());
+      if (!customerId) return c.json({ error: "no_customer" }, 409);
+      try {
+        return c.json<BillingRedirect>({ url: await createPortal(c.env, customerId, returnTo) });
+      } catch (err) {
+        return stripeFailed(c, "portal", err);
+      }
+    });
+
+    // Public, but only a body signed with the endpoint's secret is read. Stripe retries anything that is not 2xx.
+    app.post("/billing/stripe/webhook", async (c) => {
+      const mode = billingMode(c.env);
+      const secret = c.env.STRIPE_WEBHOOK_SECRET;
+      if (mode === "off" || !secret) return c.json({ error: "billing_unavailable" }, 503);
+      const raw = await c.req.text();
+      if (raw.length > MAX_WEBHOOK_BODY) return c.json({ error: "too_large" }, 413);
+      if (!(await verifyStripeSignature(raw, c.req.header("stripe-signature"), secret))) return c.json({ error: "invalid_signature" }, 400);
+      let event: StripeEvent;
+      try {
+        event = JSON.parse(raw) as StripeEvent;
+      } catch {
+        return c.json({ error: "invalid_json" }, 400);
+      }
+      // A test-mode event must never change live billing state, or the other way round.
+      if (event.livemode !== (mode === "live")) return c.json({ received: true, result: "wrong_mode" });
+      const result = await applyEvent(await c.var.db(), event);
+      if (result !== "applied" && result !== "duplicate" && result !== "unhandled") console.warn("stripe event not applied", event.type, event.id, result);
+      return c.json({ received: true, result });
+    });
+  },
+};

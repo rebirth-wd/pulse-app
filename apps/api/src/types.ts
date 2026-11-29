@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import type { PgClient } from "@rebirth-wd/db";
+import type { Entitlements, ModuleKey } from "@rebirth-wd/shared";
 import type { Job } from "./lib/jobs";
 import type { DashboardAuth } from "./lib/auth";
 import type { OrgRole } from "@rebirth-wd/shared";
@@ -27,6 +28,16 @@ export interface Bindings {
   DASHBOARD_ORIGINS?: string;
   /** Comma-separated Clerk user ids with operator (super-admin) access to /v1/operator/* (D28). Public ids, not secrets. */
   OPERATOR_USER_IDS?: string;
+  /** Stripe billing (D34). "off": no Checkout, portal or webhook. "test"/"live" must match the Stripe key's mode. */
+  BILLING_MODE?: "off" | "test" | "live";
+  /** Monthly prices in whole AUD per paid plan, e.g. "leads:29,site:59,pro:99". Shown in the dashboard and used by `stripe:sync`. */
+  BILLING_PRICES_AUD?: string;
+  /** Stripe Tax Rate id (GST 10%, inclusive). Set only when the seller is GST-registered (D40); empty = no GST. */
+  BILLING_GST_TAX_RATE_ID?: string;
+  /** Secret: Stripe API key (restricted key preferred). sk_test_/rk_test_ in test mode. */
+  STRIPE_SECRET_KEY?: string;
+  /** Secret: signing secret of the Stripe webhook endpoint (whsec_...). */
+  STRIPE_WEBHOOK_SECRET?: string;
 }
 
 /** Per-request services, swappable in tests. */
@@ -45,7 +56,11 @@ export type Variables = {
   session: { userId: string; orgId: string; role: OrgRole };
   /** Set on /v1/operator/* routes: a verified operator (D28). */
   operator: { userId: string };
+  /** On /v1/dashboard/* routes: the tenant's plan and modules (D33). Loaded on first use, once per request. */
+  entitlements(): Promise<TenantAccess>;
 };
+/** Entitlements plus whether a Stripe customer exists (never sent to the browser as an id). */
+export type TenantAccess = Entitlements & { hasCustomer: boolean };
 export type AppEnv = { Bindings: Bindings; Variables: Variables };
 export type App = Hono<AppEnv>;
 
@@ -61,6 +76,11 @@ export type QueueHandler = (job: Job, env: Bindings, deps: Deps) => Promise<void
 /** A feature module: a folder under src/modules/<name>/ plus one line in registry.ts. */
 export interface PulseModule {
   name: string;
+  /**
+   * The plan module this feature belongs to (D33). Its /dashboard/* routes then answer 402 `module_locked` for
+   * tenants whose plan does not include it. The module itself holds no plan logic.
+   */
+  requires?: ModuleKey;
   /**
    * Mounted under /v1. Clerk-authenticated groups: /dashboard/* (`c.var.auth`), /onboarding/* (`c.var.session`),
    * /operator/* (`c.var.operator`).

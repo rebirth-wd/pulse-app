@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { EnquiryStatus, Journey, SiteFormConfig } from "./core";
+import { Entitlements } from "./plans";
 
 export const OrgRole = z.enum(["admin", "member"]);
 export type OrgRole = z.infer<typeof OrgRole>;
@@ -100,6 +101,8 @@ export const DashboardMe = z.object({
   tenant: z.object({ id: z.string().uuid(), name: z.string() }),
   role: OrgRole,
   sites: z.array(DashboardSite),
+  /** The tenant's plan and the modules it may use (D33). */
+  entitlements: Entitlements,
 });
 export type DashboardMe = z.infer<typeof DashboardMe>;
 

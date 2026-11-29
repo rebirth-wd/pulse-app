@@ -1,10 +1,12 @@
 import { findSiteKey, inTenant, type PgClient } from "@rebirth-wd/db";
-import { SiteFormConfig, type WidgetConfig } from "@rebirth-wd/shared";
+import { SiteFormConfig, type ModuleKey, type WidgetConfig } from "@rebirth-wd/shared";
 
 export interface LoadedSite {
   tenantId: string;
   siteId: string;
   allowedOrigins: string[];
+  /** Modules the tenant's plan allows (D33). The widget and enquiry routes need `enquiries`. */
+  modules: ModuleKey[];
   config: WidgetConfig;
 }
 
@@ -15,7 +17,9 @@ export async function loadSite(client: PgClient, key: string): Promise<LoadedSit
   const site = await inTenant(client, ids.tenantId, (r) => r.sites.get(ids.siteId));
   if (!site) return null;
   return {
-    ...ids,
+    tenantId: ids.tenantId,
+    siteId: ids.siteId,
+    modules: ids.modules,
     allowedOrigins: site.allowedOrigins,
     config: {
       siteName: site.name,

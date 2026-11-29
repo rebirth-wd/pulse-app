@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { API_VERSION } from "@rebirth-wd/shared";
 import type { PgClient } from "@rebirth-wd/db";
 import { sessionAuth } from "./lib/auth";
+import { gated, loadEntitlements } from "./lib/entitlements";
 import { hyperdriveDeps } from "./lib/db";
 import type { Job } from "./lib/jobs";
 import type { AppEnv, Bindings, Deps, PulseModule, QueueHandler } from "./types";
@@ -33,7 +34,9 @@ export function createApp(modules: PulseModule[], deps: Deps = hyperdriveDeps) {
   v1.use("/dashboard/*", sessionAuth("tenant"));
   v1.use("/onboarding/*", sessionAuth("org"));
   v1.use("/operator/*", sessionAuth("operator"));
-  for (const m of modules) m.routes?.(v1);
+  // Plans (D33): entitlements are loaded lazily; a module that `requires` a plan module gets its dashboard routes gated.
+  v1.use("/dashboard/*", loadEntitlements);
+  for (const m of modules) m.routes?.(m.requires ? gated(v1, m.requires) : v1);
   app.route(`/${API_VERSION}`, v1);
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((err, c) => {

@@ -1,4 +1,4 @@
-import { EnquiryCreate, fieldErrors, type EnquiryCreated } from "@rebirth-wd/shared";
+import { EnquiryCreate, fieldErrors, type EnquiryCreated, type ModuleLocked } from "@rebirth-wd/shared";
 import { loadSite } from "../../lib/site";
 import { corsHeaders, originAllowed } from "../../lib/origin";
 import { verifyTurnstile } from "../../lib/turnstile";
@@ -45,6 +45,8 @@ export const enquiries: PulseModule = {
       if (!site) return c.json({ error: "unknown_site" }, 404);
       if (!originAllowed(origin, site.allowedOrigins)) return c.json({ error: "origin_not_allowed" }, 403);
       const cors = corsHeaders(origin);
+      // Plan without the enquiry tracker (D33). The widget then offers the site's own form (D6).
+      if (!site.modules.includes("enquiries")) return c.json<ModuleLocked>({ error: "module_locked", module: "enquiries" }, 402, cors);
 
       // Honeypot: look successful to the bot, store nothing.
       if (input.company_website) return c.json<EnquiryCreated>({ id: crypto.randomUUID(), estimate: null }, 201, cors);

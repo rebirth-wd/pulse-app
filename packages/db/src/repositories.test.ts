@@ -84,7 +84,8 @@ describe.skipIf(!serverUrl)("repositories (tenant isolation, real Postgres)", ()
   });
 
   it("findSiteKey resolves public keys only", async () => {
-    expect(await findSiteKey(app, "pk_tenant_a_123")).toEqual(A);
+    // Since D33 the lookup also returns the tenant's modules (provisioned tenants are `managed`: every module).
+    expect(await findSiteKey(app, "pk_tenant_a_123")).toEqual({ ...A, modules: ["analytics", "enquiries", "content", "ai"] });
     expect(await findSiteKey(app, "pk_missing_000")).toBeUndefined();
   });
 
