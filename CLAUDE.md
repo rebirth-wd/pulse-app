@@ -102,6 +102,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Stripe: `apps/api/src/modules/billing/` uses plain `fetch` (no stripe-node). `BILLING_MODE` `off | test | live` must match the key's mode or billing stays off. The webhook handles only `customer.subscription.created/updated/deleted`.
 - `pnpm --filter @rebirth-wd/api stripe:sync` sets up Stripe **test mode** (products, prices, portal configuration, webhook endpoint; `--gst` adds the GST tax rate). It refuses live keys. The deploy workflow runs it when the repo secret `STRIPE_SECRET_KEY` is a test key and sets the Worker secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `BILLING_PORTAL_CONFIGURATION`.
 - Tests: Stripe is always a local fake behind `fetch`; webhook bodies are signed with a throwaway secret. Never call api.stripe.com from a test, and never create live-mode resources or a charge from a thread.
+- Sign-up plan step: the marketing site (rebirth-wd/pulse-site) links to `/sign-up?plan=<id>`; `lib/plan-choice.ts` keeps the choice for the tab and `features/link/ChoosePlan.tsx` preselects it. Every account starts as a Free tenant; a paid choice then goes to Checkout, or to `/billing?wanted=<id>` while billing is off. `apps/api/src/lib/plans.ts` holds the catalogue and `billingMode` for both the billing and signup modules.
 - Self-serve tenants (`Start free`) have no site and no site key. Linking to a Rebirth-built tenant still goes through the operator.
 
 ## Tenancy (D2)

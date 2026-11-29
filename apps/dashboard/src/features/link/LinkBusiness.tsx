@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { useAuthAdapter } from "../../auth/context";
 import { useAsync, useExtraClients } from "../../lib/api";
 import { OperatorLink } from "../operator/OperatorLink";
+import { ChoosePlan } from "./ChoosePlan";
 
 /**
- * Shown when the signed-in business isn't linked to Pulse (D30). One button asks Rebirth Web Design to link it;
- * no code to copy. The org id travels in the verified session token, never in the request body.
+ * Shown when the signed-in business isn't linked to Pulse. A new business chooses a plan (ChoosePlan, D35); a
+ * Rebirth client presses one button to ask Rebirth Web Design to link it (D30), no code to copy. The org id travels in the verified session token, never in the request body.
  */
 export function LinkBusiness({ onLinked }: { onLinked(): void }) {
   const auth = useAuthAdapter();
@@ -50,26 +51,6 @@ export function LinkBusiness({ onLinked }: { onLinked(): void }) {
     }
   }
 
-  /** Self-serve signup (D35): a new Free tenant for this org, no approval needed. */
-  async function startFree() {
-    setBusy(true);
-    setError(null);
-    try {
-      await onboarding.startFree(auth.orgName?.trim() || "My business");
-      onLinked();
-    } catch (e) {
-      setError(
-        e instanceof PulseApiError && e.status === 429
-          ? "We're getting a lot of signups right now. Please try again tomorrow."
-          : e instanceof PulseApiError && e.status === 403
-            ? "Only an admin of this business can start a Pulse account."
-            : "Couldn't start your account. Check your connection and try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   useEffect(() => {
     if (state === "linked") onLinked();
   }, [state, onLinked]);
@@ -100,27 +81,7 @@ export function LinkBusiness({ onLinked }: { onLinked(): void }) {
         </>
       )}
       {state === "pending" ? null : (
-        <section className="ds-card pulse-stack" aria-labelledby="start-free">
-          <h2 id="start-free" className="ds-empty__title">
-            New to Pulse? Start free
-          </h2>
-          <p>
-            The Free plan is for website analytics, which is coming soon. You can look around now and add the enquiry tracker from the Plan page when
-            you're ready. No card needed.
-          </p>
-          <button type="button" className="ds-button ds-button--soft" onClick={startFree} disabled={busy || status.loading}>
-            Start free
-          </button>
-          <p className="ds-hint">
-            By starting, you agree to Rebirth Web Design storing your business name and account details to run your Pulse account
-            {import.meta.env.VITE_PRIVACY_URL ? (
-              <>
-                , as described in our <a href={import.meta.env.VITE_PRIVACY_URL}>privacy policy</a>
-              </>
-            ) : null}
-            .
-          </p>
-        </section>
+        <ChoosePlan onStarted={onLinked} disabled={busy || status.loading} />
       )}
       {error ? (
         <p className="ds-alert ds-alert--danger" role="alert">
