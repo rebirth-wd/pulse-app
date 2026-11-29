@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: Phase 5 built. `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract), `packages/widget` (`<pulse-enquiry>`) and `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN) are real. `apps/dashboard` is a skeleton until Phase 6.
+> Status: Phase 6 built. `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings) are real.
 
 ## Layout
 
@@ -73,6 +73,15 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Queues: email jobs only (D10). Never queue page views. Job shapes live in `src/lib/jobs.ts`; a module handles them through `queues` in its `PulseModule`.
 - Email: `EMAIL_MODE` var. `sandbox` (now, D17) sends business mail only; `live` once a Pulse sending domain is verified in Resend; `off` in tests and E2E.
 - Per-module rules that outgrow this file go in `.claude/rules/<module>.md`. Never in a subdirectory CLAUDE.md (they do not load in cloud threads).
+
+## Dashboard (D7, D25-D27)
+
+- Auth: `apps/api/src/lib/auth.ts` is mounted once on `/v1/dashboard/*` by `createApp`. Dashboard modules only add routes under `/dashboard/...` and read `c.var.auth` (`userId`, `orgId`, `role`, `tenantId`). Use `requireAdmin` for admin-only routes. Never take a tenant id from the request.
+- API vars: `CLERK_PUBLISHABLE_KEY` (public), `DASHBOARD_ORIGINS` (CORS + token `azp`), optional `CLERK_JWT_KEY`. No Clerk secret in the Worker.
+- SPA features: `apps/dashboard/src/features/<name>/` plus one entry in `src/features/registry.ts`. Auth only through `src/auth/context.ts` (Clerk in production, `auth/test.tsx` in E2E builds only).
+- Link a Clerk org to a tenant with the owner role: `provision` JSON `tenant.clerkOrgId`, or `UPDATE tenants SET clerk_org_id = ...`.
+- E2E lives in `apps/api/e2e/` (it starts the API, the host site and the dashboard). Tokens are signed with a throwaway RSA key; never create real Clerk users or orgs in tests.
+- `.github/workflows/deploy-dashboard.yml` deploys on push to `main` to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`.
 
 ## Tenancy (D2)
 

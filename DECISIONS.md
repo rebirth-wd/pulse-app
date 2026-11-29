@@ -2,6 +2,16 @@
 
 Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEARCH.md).
 
+## 2026-11-29 · Phase 6 (Dashboard)
+
+Made by the Phase 6 thread under Alex's standing autonomy.
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D25 | Dashboard auth | The SPA sends Clerk's session token as `Authorization: Bearer`. `createApp` mounts one middleware on `/v1/dashboard/*` that verifies it with `jose` (RS256, issuer derived from the public `CLERK_PUBLISHABLE_KEY`, JWKS cached per isolate, or a `CLERK_JWT_KEY` PEM), requires `azp` in `DASHBOARD_ORIGINS`, rejects `sts=pending`, and maps the active org (`o.id`, v1 `org_id`) to a tenant through SECURITY DEFINER `pulse_tenant_for_clerk_org()` (ids only, like D19). Org admins (`org:admin`) may edit the site form; members manage leads. The API never holds the Clerk secret key. | Tenant comes only from a verified token (RESEARCH §3). No secret in the Worker, ~1 ms CPU, no Clerk call per request. |
+| D26 | Linking orgs | A Clerk org is linked to a tenant by the owner role only (`provision` with `tenant.clerkOrgId`, or SQL on `tenants.clerk_org_id`). An unlinked org sees "not connected yet" with its org id to send to Rebirth. No self-serve tenant creation in V1. | Keeps tenant creation out of the app role (D2) and inside the 100-org free tier by design. |
+| D27 | Dashboard tests | Playwright runs the real SPA (built with `VITE_AUTH_MODE=test`) against `wrangler dev` + Postgres. A throwaway RSA key stands in for Clerk's signing key; the API verifies those tokens exactly as in production. The test adapter is compiled only into E2E builds; CI and the deploy job fail if it reaches the production bundle. Real Clerk sign-in is checked by hand on the deployed dashboard. | Cloud threads cannot reach Clerk hosts; no real Clerk users or orgs are created by tests (free-tier quota). |
+
 ## 2026-11-29 · Phase 5 (API, database, widget)
 
 Made by the Phase 5 thread under Alex's standing autonomy. D18 changes how D1's "one branch per PR" is applied; flagged to Alex in the thread report.

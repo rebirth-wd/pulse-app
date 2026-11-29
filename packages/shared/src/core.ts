@@ -1,0 +1,133 @@
+/**
+ * Core v1 contract (health, widget config, enquiries). Re-exported from index.ts.
+ * @rebirth-wd/shared: the only contract between widget, dashboard and API.
+ * Removing or renaming a field, tightening validation or changing a route's shape is a MAJOR bump.
+ * Additive optional fields are minor.
+ */
+import { z } from "zod";
+
+import { API_VERSION, JOURNEY_MAX_PAGES } from "./constants";
+
+/** Current API route version. Breaking route changes ship as a new version alongside the old one. */
+export { API_VERSION, JOURNEY_MAX_PAGES };
+
+export const HealthResponse = z.object({
+  ok: z.literal(true),
+  version: z.literal(API_VERSION),
+});
+export type HealthResponse = z.infer<typeof HealthResponse>;
+
+/** Public site key printed in the page that embeds the widget. Not a secret. */
+export const SiteKey = z.string().regex(/^pk_[a-z0-9_]{8,64}$/, "invalid site key");
+
+// ---------- Site form config (per-tenant price bands, D14) ----------
+
+export const ProjectOption = z.object({
+  value: z.string().min(1).max(40),
+  label: z.string().min(1).max(60),
+  /** Ballpark range in whole dollars, from the business's recent jobs. Omit both to show no range. */
+  priceMin: z.number().int().nonnegative().optional(),
+  priceMax: z.number().int().nonnegative().optional(),
+});
+export type ProjectOption = z.infer<typeof ProjectOption>;
+
+export const SiteFormConfig = z.object({
+  projects: z.array(ProjectOption).min(1).max(20),
+  budgets: z.array(z.string().min(1).max(40)).max(20),
+  timings: z.array(z.string().min(1).max(40)).max(20),
+  /** Shown under the suburb question, e.g. "Most bathrooms take 3 to 4 weeks." */
+  reassurance: z.string().max(200).optional(),
+  /** Thank-you heading and body after a successful send. */
+  thanks: z.object({ title: z.string().max(80), body: z.string().max(400) }).optional(),
+});
+export type SiteFormConfig = z.infer<typeof SiteFormConfig>;
+
+/** GET /v1/widget/config?key=pk_... */
+export const WidgetConfig = z.object({
+  siteName: z.string(),
+  privacyUrl: z.string().url(),
+  consentText: z.string(),
+  form: SiteFormConfig,
+  /** When set, the widget must render Turnstile and send its token. */
+  turnstileSiteKey: z.string().nullable(),
+});
+export type WidgetConfig = z.infer<typeof WidgetConfig>;
+
+// ---------- Journey (D9: collected in the browser, sent once with the enquiry) ----------
+
+export const Journey = z.object({
+  landing: z.string().max(500).optional(),
+  referrer: z.string().max(500).optional(),
+  utm: z.record(z.string().max(40), z.string().max(200)).optional(),
+  device: z.enum(["mobile", "tablet", "desktop"]).optional(),
+  pages: z
+    .array(z.object({ path: z.string().max(300), at: z.number().int().nonnegative() }))
+    .max(JOURNEY_MAX_PAGES),
+});
+export type Journey = z.infer<typeof Journey>;
+
+// ---------- Enquiries ----------
+
+const trimmed = (max: number) => z.string().trim().max(max);
+const optionalText = (max: number) =>
+  trimmed(max)
+    .optional()
+    .transform((v) => (v ? v : undefined));
+
+/** POST /v1/enquiries */
+export const EnquiryCreate = z.object({
+  siteKey: SiteKey,
+  project: trimmed(40).min(1, "Choose the type of project."),
+  budget: optionalText(40),
+  timing: optionalText(40),
+  suburb: optionalText(80),
+  name: trimmed(100).min(1, "Enter your name."),
+  email: z.string().trim().max(200).email("Enter an email address like name@example.com."),
+  phone: optionalText(30).refine((v) => !v || /^[+\d][\d\s()-]{7,}$/.test(v), "Enter a phone number, or leave it blank."),
+  message: optionalText(3000),
+  /** Must be true. The consent text itself is taken from the site's config on the server. */
+  consent: z.literal(true, { error: "Tick the box so we can use your details to reply." }),
+  page: optionalText(300),
+  journey: Journey.optional(),
+  turnstileToken: z.string().max(4096).optional(),
+  /** Honeypot. Humans leave it empty. */
+  company_website: z.string().max(200).optional(),
+});
+export type EnquiryCreate = z.input<typeof EnquiryCreate>;
+export type EnquiryCreateParsed = z.output<typeof EnquiryCreate>;
+
+export const EnquiryCreated = z.object({
+  id: z.string().uuid(),
+  estimate: z.object({ min: z.number().int(), max: z.number().int() }).nullable(),
+});
+export type EnquiryCreated = z.infer<typeof EnquiryCreated>;
+
+export const ENQUIRY_STATUSES = ["new", "contacted", "quoted", "won", "lost"] as const;
+export const EnquiryStatus = z.enum(ENQUIRY_STATUSES);
+export type EnquiryStatus = z.infer<typeof EnquiryStatus>;
+
+// ---------- Errors ----------
+
+export const ApiError = z.object({
+  error: z.string(),
+  /** Field messages, safe to show to the visitor. */
+  fields: z.record(z.string(), z.string()).optional(),
+});
+export type ApiError = z.infer<typeof ApiError>;
+
+/** Turns a Zod error into `{ field: message }`, first message per field. */
+export function fieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? "_");
+    out[key] ??= issue.message;
+  }
+  return out;
+}
+
+/** Ballpark range for a project, or null when the business set none. */
+export function estimateFor(form: SiteFormConfig, project: string): { min: number; max: number } | null {
+  const p = form.projects.find((o) => o.value === project);
+  if (!p || p.priceMin == null || p.priceMax == null) return null;
+  return { min: p.priceMin, max: p.priceMax };
+}

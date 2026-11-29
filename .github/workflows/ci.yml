@@ -37,9 +37,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Dashboard production bundle has no E2E auth adapter
+        run: "! grep -rl 'pulse:test-token' apps/dashboard/dist"
       - name: Install Chromium for Playwright (CI only; cloud threads use the preinstalled one, D15)
         run: pnpm --filter @rebirth-wd/api exec playwright install --with-deps chromium
-      - name: Full-stack E2E (wrangler dev + Postgres + widget on a second origin)
+      - name: Full-stack E2E (wrangler dev + Postgres + widget on a second origin + dashboard)
         run: pnpm --filter @rebirth-wd/api test:e2e
         env:
           WRANGLER_SEND_METRICS: "false"

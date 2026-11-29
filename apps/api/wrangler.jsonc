@@ -22,7 +22,11 @@
     // "sandbox" until a Pulse sending domain is verified in Resend (D11, D17): business mail only.
     "EMAIL_MODE": "sandbox",
     "EMAIL_FROM": "Rebirth Pulse <onboarding@resend.dev>",
-    "PUBLIC_API_URL": "https://rebirth-pulse-api.alexharris0079.workers.dev"
+    "PUBLIC_API_URL": "https://rebirth-pulse-api.alexharris0079.workers.dev",
+    // D25: dashboard auth. Public values: the Clerk instance's publishable key (token issuer + JWKS URL are
+    // derived from it) and the dashboard origins accepted for CORS and the token's azp claim.
+    "CLERK_PUBLISHABLE_KEY": "pk_test_dW5jb21tb24tY3JhbmUtNDc5NC5jbGVyay5hY2NvdW50cy5kZXYk",
+    "DASHBOARD_ORIGINS": "https://rebirth-pulse-dashboard.alexharris0079.workers.dev"
   }
   // Secrets (wrangler secret put, set by the deploy workflow): RESEND_API_KEY, UNSUBSCRIBE_SECRET, TURNSTILE_SECRET_KEY (optional).
 }

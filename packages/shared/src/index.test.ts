@@ -65,3 +65,42 @@ describe("createPulseClient", () => {
     expect((err as PulseApiError).status).toBe(422);
   });
 });
+
+describe("dashboard contract", () => {
+  it("EnquiryListQuery defaults to the To do view and caps the limit", async () => {
+    const { EnquiryListQuery } = await import("./index");
+    expect(EnquiryListQuery.parse({})).toEqual({ view: "todo", limit: 50 });
+    expect(EnquiryListQuery.safeParse({ limit: "500" }).success).toBe(false);
+    expect(EnquiryListQuery.safeParse({ view: "spam" }).success).toBe(false);
+  });
+  it("EnquiryUpdate needs something to change and a non-negative whole-dollar value", async () => {
+    const { EnquiryUpdate } = await import("./index");
+    expect(EnquiryUpdate.safeParse({}).success).toBe(false);
+    expect(EnquiryUpdate.safeParse({ value: -1 }).success).toBe(false);
+    expect(EnquiryUpdate.safeParse({ value: 1.5 }).success).toBe(false);
+    expect(EnquiryUpdate.parse({ status: "won", value: null })).toEqual({ status: "won", value: null });
+  });
+  it("FormConfigUpdate rejects duplicate project values and half or inverted ranges", async () => {
+    const { FormConfigUpdate, fieldErrors } = await import("./index");
+    const base = { budgets: [], timings: [] };
+    expect(FormConfigUpdate.safeParse({ ...base, projects: [{ value: "a", label: "A" }, { value: "a", label: "B" }] }).success).toBe(false);
+    expect(FormConfigUpdate.safeParse({ ...base, projects: [{ value: "a", label: "A", priceMin: 5 }] }).success).toBe(false);
+    const inv = FormConfigUpdate.safeParse({ ...base, projects: [{ value: "a", label: "A", priceMin: 9, priceMax: 5 }] });
+    expect(fieldErrors(inv.error!).projects).toMatch(/at least the bottom/);
+    expect(FormConfigUpdate.safeParse({ ...base, projects: [{ value: "a", label: "A", priceMin: 5, priceMax: 9 }] }).success).toBe(true);
+  });
+  it("createDashboardClient sends the bearer token and JSON, and maps errors", async () => {
+    const { createDashboardClient, PulseApiError } = await import("./index");
+    const fetchImpl = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json({ items: [], nextCursor: null }));
+    const c = createDashboardClient("https://api.example/", async () => "tok_123", fetchImpl as unknown as typeof fetch);
+    await c.listEnquiries({ view: "new", q: "bulimba" });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(String(url)).toBe("https://api.example/v1/dashboard/enquiries?view=new&q=bulimba");
+    expect((init!.headers as Record<string, string>).authorization).toBe("Bearer tok_123");
+    fetchImpl.mockImplementationOnce(async () => Response.json({ error: "forbidden" }, { status: 403 }));
+    await expect(c.updateEnquiry("x", { status: "won" })).rejects.toBeInstanceOf(PulseApiError);
+    const patchInit = fetchImpl.mock.calls[1]![1]!;
+    expect(patchInit.method).toBe("PATCH");
+    expect((patchInit.headers as Record<string, string>)["content-type"]).toBe("application/json");
+  });
+});

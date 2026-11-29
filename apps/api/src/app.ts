@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { API_VERSION } from "@rebirth-wd/shared";
 import type { PgClient } from "@rebirth-wd/db";
+import { dashboardAuth } from "./lib/auth";
 import { hyperdriveDeps } from "./lib/db";
 import type { Job } from "./lib/jobs";
 import type { AppEnv, Bindings, Deps, PulseModule, QueueHandler } from "./types";
@@ -28,6 +29,8 @@ export function createApp(modules: PulseModule[], deps: Deps = hyperdriveDeps) {
   });
 
   const v1 = new Hono<AppEnv>();
+  // Every dashboard route is authenticated once here; modules only add routes (D25).
+  v1.use("/dashboard/*", dashboardAuth);
   for (const m of modules) m.routes?.(v1);
   app.route(`/${API_VERSION}`, v1);
   app.notFound((c) => c.json({ error: "not_found" }, 404));

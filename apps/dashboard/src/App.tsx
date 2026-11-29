@@ -1,11 +1,158 @@
-import { API_VERSION } from "@rebirth-wd/shared";
+import { PulseApiError } from "@rebirth-wd/shared";
+import { useMemo, type ReactNode } from "react";
+import { useAuthAdapter } from "./auth/context";
+import { features } from "./features/registry";
+import { ApiContext, MeContext, makeClient, useApi, useAsync, useMe } from "./lib/api";
+import { navigate, useLocation } from "./lib/router";
+import { ToastProvider } from "./lib/toast";
 
-/** Phase 3 skeleton. Clerk + the card-list inbox land in Phase 6 (D7, D14). */
-export function App() {
+const Logo = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+    <path d="M2 12h4l3-7 4 14 3-7h6" />
+  </svg>
+);
+
+/** Auth gate, then the business shell. Everything below needs a signed-in user with a linked org. */
+export function App({ apiBase }: { apiBase: string }) {
+  const auth = useAuthAdapter();
+  const client = useMemo(() => makeClient(apiBase, auth.getToken), [apiBase, auth.getToken]);
+  if (auth.status === "loading") return <Splash>Loading…</Splash>;
+  if (auth.status === "signed-out")
+    return (
+      <Frame>
+        <auth.SignIn />
+      </Frame>
+    );
+  if (!auth.orgId)
+    return (
+      <Frame>
+        <auth.ChooseOrg />
+      </Frame>
+    );
   return (
-    <main className="ds-container">
-      <h1>Rebirth Pulse</h1>
-      <p>Dashboard skeleton · API {API_VERSION}</p>
+    <ApiContext.Provider value={client}>
+      <ToastProvider>
+        <Business key={auth.orgId} />
+      </ToastProvider>
+    </ApiContext.Provider>
+  );
+}
+
+function Business() {
+  const auth = useAuthAdapter();
+  const api = useApi();
+  const me = useAsync(() => api.me(), []);
+  if (me.loading && !me.data) return <Splash>Loading your leads…</Splash>;
+  if (me.error) {
+    const e = me.error;
+    if (e instanceof PulseApiError && e.code === "org_not_linked")
+      return (
+        <Frame>
+          <div className="ds-empty">
+            <h1 className="ds-empty__title">This business isn't connected to Pulse yet</h1>
+            <p>Send this code to Rebirth Web Design and we'll connect it:</p>
+            <p>
+              <code>{auth.orgId}</code>
+            </p>
+            <p>Or switch to another business:</p>
+            <auth.AccountControls />
+          </div>
+        </Frame>
+      );
+    return (
+      <Frame>
+        <div className="ds-empty" role="alert">
+          <h1 className="ds-empty__title">Pulse is having trouble</h1>
+          <p>{e instanceof PulseApiError && e.status === 401 ? "Your session has ended. Sign in again." : "We couldn't reach Pulse. Check your connection."}</p>
+          <button type="button" className="ds-button ds-button--accent" onClick={me.reload}>
+            Try again
+          </button>
+        </div>
+      </Frame>
+    );
+  }
+  return (
+    <MeContext.Provider value={me.data!}>
+      <Shell />
+    </MeContext.Provider>
+  );
+}
+
+function Shell() {
+  const auth = useAuthAdapter();
+  const me = useMe();
+  const { path } = useLocation();
+  const feature = features.find((f) => f.path === path);
+  const Page = feature?.component;
+  return (
+    <>
+      <a className="ds-skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="ds-app-bar">
+        <a
+          className="ds-app-bar__brand"
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate("/");
+          }}
+        >
+          <Logo />
+          Rebirth Pulse
+        </a>
+        <span className="ds-app-bar__tenant">{me.tenant.name}</span>
+        <nav className="ds-app-bar__nav ds-segmented" aria-label="Main">
+          {features.map((f) => (
+            <a
+              key={f.path}
+              href={f.path}
+              aria-current={f.path === path ? "page" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(f.path);
+              }}
+            >
+              {f.label}
+            </a>
+          ))}
+        </nav>
+        <div className="ds-app-bar__actions">
+          <auth.AccountControls />
+        </div>
+      </header>
+      <main id="main" className="ds-container pulse-main" tabIndex={-1}>
+        {Page ? (
+          <Page />
+        ) : (
+          <div className="ds-empty">
+            <h1 className="ds-empty__title">Page not found</h1>
+            <a href="/">Back to your leads</a>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <main id="main" className="ds-container pulse-main">
+      <p className="ds-app-bar__brand pulse-center">
+        <Logo />
+        Rebirth Pulse
+      </p>
+      {children}
+    </main>
+  );
+}
+
+function Splash({ children }: { children: ReactNode }) {
+  return (
+    <main id="main" className="ds-container pulse-main">
+      <p className="ds-empty" role="status">
+        {children}
+      </p>
     </main>
   );
 }

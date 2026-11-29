@@ -84,6 +84,8 @@ export const enquiries = pgTable(
     consentedAt: timestamp("consented_at", { withTimezone: true }).notNull(),
     estimateMin: integer("estimate_min"),
     estimateMax: integer("estimate_max"),
+    /** Job value in whole dollars, set by the business in the dashboard (quote or won amount). */
+    value: integer("value"),
     /** First-party journey collected in the browser and sent once with the enquiry (D9). */
     journey: jsonb("journey"),
     createdAt: createdAt(),
@@ -99,6 +101,26 @@ export const enquiries = pgTable(
     check("enquiries_status_check", sql`${t.status} in ('new','contacted','quoted','won','lost')`),
     index("enquiries_tenant_created_idx").on(t.tenantId, t.createdAt.desc()),
     index("enquiries_new_idx").on(t.createdAt).where(sql`${t.status} = 'new' and ${t.overdueAt} is null`),
+    check("enquiries_value_check", sql`${t.value} is null or ${t.value} >= 0`),
+  ],
+);
+
+/** Dashboard notes on a lead. Append-only for the app role. */
+export const enquiryNotes = pgTable(
+  "enquiry_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull(),
+    enquiryId: uuid("enquiry_id").notNull(),
+    /** Clerk user id of the author. */
+    authorId: text("author_id").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.tenantId, t.enquiryId], foreignColumns: [enquiries.tenantId, enquiries.id], name: "enquiry_notes_enquiry_fk" }).onDelete("cascade"),
+    index("enquiry_notes_enquiry_idx").on(t.tenantId, t.enquiryId, t.createdAt),
+    check("enquiry_notes_body_len", sql`char_length(${t.body}) between 1 and 4000`),
   ],
 );
 
@@ -116,4 +138,4 @@ export const emailSuppressions = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.email] }), check("email_suppressions_lower", sql`${t.email} = lower(${t.email})`)],
 );
 
-export const schema = { tenants, sites, siteKeys, enquiries, emailSuppressions };
+export const schema = { tenants, sites, siteKeys, enquiries, enquiryNotes, emailSuppressions };

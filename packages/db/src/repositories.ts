@@ -3,15 +3,50 @@
  * transaction and hands back repositories bound to that one tenant. Every query also filters
  * `tenant_id` explicitly (D2): RLS is the backstop, not the only guard.
  */
-import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { toDb, type Db, type PgClient } from "./client";
-import { emailSuppressions, enquiries, siteKeys, sites, tenants } from "./schema";
+import type { ENQUIRY_STATUSES} from "./schema";
+import { emailSuppressions, enquiries, enquiryNotes, siteKeys, sites, tenants } from "./schema";
 import { withTenant } from "./with-tenant";
 
 export type TenantRow = typeof tenants.$inferSelect;
 export type SiteRow = typeof sites.$inferSelect;
 export type EnquiryRow = typeof enquiries.$inferSelect;
 export type NewEnquiry = Omit<typeof enquiries.$inferInsert, "id" | "tenantId" | "status" | "createdAt">;
+export type EnquiryNoteRow = typeof enquiryNotes.$inferSelect;
+export type EnquiryStatusValue = (typeof ENQUIRY_STATUSES)[number];
+export type SiteWithKeys = SiteRow & { keys: string[] };
+
+/** Statuses that still need work. Their value counts toward the open pipeline. */
+export const OPEN_STATUSES: EnquiryStatusValue[] = ["new", "contacted", "quoted"];
+
+/** Same rule as the follow-up cron: a `new` lead older than this is overdue. */
+export const OVERDUE_AFTER_MS = 24 * 3600_000;
+
+export interface EnquiryListOptions {
+  statuses?: EnquiryStatusValue[];
+  /** Free text over name, email, phone, suburb and project. */
+  q?: string;
+  /** Keyset cursor: rows strictly older than this (createdAt, id) pair. */
+  before?: { createdAt: Date; id: string };
+  limit?: number;
+}
+
+export interface EnquiryPatch {
+  status?: EnquiryStatusValue;
+  /** Whole dollars, or null to clear. */
+  value?: number | null;
+}
+
+export interface EnquirySummary {
+  newCount: number;
+  overdueCount: number;
+  openCount: number;
+  /** Sum over open leads of the business's value, or the ballpark midpoint when no value is set. */
+  pipelineValue: number;
+}
+
+const likeEscape = (v: string) => v.replace(/[\\%_]/g, (m) => `\\${m}`);
 
 export function tenantRepos(db: Db, tenantId: string) {
   const own = eq(enquiries.tenantId, tenantId);
@@ -31,6 +66,25 @@ export function tenantRepos(db: Db, tenantId: string) {
           .where(and(eq(sites.tenantId, tenantId), eq(sites.id, siteId)));
         return row;
       },
+      /** Every site of this tenant with its public site keys (site_keys has no RLS, so it is filtered here). */
+      async list(): Promise<SiteWithKeys[]> {
+        const rows = await db.select().from(sites).where(eq(sites.tenantId, tenantId)).orderBy(asc(sites.createdAt));
+        const keys = await db
+          .select({ key: siteKeys.key, siteId: siteKeys.siteId })
+          .from(siteKeys)
+          .where(eq(siteKeys.tenantId, tenantId))
+          .orderBy(asc(siteKeys.createdAt));
+        return rows.map((s) => ({ ...s, keys: keys.filter((k) => k.siteId === s.id).map((k) => k.key) }));
+      },
+      /** Replaces the site's enquiry form config. Validate it (SiteFormConfig) before calling. */
+      async updateFormConfig(siteId: string, formConfig: unknown): Promise<SiteRow | undefined> {
+        const [row] = await db
+          .update(sites)
+          .set({ formConfig })
+          .where(and(eq(sites.tenantId, tenantId), eq(sites.id, siteId)))
+          .returning();
+        return row;
+      },
     },
     enquiries: {
       async create(input: NewEnquiry): Promise<EnquiryRow> {
@@ -47,13 +101,66 @@ export function tenantRepos(db: Db, tenantId: string) {
           .where(and(own, eq(enquiries.id, id)));
         return row;
       },
-      async list(opts: { limit?: number } = {}): Promise<EnquiryRow[]> {
+      /** Newest first, keyset-paginated on (created_at, id). */
+      async list(opts: EnquiryListOptions = {}): Promise<EnquiryRow[]> {
+        const where: SQL[] = [own];
+        if (opts.statuses?.length) where.push(inArray(enquiries.status, opts.statuses));
+        const q = opts.q?.trim();
+        if (q) {
+          const p = `%${likeEscape(q)}%`;
+          where.push(
+            or(
+              ilike(enquiries.name, p),
+              ilike(enquiries.email, p),
+              ilike(enquiries.phone, p),
+              ilike(enquiries.suburb, p),
+              ilike(enquiries.projectLabel, p),
+            )!,
+          );
+        }
+        if (opts.before) {
+          const { createdAt, id } = opts.before;
+          where.push(sql`(${enquiries.createdAt}, ${enquiries.id}) < (${createdAt.toISOString()}::timestamptz, ${id}::uuid)`);
+        }
         return db
           .select()
           .from(enquiries)
-          .where(own)
-          .orderBy(desc(enquiries.createdAt))
-          .limit(Math.min(opts.limit ?? 50, 200));
+          .where(and(...where))
+          .orderBy(desc(enquiries.createdAt), desc(enquiries.id))
+          .limit(Math.max(1, Math.min(opts.limit ?? 50, 200)));
+      },
+      /** Dashboard update. Leaving `new` stamps contacted_at once. Returns undefined if the lead is not this tenant's. */
+      async update(id: string, patch: EnquiryPatch): Promise<EnquiryRow | undefined> {
+        const set: Record<string, unknown> = {};
+        if (patch.status) {
+          set.status = patch.status;
+          if (patch.status !== "new") set.contactedAt = sql`coalesce(${enquiries.contactedAt}, now())`;
+        }
+        if (patch.value !== undefined) set.value = patch.value;
+        if (Object.keys(set).length === 0) return this.get(id);
+        const [row] = await db
+          .update(enquiries)
+          .set(set)
+          .where(and(own, eq(enquiries.id, id)))
+          .returning();
+        return row;
+      },
+      async summary(now: Date = new Date()): Promise<EnquirySummary> {
+        const cutoff = new Date(now.getTime() - OVERDUE_AFTER_MS).toISOString();
+        const open = sql.join(
+          OPEN_STATUSES.map((s) => sql`${s}`),
+          sql`, `,
+        );
+        const [row] = await db
+          .select({
+            newCount: sql<number>`count(*) filter (where ${enquiries.status} = 'new')::int`,
+            overdueCount: sql<number>`count(*) filter (where ${enquiries.status} = 'new' and ${enquiries.createdAt} < ${cutoff}::timestamptz)::int`,
+            openCount: sql<number>`count(*) filter (where ${enquiries.status} in (${open}))::int`,
+            pipelineValue: sql<number>`coalesce(sum(coalesce(${enquiries.value}, (${enquiries.estimateMin} + ${enquiries.estimateMax}) / 2)) filter (where ${enquiries.status} in (${open})), 0)::bigint`,
+          })
+          .from(enquiries)
+          .where(own);
+        return { newCount: row!.newCount, overdueCount: row!.overdueCount, openCount: row!.openCount, pipelineValue: Number(row!.pipelineValue) };
       },
       /** Records that an email job finished, so a retried queue message does not send twice. Returns false if already set. */
       async markSent(id: string, field: "businessNotifiedAt" | "leadConfirmedAt"): Promise<boolean> {
@@ -72,6 +179,25 @@ export function tenantRepos(db: Db, tenantId: string) {
           .set({ overdueAt: sql`now()` })
           .where(and(own, eq(enquiries.status, "new"), isNull(enquiries.overdueAt), lt(enquiries.createdAt, cutoff)))
           .returning();
+      },
+    },
+    notes: {
+      async list(enquiryId: string): Promise<EnquiryNoteRow[]> {
+        return db
+          .select()
+          .from(enquiryNotes)
+          .where(and(eq(enquiryNotes.tenantId, tenantId), eq(enquiryNotes.enquiryId, enquiryId)))
+          .orderBy(asc(enquiryNotes.createdAt));
+      },
+      /** Returns undefined when the lead is not this tenant's. */
+      async add(enquiryId: string, authorId: string, body: string): Promise<EnquiryNoteRow | undefined> {
+        const [lead] = await db
+          .select({ id: enquiries.id })
+          .from(enquiries)
+          .where(and(own, eq(enquiries.id, enquiryId)));
+        if (!lead) return undefined;
+        const [row] = await db.insert(enquiryNotes).values({ tenantId, enquiryId, authorId, body }).returning();
+        return row;
       },
     },
     suppressions: {
@@ -106,6 +232,12 @@ export async function findSiteKey(client: PgClient, key: string): Promise<{ tena
     .from(siteKeys)
     .where(eq(siteKeys.key, key));
   return row;
+}
+
+/** Dashboard entry point: the tenant linked to a verified Clerk org id (via a SECURITY DEFINER function, ids only). */
+export async function findTenantByClerkOrg(client: PgClient, orgId: string): Promise<string | undefined> {
+  const res = await client.query<{ id: string | null }>("SELECT pulse_tenant_for_clerk_org($1) AS id", [orgId]);
+  return res.rows[0]?.id ?? undefined;
 }
 
 /** Cron entry point: tenants with `new` leads older than `cutoff` (ids only, via a SECURITY DEFINER function). */

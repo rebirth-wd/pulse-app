@@ -1,0 +1,57 @@
+name: Deploy dashboard
+# Deploys the Pulse dashboard SPA (Workers static assets, D7/D8) on every push to main, and on "Run workflow".
+# Needs CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CLERK_PUBLISHABLE_KEY (public, baked into the bundle).
+# Skips cleanly while any is missing.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-dashboard
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+      VITE_API_BASE_URL: https://rebirth-pulse-api.alexharris0079.workers.dev
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Check secrets
+        id: gate
+        run: |
+          missing=""
+          for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID VITE_CLERK_PUBLISHABLE_KEY; do
+            [ -n "${!n}" ] || missing="$missing $n"
+          done
+          if [ -n "$missing" ]; then echo "::notice::Skipping deploy, missing:$missing"; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ok == 'true'
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: steps.gate.outputs.ok == 'true'
+        run: pnpm install --frozen-lockfile && pnpm build --filter @rebirth-wd/dashboard...
+      - name: The deployed bundle must not contain the E2E auth adapter
+        if: steps.gate.outputs.ok == 'true'
+        run: "! grep -rl 'pulse:test-token' apps/dashboard/dist"
+      - name: Deploy
+        if: steps.gate.outputs.ok == 'true'
+        working-directory: apps/dashboard
+        run: npx wrangler deploy
+      - name: Smoke test
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          for i in 1 2 3 4 5; do
+            curl -fsS https://rebirth-pulse-dashboard.alexharris0079.workers.dev/ | grep -q '<div id="root">' && exit 0 || sleep 5
+          done
+          exit 1
