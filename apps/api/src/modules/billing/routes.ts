@@ -53,7 +53,9 @@ export const billing: PulseModule = {
       // Managed tenants pay Rebirth's retainer invoice, not Stripe.
       if (access.source === "operator") return c.json({ error: "managed_plan" }, 409);
       // A running subscription is changed in the Customer Portal, so nobody ends up paying twice.
-      if (access.source === "stripe" && access.status !== "incomplete") return c.json({ error: "already_subscribed" }, 409);
+      // A subscription that has ended (or never completed its first payment) cannot be revived there: a new Checkout is the way back.
+      const ended = access.status === "incomplete" || access.status === "canceled" || access.status === "incomplete_expired";
+      if (access.source === "stripe" && !ended) return c.json({ error: "already_subscribed" }, 409);
       const { tenantId } = c.var.auth;
       const client = await c.var.db();
       try {

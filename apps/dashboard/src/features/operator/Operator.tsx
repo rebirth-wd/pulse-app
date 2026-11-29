@@ -1,4 +1,4 @@
-import { ClerkOrgId, PulseApiError, TenantCreate, type LinkRequest, type OperatorTenant, type TenantCreated } from "@rebirth-wd/shared";
+import { ClerkOrgId, MODULE_LABELS, PLANS, PulseApiError, TenantCreate, type LinkRequest, type ModuleKey, type OperatorTenant, type PlanId, type TenantCreated } from "@rebirth-wd/shared";
 import { useId, useRef, useState, type ChangeEvent, type ComponentType, type FormEvent } from "react";
 import { useAuthAdapter } from "../../auth/context";
 import { useAsync, useExtraClients } from "../../lib/api";
@@ -7,6 +7,7 @@ import { formatDateTime, timeAgo } from "../../lib/format";
 import { navigate } from "../../lib/router";
 import { useToast } from "../../lib/toast";
 import { Bell, useNotifications } from "./Bell";
+import { PlanEditor, planSummary } from "./PlanEditor";
 
 const ERRORS: Record<string, string> = {
   org_in_use: "That business is already linked to another Pulse account. Unlink it there first.",
@@ -15,6 +16,7 @@ const ERRORS: Record<string, string> = {
   request_not_found: "That request is gone. Refreshing.",
   site_key_in_use: "That site key is taken. Try again.",
   not_operator: "Your account isn't an operator.",
+  stripe_subscription_active: "This business pays by card through Stripe. It has to cancel there first.",
 };
 const errorText = (e: unknown) =>
   e instanceof PulseApiError ? (ERRORS[e.code] ?? (e.status === 422 ? "Check the highlighted fields." : "Something went wrong. Try again.")) : "Couldn't reach Pulse. Check your connection.";
@@ -182,6 +184,8 @@ function OperatorHome({ AccountControls }: { AccountControls: ComponentType }) {
   );
 }
 
+const planName = (id: unknown) => PLANS[id as PlanId]?.name ?? String(id ?? "?");
+
 export function describeAudit(action: string, detail: Record<string, unknown>, tenant = "a business"): string {
   switch (action) {
     case "link":
@@ -196,6 +200,12 @@ export function describeAudit(action: string, detail: Record<string, unknown>, t
       return `Declined a link request (${String(detail.orgId ?? "")})`;
     case "create_tenant":
       return `Added ${String(detail.name ?? tenant)}${detail.orgId ? " and linked it" : ""}`;
+    case "set_plan":
+      return `Moved ${tenant} from ${planName(detail.from)} to ${planName(detail.to)}`;
+    case "set_module": {
+      const what = MODULE_LABELS[detail.module as ModuleKey] ?? String(detail.module ?? "a feature");
+      return detail.mode === "grant" ? `Switched ${what} on for ${tenant}` : detail.mode === "revoke" ? `Switched ${what} off for ${tenant}` : `${what} follows the plan again for ${tenant}`;
+    }
     case "self_signup":
       return `${String(detail.name ?? tenant)} signed up on the Free plan`;
     default:
@@ -286,6 +296,7 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
   const [busy, setBusy] = useState(false);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(false);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const codeId = useId();
@@ -336,8 +347,13 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
             </>
           ) : null}
         </div>
+        <div className="ds-lead__meta" data-plan={t.billing.plan}>
+          Plan: {planSummary(t.billing)}
+          {t.billing.granted.length ? ` · extra: ${t.billing.granted.map((m) => MODULE_LABELS[m]).join(", ")}` : ""}
+          {t.billing.revoked.length ? ` · switched off: ${t.billing.revoked.map((m) => MODULE_LABELS[m]).join(", ")}` : ""}
+        </div>
         <div className="ds-lead__meta">
-          {t.notifyEmail} · {t.siteKeys.join(", ") || "no site"}
+          {t.notifyEmail || "no alert email"} · {t.siteKeys.join(", ") || "no site"}
           {t.clerkOrgId ? (
             <>
               {" "}
@@ -345,6 +361,15 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
             </>
           ) : null}
         </div>
+        {editingPlan ? (
+          <PlanEditor
+            tenant={t}
+            busy={busy}
+            onClose={() => setEditingPlan(false)}
+            onPlan={(plan) => void run(() => operator.setPlan(t.id, plan), `${t.name} is now on ${PLANS[plan].name}`)}
+            onModule={(module, mode) => void run(() => operator.setModule(t.id, module, mode), `${MODULE_LABELS[module]} updated for ${t.name}`)}
+          />
+        ) : null}
         {pasting ? (
           <form className="pulse-row" onSubmit={submitCode} noValidate>
             <label className="ds-visually-hidden" htmlFor={codeId}>
@@ -402,6 +427,11 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
               Unlink<span className="ds-visually-hidden"> {t.name}</span>
             </button>
           )
+        ) : null}
+        {!editingPlan ? (
+          <button type="button" className="ds-action" disabled={busy} onClick={() => setEditingPlan(true)}>
+            Plan<span className="ds-visually-hidden"> for {t.name}</span>
+          </button>
         ) : null}
         {!pasting ? (
           <button type="button" className="ds-action" disabled={busy} onClick={() => setPasting(true)}>
