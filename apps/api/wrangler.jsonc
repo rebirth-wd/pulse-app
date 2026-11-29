@@ -35,8 +35,12 @@
     // Monthly prices in whole AUD (D32, default pending Alex). Change here, then run `pnpm --filter @rebirth-wd/api stripe:sync`.
     "BILLING_PRICES_AUD": "leads:29,site:59,pro:99",
     // D40: Stripe Tax Rate id for GST (10%, inclusive). Empty = not GST-registered: no GST line, no ABN collection.
-    "BILLING_GST_TAX_RATE_ID": ""
+    "BILLING_GST_TAX_RATE_ID": "",
+    // D37: the Cloudflare account whose Web Analytics sites can be connected (public id). Empty = Cloudflare
+    // analytics off. Also needs the secret CF_ANALYTICS_API_TOKEN (Account Analytics: Read).
+    "CF_ANALYTICS_ACCOUNT_ID": ""
   }
   // Secrets (wrangler secret put, set by the deploy workflow): RESEND_API_KEY, UNSUBSCRIBE_SECRET, TURNSTILE_SECRET_KEY (optional),
-  // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (only needed once BILLING_MODE is not "off").
+  // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (only needed once BILLING_MODE is not "off"),
+  // GA4_SERVICE_ACCOUNT_JSON and CF_ANALYTICS_API_TOKEN (D37, optional: each switches one analytics provider on).
 }

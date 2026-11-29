@@ -24,6 +24,9 @@ jobs:
       DATABASE_URL_MIGRATIONS: ${{ secrets.DATABASE_URL_MIGRATIONS }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      # Optional (D37): each switches one website-analytics provider on.
+      GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
+      CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check secrets
@@ -111,6 +114,7 @@ jobs:
             try { have = new Set(JSON.parse(process.argv[1]).map((s) => s.name)); } catch { console.log("::warning::could not read the secret list; leaving UNSUBSCRIBE_SECRET untouched"); }
             const out = {};
             if (process.env.RESEND_API_KEY) out.RESEND_API_KEY = process.env.RESEND_API_KEY;
+            for (const k of ["GA4_SERVICE_ACCOUNT_JSON", "CF_ANALYTICS_API_TOKEN"]) if (process.env[k]) out[k] = process.env[k];
             if (have && !have.has("UNSUBSCRIBE_SECRET")) out.UNSUBSCRIBE_SECRET = require("crypto").randomBytes(32).toString("hex");
             try {
               const s = JSON.parse(require("fs").readFileSync("stripe-sync.json", "utf8"));

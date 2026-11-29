@@ -40,6 +40,12 @@ export interface Bindings {
   STRIPE_WEBHOOK_SECRET?: string;
   /** Stripe Customer Portal configuration id (bpc_...) made by `stripe:sync`. Empty: Stripe's default configuration. */
   BILLING_PORTAL_CONFIGURATION?: string;
+  /** Website analytics (D37). Secret: Cloudflare API token with Account > Account Analytics > Read. */
+  CF_ANALYTICS_API_TOKEN?: string;
+  /** The Cloudflare account whose Web Analytics sites can be connected. Public id, not a secret. */
+  CF_ANALYTICS_ACCOUNT_ID?: string;
+  /** Secret: a Google service-account key (the whole JSON file) with the Analytics Data API enabled. */
+  GA4_SERVICE_ACCOUNT_JSON?: string;
 }
 
 /** Per-request services, swappable in tests. */

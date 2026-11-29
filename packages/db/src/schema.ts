@@ -6,7 +6,7 @@
  * so a row can never point at another tenant's row.
  */
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -245,6 +245,71 @@ export const billingEvents = pgTable("billing_events", {
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const ANALYTICS_PROVIDERS = ["cloudflare", "ga4"] as const;
+
+/**
+ * Where a tenant's website statistics come from (D37): a Cloudflare Web Analytics site or the business's own GA4
+ * property. Pulse never collects page views itself (D9); the cron pulls one day of totals per source per run.
+ * A source belongs to the tenant, not to a `sites` row: self-serve tenants have analytics before any site.
+ */
+export const analyticsSources = pgTable(
+  "analytics_sources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    provider: text("provider", { enum: ANALYTICS_PROVIDERS }).notNull(),
+    /** Cloudflare Web Analytics site tag (32 hex) or GA4 property id (digits). Not a secret. */
+    externalId: text("external_id").notNull(),
+    /** What the business calls this website, e.g. its domain. */
+    label: text("label").notNull(),
+    /** IANA zone that decides which calendar day "yesterday" is. */
+    timezone: text("timezone").notNull().default("Australia/Brisbane"),
+    /** Newest day stored. Null until the first sync. */
+    lastSyncedDate: date("last_synced_date"),
+    /** Oldest day stored: history is filled backwards from the first sync, a few days per cron run. */
+    oldestSyncedDate: date("oldest_synced_date"),
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+    /** Short machine code of the last failed sync (e.g. `forbidden`), cleared on success. Never a vendor message. */
+    lastError: text("last_error"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("analytics_sources_tenant_id_id_key").on(t.tenantId, t.id),
+    unique("analytics_sources_tenant_provider_external_key").on(t.tenantId, t.provider, t.externalId),
+    check("analytics_sources_provider_check", sql`${t.provider} in ('cloudflare','ga4')`),
+    check("analytics_sources_external_id_check", sql`${t.externalId} ~ '^[A-Za-z0-9_-]{1,64}$'`),
+    check("analytics_sources_label_len", sql`char_length(${t.label}) between 1 and 100`),
+    index("analytics_sources_due_idx").on(t.lastAttemptAt),
+  ],
+);
+
+export const ANALYTICS_METRICS = ["visitors", "pageviews", "page", "referrer", "device", "country"] as const;
+
+/**
+ * Daily aggregates only, never visitor-level data. `visitors` and `pageviews` have an empty dimension; the other
+ * metrics hold the day's top values (dimension = path, referring host, device type or country) with their views.
+ */
+export const analyticsDaily = pgTable(
+  "analytics_daily",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    date: date("date").notNull(),
+    metric: text("metric", { enum: ANALYTICS_METRICS }).notNull(),
+    dimension: text("dimension").notNull().default(""),
+    value: integer("value").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.sourceId, t.date, t.metric, t.dimension] }),
+    foreignKey({ columns: [t.tenantId, t.sourceId], foreignColumns: [analyticsSources.tenantId, analyticsSources.id], name: "analytics_daily_source_fk" }).onDelete("cascade"),
+    check("analytics_daily_metric_check", sql`${t.metric} in ('visitors','pageviews','page','referrer','device','country')`),
+    check("analytics_daily_value_check", sql`${t.value} >= 0`),
+    check("analytics_daily_dimension_len", sql`char_length(${t.dimension}) <= 300`),
+  ],
+);
+
 export const schema = {
   tenants,
   sites,
@@ -257,4 +322,6 @@ export const schema = {
   subscriptions,
   entitlementOverrides,
   billingEvents,
+  analyticsSources,
+  analyticsDaily,
 };

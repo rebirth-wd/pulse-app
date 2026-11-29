@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists.
+> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists.
 
 ## Layout
 
@@ -106,6 +106,15 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Migrations from several threads: append your journal entry after main's last one with a newer `when` (drizzle skips older ones silently). `packages/db/src/journal.test.ts` enforces the order.
 - Sign-up plan step: the marketing site (rebirth-wd/pulse-site) links to `/sign-up?plan=<id>`; `lib/plan-choice.ts` keeps the choice for the tab and `features/link/ChoosePlan.tsx` preselects it. Every account starts as a Free tenant; a paid choice then goes to Checkout, or to `/billing?wanted=<id>` while billing is off. `apps/api/src/lib/plans.ts` holds the catalogue and `billingMode` for both the billing and signup modules.
 - Self-serve tenants (`Start free`) start with no site and no site key. With the enquiry tracker, an org admin adds one in the dashboard (D42): `modules/sites` (`POST /v1/dashboard/sites`) calls `pulse_tenant_add_site` (migration `0009`, `packages/db/src/sites.ts`); the SPA shows `features/site-setup/AddWebsite.tsx` for any feature with `needsSite` in `features/registry.ts` while `me.sites` is empty. The embed snippet lives in `apps/dashboard/src/lib/embed.ts`. Linking to a Rebirth-built tenant still goes through the operator.
+
+## Analytics (D37)
+
+- `apps/api/src/modules/analytics/`: `providers/` (one file per analytics service, all behind `AnalyticsProviderClient.fetchDay`), `service.ts` (`syncSource`, `daysToSync`), `jobs.ts` (cron), `routes.ts`. A new provider is one file plus a line in `providerFor`/`providerStatus`, the `ANALYTICS_PROVIDERS` lists in `packages/shared` and `packages/db`, and the provider check constraint.
+- A provider is on only when its credentials exist: secret `GA4_SERVICE_ACCOUNT_JSON` (whole service-account key file), or secret `CF_ANALYTICS_API_TOKEN` (Account Analytics: Read) plus var `CF_ANALYTICS_ACCOUNT_ID`. The deploy workflow copies the two secrets from repo secrets of the same names when present.
+- Stored days form one unbroken range per source (`oldest_synced_date`..`last_synced_date`). Keep it that way: the report marks days outside it as "not collected", never as zero.
+- Only codes from `AnalyticsErrorCode` are stored in `last_error`; never a vendor message. The cron skips a failed source for 6 hours (`pulse_analytics_due`).
+- Tests never call Google or Cloudflare: API tests stub `fetch`; E2E seeds `analytics_daily` and runs with no provider configured.
+- Pulse never tracks visitors itself (D9). Do not add a beacon or per-visitor rows.
 
 ## Tenancy (D2)
 

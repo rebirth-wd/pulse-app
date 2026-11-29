@@ -71,6 +71,20 @@
       "when": 1795987862705,
       "tag": "0009_tenant_add_site",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795989877237,
+      "tag": "0010_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795989878237,
+      "tag": "0011_analytics_rls",
+      "breakpoints": true
     }
   ]
 }
