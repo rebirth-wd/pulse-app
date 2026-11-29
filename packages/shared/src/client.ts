@@ -168,6 +168,8 @@ export function createOperatorClient(
 export interface OnboardingClient {
   linkState(): Promise<LinkState>;
   requestLink(orgName: string): Promise<LinkState>;
+  /** Self-serve signup (D35): a new tenant on the Free plan for the session's org. Org admins only. */
+  startFree(orgName: string): Promise<LinkState>;
 }
 
 export function createOnboardingClient(
@@ -179,5 +181,6 @@ export function createOnboardingClient(
   return {
     linkState: () => call("/link-request"),
     requestLink: (orgName) => call("/link-request", { method: "POST", body: { orgName } }),
+    startFree: (orgName) => call("/start-free", { method: "POST", body: { orgName } }),
   };
 }

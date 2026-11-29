@@ -3,6 +3,7 @@
  * the SECURITY DEFINER functions in migration 0007; it never writes `subscriptions` directly.
  */
 import type { PgClient } from "./client";
+import { OperatorError } from "./operator";
 import type { MODULE_KEYS, PLAN_IDS, SUBSCRIPTION_SOURCES } from "./schema";
 
 export type ModuleKeyValue = (typeof MODULE_KEYS)[number];
@@ -87,4 +88,19 @@ export async function applyStripeEvent(client: PgClient, e: StripeEventInput): P
     e.cancelAtPeriodEnd ?? null,
   ]);
   return rows[0]!.result;
+}
+
+/**
+ * Self-serve signup (D35): gives a verified, unlinked Clerk org its own tenant on the Free plan and returns the
+ * tenant id. Idempotent per org. Throws OperatorError("too_many_requests" | "invalid_org_id").
+ */
+export async function selfProvision(client: PgClient, orgId: string, userId: string, orgName: string): Promise<string> {
+  try {
+    const { rows } = await client.query<{ id: string }>("SELECT pulse_self_provision($1, $2, $3) AS id", [orgId, userId, orgName]);
+    return rows[0]!.id;
+  } catch (e) {
+    const msg = (e as { message?: string }).message;
+    if (msg === "too_many_requests" || msg === "invalid_org_id") throw new OperatorError(msg);
+    throw e;
+  }
 }

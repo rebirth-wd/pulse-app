@@ -169,12 +169,48 @@ CREATE FUNCTION pulse_billing_apply(event_id text, event_type text, event_at tim
   $$;
 --> statement-breakpoint
 
+-- Self-serve signup (D35): a verified Clerk org that is not linked yet gets its own tenant on the Free plan.
+-- No site and no site key, so it cannot take enquiries or send email. One tenant per org (unique clerk_org_id);
+-- calling it again returns the same tenant. At most 3 signups per user and 50 in total per 24 hours.
+-- Each signup is written to operator_audit so the operator sees it.
+CREATE FUNCTION pulse_self_provision(org_id text, user_id text, org_name text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp
+  AS $$
+  DECLARE
+    t uuid;
+    clean text := coalesce(nullif(left(btrim(org_name), 80), ''), 'My business');
+  BEGIN
+    IF NOT pulse_valid_org_id(org_id) THEN RAISE EXCEPTION 'invalid_org_id'; END IF;
+    SELECT x.id INTO t FROM tenants x WHERE x.clerk_org_id = pulse_self_provision.org_id;
+    IF FOUND THEN RETURN t; END IF;
+    IF (SELECT count(*) FROM operator_audit a
+         WHERE a.action = 'self_signup' AND a.actor = pulse_self_provision.user_id AND a.created_at > now() - interval '24 hours') >= 3
+       OR (SELECT count(*) FROM operator_audit a WHERE a.action = 'self_signup' AND a.created_at > now() - interval '24 hours') >= 50 THEN
+      RAISE EXCEPTION 'too_many_requests';
+    END IF;
+    BEGIN
+      INSERT INTO tenants (name, notify_email, clerk_org_id) VALUES (clean, '', org_id) RETURNING id INTO t;
+    EXCEPTION WHEN unique_violation THEN
+      -- Two requests for the same org at once: the other one made the tenant.
+      SELECT x.id INTO t FROM tenants x WHERE x.clerk_org_id = pulse_self_provision.org_id;
+      RETURN t;
+    END;
+    -- The tenants trigger made a `managed` row; a self-serve business starts on Free.
+    UPDATE subscriptions s SET plan = 'free', source = 'free', status = 'active', updated_at = now() WHERE s.tenant_id = t;
+    DELETE FROM link_requests r WHERE r.org_id = pulse_self_provision.org_id;
+    INSERT INTO operator_audit (actor, action, tenant_id, detail)
+      VALUES (user_id, 'self_signup', t, jsonb_build_object('orgId', org_id, 'name', clean));
+    RETURN t;
+  END
+  $$;
+--> statement-breakpoint
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'pulse_effective_modules(uuid)', 'pulse_tenant_entitlements(uuid)', 'pulse_site_for_key(text)',
-    'pulse_billing_set_customer(uuid,text)',
+    'pulse_billing_set_customer(uuid,text)', 'pulse_self_provision(text,text,text)',
     'pulse_billing_apply(text,text,timestamptz,uuid,text,text,text,text,timestamptz,boolean)'
   ] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

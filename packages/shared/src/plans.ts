@@ -161,3 +161,10 @@ export type CheckoutRequest = z.infer<typeof CheckoutRequest>;
 /** A Stripe-hosted page to send the browser to (Checkout or the Customer Portal). */
 export const BillingRedirect = z.object({ url: z.string().url() });
 export type BillingRedirect = z.infer<typeof BillingRedirect>;
+
+/**
+ * POST /v1/onboarding/start-free (org admins of an org that is not linked yet). Creates a Free tenant for the
+ * session's org and returns LinkState `linked`. The org id comes from the verified token only.
+ */
+export const StartFreeRequest = z.object({ orgName: z.string().trim().min(1).max(100) });
+export type StartFreeRequest = z.infer<typeof StartFreeRequest>;

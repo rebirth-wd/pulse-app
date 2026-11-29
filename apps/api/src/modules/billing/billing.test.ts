@@ -472,4 +472,59 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       Object.assign(h.env, { STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET });
     });
   });
+  describe("POST /onboarding/start-free (self-serve signup)", () => {
+    const start = async (tok: TokenOpts, body: unknown = { orgName: "Corner Cafe" }) =>
+      app.request(
+        "/v1/onboarding/start-free",
+        { method: "POST", headers: { origin: DASHBOARD_ORIGIN, authorization: `Bearer ${await issuer.token(tok)}`, "content-type": "application/json" }, body: JSON.stringify(body) },
+        h.env,
+      );
+    const fresh: TokenOpts = { org: "org_fresh_cafe", sub: "user_cafe_owner" };
+
+    beforeEach(() => h.owner.query("TRUNCATE operator_audit, link_requests"));
+
+    it("an unlinked org's admin gets a Free tenant: analytics only, enquiry tracker locked, no site key", async () => {
+      expect((await call("/me", { tok: fresh })).status).toBe(403); // org_not_linked
+      const res = await start(fresh, { orgName: "Corner Cafe", tenantId: A.tenantId, plan: "pro" });
+      expect([res.status, await res.json()]).toEqual([201, { state: "linked" }]);
+      const me = DashboardMe.parse(await (await call("/me", { tok: fresh })).json());
+      expect(me.tenant.name).toBe("Corner Cafe");
+      expect(me.tenant.id).not.toBe(A.tenantId);
+      expect(me.sites).toEqual([]);
+      expect(me.entitlements).toMatchObject({ plan: "free", source: "free", modules: ["analytics"] });
+      expect((await call("/enquiries", { tok: fresh })).status).toBe(402);
+      expect((await call("/billing", { tok: fresh })).status).toBe(200);
+      expect((await h.owner.query("SELECT 1 FROM site_keys WHERE tenant_id = $1", [me.tenant.id])).rowCount).toBe(0);
+      // Pressing it again changes nothing, and existing tenants are untouched.
+      expect((await start(fresh)).status).toBe(201);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM tenants")).rows[0].n).toBe(3);
+      expect((await sub(A.tenantId)).plan).toBe("managed");
+    });
+
+    it("a self-serve tenant can then buy a plan through Checkout and the webhook", async () => {
+      await start(fresh);
+      const res = await call("/billing/checkout", { method: "POST", body: { plan: "leads" }, tok: fresh });
+      expect(res.status).toBe(200);
+      const tenantId = stripe.calls[0]!.params["metadata[tenant_id]"]!;
+      await webhook(subEvent({ type: "customer.subscription.created", tenant: tenantId }));
+      expect((await call("/enquiries", { tok: fresh })).status).toBe(200);
+      expect((await call("/enquiries")).status).toBe(200); // tenant A (managed) as before
+    });
+
+    it("needs a signed-in org admin and a name, and an already linked org keeps its tenant and plan", async () => {
+      expect((await start({ ...fresh, role: "member" })).status).toBe(403);
+      expect((await start({ org: null })).status).toBe(403);
+      expect((await start(fresh, { orgName: "  " })).status).toBe(422);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM tenants")).rows[0].n).toBe(2);
+      expect((await start({ org: "org_test_a" }, { orgName: "Renamed" })).status).toBe(201);
+      const me = DashboardMe.parse(await (await call("/me")).json());
+      expect([me.tenant.name, me.entitlements.plan]).toEqual(["Alpha Kitchens", "managed"]);
+    });
+
+    it("answers 429 after three signups by one user in a day", async () => {
+      for (const n of [1, 2, 3]) expect((await start({ org: `org_spam_${n}`, sub: "user_spammer" })).status).toBe(201);
+      const res = await start({ org: "org_spam_4", sub: "user_spammer" });
+      expect([res.status, await res.json()]).toEqual([429, { error: "too_many_requests" }]);
+    });
+  });
 });

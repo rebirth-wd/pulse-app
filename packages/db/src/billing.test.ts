@@ -6,7 +6,8 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { provisionSite } from "./admin";
-import { applyStripeEvent, setStripeCustomer, tenantEntitlements, type StripeEventInput } from "./billing";
+import { applyStripeEvent, selfProvision, setStripeCustomer, tenantEntitlements, type StripeEventInput } from "./billing";
+import { orgAccess, requestLink } from "./operator";
 import { connect, type PgClient } from "./client";
 import { findSiteKey, tenantsWithOverdue } from "./repositories";
 import { resetTestDatabase, testDatabaseUrl } from "./testing";
@@ -61,7 +62,7 @@ describe.skipIf(!serverUrl)("billing and entitlements (real Postgres)", () => {
     await owner?.end();
   });
   beforeEach(async () => {
-    await owner.query("TRUNCATE tenants, billing_events CASCADE");
+    await owner.query("TRUNCATE tenants, billing_events, operator_audit, link_requests CASCADE");
     A = await provisionSite(owner, site("pk_bill_a_1234", "A"));
     B = await provisionSite(owner, site("pk_bill_b_1234", "B"));
   });
@@ -247,6 +248,41 @@ describe.skipIf(!serverUrl)("billing and entitlements (real Postgres)", () => {
       await owner.query("UPDATE subscriptions SET plan = 'managed', source = 'operator' WHERE tenant_id = $1", [A.tenantId]);
       expect(await applyStripeEvent(app, event({ status: "canceled" }))).toBe("managed");
       expect((await row(A.tenantId)).plan).toBe("managed");
+    });
+  });
+  describe("self-serve signup", () => {
+    it("gives an unlinked org its own Free tenant with no site, and clears its link request", async () => {
+      await requestLink(app, "org_self_one", "user_1", "Corner Cafe");
+      const id = await selfProvision(app, "org_self_one", "user_1", "  Corner Cafe  ");
+      expect(await orgAccess(app, "org_self_one")).toEqual({ state: "linked", tenantId: id, suspended: false });
+      expect((await owner.query("SELECT name, notify_email FROM tenants WHERE id = $1", [id])).rows[0]).toEqual({ name: "Corner Cafe", notify_email: "" });
+      expect(await tenantEntitlements(app, id)).toMatchObject({ plan: "free", source: "free", status: "active", modules: ["analytics"], hasCustomer: false });
+      expect((await owner.query("SELECT 1 FROM sites WHERE tenant_id = $1", [id])).rowCount).toBe(0);
+      expect((await owner.query("SELECT 1 FROM site_keys WHERE tenant_id = $1", [id])).rowCount).toBe(0);
+      expect((await owner.query("SELECT 1 FROM link_requests")).rowCount).toBe(0);
+      expect((await owner.query("SELECT actor, action, tenant_id, detail FROM operator_audit")).rows).toEqual([
+        { actor: "user_1", action: "self_signup", tenant_id: id, detail: { orgId: "org_self_one", name: "Corner Cafe" } },
+      ]);
+    });
+
+    it("is idempotent per org and never takes over an org that is already linked", async () => {
+      const id = await selfProvision(app, "org_self_one", "user_1", "Corner Cafe");
+      expect(await selfProvision(app, "org_self_one", "user_2", "Other name")).toBe(id);
+      expect((await owner.query("SELECT count(*)::int AS n FROM tenants")).rows[0].n).toBe(3);
+      // A's org keeps tenant A and its managed plan.
+      await owner.query("UPDATE tenants SET clerk_org_id = 'org_of_a' WHERE id = $1", [A.tenantId]);
+      expect(await selfProvision(app, "org_of_a", "user_3", "Hijack")).toBe(A.tenantId);
+      expect(await row(A.tenantId)).toMatchObject({ plan: "managed", source: "operator" });
+      expect((await owner.query("SELECT name FROM tenants WHERE id = $1", [A.tenantId])).rows[0].name).toBe("A");
+    });
+
+    it("limits signups per user and rejects ids that are not Clerk org ids", async () => {
+      for (const n of [1, 2, 3]) await selfProvision(app, `org_many_${n}`, "user_greedy", `Biz ${n}`);
+      await expect(selfProvision(app, "org_many_4", "user_greedy", "Biz 4")).rejects.toMatchObject({ code: "too_many_requests" });
+      expect(await selfProvision(app, "org_many_4", "user_other", "Biz 4")).toMatch(/^[0-9a-f-]{36}$/);
+      await expect(selfProvision(app, "not-an-org", "user_x", "X")).rejects.toMatchObject({ code: "invalid_org_id" });
+      expect(await selfProvision(app, "org_blank_name", "user_y", "   ")).toMatch(/^[0-9a-f-]{36}$/);
+      expect((await owner.query("SELECT name FROM tenants WHERE clerk_org_id = 'org_blank_name'")).rows[0].name).toBe("My business");
     });
   });
 });
