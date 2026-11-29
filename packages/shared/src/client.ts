@@ -10,6 +10,7 @@ import type {
   EnquiryListQuery,
   EnquiryNote,
   EnquiryUpdate,
+  SiteCreate,
 } from "./dashboard";
 import type {
   LinkOrgBody,
@@ -67,6 +68,8 @@ export interface DashboardClient {
   updateEnquiry(id: string, patch: EnquiryUpdate): Promise<DashboardEnquiry>;
   addNote(id: string, body: string): Promise<EnquiryNote>;
   updateFormConfig(siteId: string, config: SiteFormConfig): Promise<DashboardSite>;
+  /** Add your website (D42): a new site with its key and a starter form. Org admins only. */
+  createSite(body: SiteCreate): Promise<DashboardSite>;
   billing(): Promise<BillingOverview>;
   /** Starts Stripe Checkout for a paid plan. Send the browser to the returned URL. */
   checkout(plan: PaidPlanId): Promise<BillingRedirect>;
@@ -105,6 +108,7 @@ export function createDashboardClient(
     updateEnquiry: (id, patch) => call(`/enquiries/${encodeURIComponent(id)}`, json("PATCH", patch)),
     addNote: (id, body) => call(`/enquiries/${encodeURIComponent(id)}/notes`, json("POST", { body })),
     updateFormConfig: (siteId, config) => call(`/sites/${encodeURIComponent(siteId)}/form-config`, json("PUT", config)),
+    createSite: (body) => call("/sites", json("POST", body)),
     billing: () => call("/billing"),
     checkout: (plan) => call("/billing/checkout", json("POST", { plan })),
     billingPortal: () => call("/billing/portal", { method: "POST" }),

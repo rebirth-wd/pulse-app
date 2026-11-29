@@ -2,6 +2,7 @@ import { FormConfigUpdate, PulseApiError, type DashboardSite, type SiteFormConfi
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { CopyCode } from "../../lib/CopyCode";
 import { useApi, useMe } from "../../lib/api";
+import { embedCode } from "../../lib/embed";
 import { formatRange } from "../../lib/format";
 import { useToast } from "../../lib/toast";
 import "./settings.css";
@@ -90,8 +91,6 @@ function Panel({
   );
 }
 
-const WIDGET_SRC = "https://rebirth-pulse-api.alexharris0079.workers.dev/widget/v1/pulse.js";
-
 function SiteSettings({ site, canEdit }: { site: DashboardSite; canEdit: boolean }) {
   const headingId = useId();
   const key = site.keys[0];
@@ -127,7 +126,7 @@ function SiteSettings({ site, canEdit }: { site: DashboardSite; canEdit: boolean
             <details className="pulse-embed">
               <summary>Show embed code</summary>
               <CopyCode
-                code={`<script type="module" src="${WIDGET_SRC}"></script>\n<pulse-enquiry site-key="${key}">\n  <form method="post" action="/api/contact">…your fallback form…</form>\n</pulse-enquiry>`}
+                code={embedCode(key)}
                 label="Copy embed code"
               />
             </details>
