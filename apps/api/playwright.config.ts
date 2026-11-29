@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
-import { DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl } from "./e2e/env";
+import { DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl, HOST } from "./e2e/env";
 
 // Throwaway RSA pair standing in for Clerk's signing key (no Clerk calls, no real orgs). Generated once in the
 // runner; workers inherit it through the environment so specs can sign tokens the local API accepts.
@@ -14,6 +14,11 @@ const dashboardVars = [
   `CLERK_JWT_KEY:${process.env.PULSE_E2E_PUBLIC_KEY}`,
   `DASHBOARD_ORIGINS:${DASHBOARD}`,
   `OPERATOR_USER_IDS:${E2E_OPERATOR}`,
+  // AI drafts (D39) are on in E2E against the stand-in service in e2e/serve.mjs. No real model is ever called.
+  "AI_PROVIDER:openai-compatible",
+  "AI_MODEL:e2e/model",
+  `AI_BASE_URL:${HOST}/ai/v1`,
+  "AI_API_KEY:e2e-ai-key",
 ]
   .map((v) => `--var ${v}`)
   .join(" ");

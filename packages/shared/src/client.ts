@@ -24,6 +24,7 @@ import type {
   TenantCreated,
 } from "./operator";
 import type { ContentCreate, ContentImage, ContentItem, ContentKind, ContentList, ContentUpdate, PublicContent } from "./content";
+import type { AiDraft, AiDraftRequest, AiStatus } from "./ai";
 import type { AnalyticsOverview, AnalyticsReport, AnalyticsSource, AnalyticsSourceCreate } from "./analytics";
 import type { BillingOverview, BillingRedirect, ModuleKey, OnboardingPlans, PaidPlanId, PlanId } from "./plans";
 
@@ -103,6 +104,10 @@ export interface DashboardClient {
   deleteContent(id: string): Promise<void>;
   /** Uploads an image and returns its public address. Fails with `uploads_off` when storage is not set up. */
   uploadContentImage(file: Blob): Promise<ContentImage>;
+  /** AI drafts (D39). 402 `module_locked` without the `ai` module. */
+  aiStatus(): Promise<AiStatus>;
+  /** Asks for a draft. Fails with `ai_off`, `vision_off`, `limit_reached` or `ai_failed`. */
+  aiDraft(body: AiDraftRequest): Promise<AiDraft>;
 }
 
 /** Dashboard client. `getToken` returns the current Clerk session token (or null when signed out). */
@@ -151,6 +156,8 @@ export function createDashboardClient(
     moveContent: (id, direction) => call(`/content/${encodeURIComponent(id)}/move`, json("POST", { direction })),
     deleteContent: (id) => call(`/content/${encodeURIComponent(id)}`, { method: "DELETE" }),
     uploadContentImage: (file) => call("/content/images", { method: "POST", body: file, headers: { "content-type": file.type } }),
+    aiStatus: () => call("/ai"),
+    aiDraft: (body) => call("/ai/draft", json("POST", body)),
   };
 }
 

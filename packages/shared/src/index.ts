@@ -8,6 +8,7 @@ export * from "./dashboard";
 export * from "./plans";
 export * from "./analytics";
 export * from "./content";
+export * from "./ai";
 export * from "./operator";
 export {
   createPulseClient,

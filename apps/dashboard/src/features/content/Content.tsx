@@ -5,6 +5,7 @@ import { API_BASE } from "../../lib/api-base";
 import { useApi, useAsync, useMe } from "../../lib/api";
 import { useLocation, useSetParams } from "../../lib/router";
 import { useToast } from "../../lib/toast";
+import { AiDraft } from "../ai/AiDraft";
 import { formatPrice, parsePrice, priceInput } from "./price";
 import "./content.css";
 
@@ -257,6 +258,14 @@ function Editor({ kind, item, uploads, onDone, onCancel }: { kind: ContentKind; 
               A few words for people who can't see it, and for search engines.
             </span>
             {err("imageAlt")}
+            <AiDraft
+              label="Describe this image with AI"
+              useLabel="Use this description"
+              needsVision
+              rows={2}
+              build={() => (/^https:\/\/\S+$/.test(imageUrl.trim()) ? { kind: "alt", imageUrl: imageUrl.trim() } : "Add the image first.")}
+              onUse={(t) => setImageAlt(t.slice(0, 200))}
+            />
           </div>
         </div>
       </fieldset>
@@ -287,6 +296,15 @@ function Editor({ kind, item, uploads, onDone, onCancel }: { kind: ContentKind; 
             Leave a blank line between paragraphs. **Bold** and [links](https://example.com) work.
           </span>
           {err("body")}
+          {kind === "post" ? (
+            <AiDraft
+              label="Turn my notes into a post with AI"
+              useLabel="Replace my notes with this draft"
+              rows={12}
+              build={() => (body.trim().length >= 10 ? { kind: "post", points: body.trim().slice(0, 4000), ...(title.trim() ? { title: title.trim().slice(0, 120) } : {}) } : "Write a few dot points in the Post box first.")}
+              onUse={setBody}
+            />
+          ) : null}
         </div>
       ) : null}
       {item ? (

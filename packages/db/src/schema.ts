@@ -378,3 +378,20 @@ export const schema = {
   analyticsSources,
   analyticsDaily,
 };
+
+/**
+ * AI drafts (D39): how many drafts a tenant has asked for on one UTC day. This is the only thing stored about a
+ * draft: no prompt, no output. It caps spend per tenant whatever the AI provider charges.
+ */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    /** UTC day. */
+    day: date("day").notNull(),
+    drafts: integer("drafts").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.day] }), check("ai_usage_drafts_check", sql`${t.drafts} >= 0`)],
+);

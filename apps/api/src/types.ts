@@ -48,6 +48,19 @@ export interface Bindings {
   GA4_SERVICE_ACCOUNT_JSON?: string;
   /** Site content (D38): R2 bucket for uploaded images. Not bound = uploads off, images are added by address. */
   CONTENT_BUCKET?: R2Bucket;
+  /** AI drafts (D39). Unset or "off": no drafts. A provider is on only when everything it needs is also set. */
+  AI_PROVIDER?: "off" | "workers-ai" | "openai-compatible";
+  /** The model id to ask, as the provider names it. Required: Pulse has no default model. */
+  AI_MODEL?: string;
+  /** `workers-ai`: the Workers AI binding. */
+  AI?: Ai;
+  /** `openai-compatible`: the service's base address ending in /v1 (or its equivalent), and its secret key. */
+  AI_BASE_URL?: string;
+  AI_API_KEY?: string;
+  /** "on" when the `openai-compatible` model reads images, which switches photo descriptions on. */
+  AI_VISION?: "on" | "off";
+  /** Optional spend brake: the most drafts any one business may make per day, below its plan's allowance. */
+  AI_MAX_PER_DAY?: string;
 }
 
 /** Per-request services, swappable in tests. */
