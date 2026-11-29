@@ -239,6 +239,8 @@ test("a failed card payment shows a banner on every page, with the way to fix it
   await db("UPDATE subscriptions SET status = 'unpaid' WHERE tenant_id = $1", [tenantId]);
   await page.goto(DASHBOARD);
   await expect(page.getByRole("alert").filter({ hasText: "Your plan is on hold because a payment didn't go through." })).toBeVisible();
+  await expect(page).toHaveURL(`${DASHBOARD}/analytics`); // back on Free, which opens on Analytics
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Leads" }).click();
   await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
   await axe(page);
 });

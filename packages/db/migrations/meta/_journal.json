@@ -64,6 +64,20 @@
       "when": 1795986989431,
       "tag": "0008_operator_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795989422992,
+      "tag": "0009_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795989423992,
+      "tag": "0010_analytics_rls",
+      "breakpoints": true
     }
   ]
 }

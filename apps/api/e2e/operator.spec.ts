@@ -199,6 +199,8 @@ test("operator sets a business's plan and switches one feature on; the business 
   await expect(tenant.getByText("Plan: Free", { exact: true })).toBeVisible();
   await expect(op.getByText("Moved Calder + Vale from Managed to Free")).toBeVisible();
   await biz.reload();
+  // On Free the dashboard opens on Analytics; Leads explains itself when pressed.
+  await biz.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Leads" }).click();
   await expect(biz.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
 
   // One feature on top of the plan: the enquiry tracker, always on.
