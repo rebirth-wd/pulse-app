@@ -9,11 +9,9 @@ export interface QueryClient {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function withTenant<T>(
-  client: QueryClient,
-  tenantId: string,
-  fn: (tx: QueryClient) => Promise<T>,
-): Promise<T> {
+export const isUuid = (v: string) => UUID.test(v);
+
+export async function withTenant<C extends QueryClient, T>(client: C, tenantId: string, fn: (tx: C) => Promise<T>): Promise<T> {
   if (!UUID.test(tenantId)) throw new Error("withTenant: tenantId must be a UUID");
   await client.query("BEGIN");
   try {

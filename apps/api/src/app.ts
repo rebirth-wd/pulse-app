@@ -1,22 +1,76 @@
 import { Hono } from "hono";
 import { API_VERSION } from "@rebirth-wd/shared";
-import type { AppEnv, PulseModule } from "./types";
+import type { PgClient } from "@rebirth-wd/db";
+import { hyperdriveDeps } from "./lib/db";
+import type { Job } from "./lib/jobs";
+import type { AppEnv, Bindings, Deps, PulseModule, QueueHandler } from "./types";
 
-export function createApp(modules: PulseModule[]) {
+export function createApp(modules: PulseModule[], deps: Deps = hyperdriveDeps) {
   const app = new Hono<AppEnv>();
+
+  // One lazily opened pg client per request (D3), always closed after the response.
+  app.use("*", async (c, next) => {
+    let client: Promise<PgClient> | undefined;
+    c.set("deps", deps);
+    c.set("db", () => (client ??= deps.connect(c.env)));
+    try {
+      await next();
+    } finally {
+      if (client) {
+        const done = client.then((cl) => cl.end()).catch(() => {});
+        try {
+          c.executionCtx.waitUntil(done);
+        } catch {
+          await done; // no ExecutionContext (tests)
+        }
+      }
+    }
+  });
+
   const v1 = new Hono<AppEnv>();
   for (const m of modules) m.routes?.(v1);
   app.route(`/${API_VERSION}`, v1);
   app.notFound((c) => c.json({ error: "not_found" }, 404));
+  app.onError((err, c) => {
+    console.error("unhandled", err);
+    return c.json({ error: "internal" }, 500);
+  });
   return app;
 }
 
-export function createScheduled(modules: PulseModule[]): ExportedHandlerScheduledHandler<AppEnv["Bindings"]> {
+export function createScheduled(modules: PulseModule[], deps: Deps = hyperdriveDeps): ExportedHandlerScheduledHandler<Bindings> {
   const jobs = modules.flatMap((m) => m.jobs ?? []);
   return async (_event, env, ctx) => {
-    const results = await Promise.allSettled(jobs.map((j) => j.run(env, ctx)));
+    const results = await Promise.allSettled(jobs.map((j) => j.run(env, ctx, deps)));
     results.forEach((r, i) => {
       if (r.status === "rejected") console.error(`cron job ${jobs[i]?.name} failed`, r.reason);
     });
+  };
+}
+
+export function createQueue(modules: PulseModule[], deps: Deps = hyperdriveDeps): ExportedHandlerQueueHandler<Bindings, Job> {
+  const handlers = new Map<string, QueueHandler>();
+  for (const m of modules) {
+    for (const [type, h] of Object.entries(m.queues ?? {})) {
+      if (handlers.has(type)) throw new Error(`queue job type ${type} registered twice`);
+      handlers.set(type, h as QueueHandler);
+    }
+  }
+  return async (batch, env) => {
+    for (const msg of batch.messages) {
+      const h = handlers.get(msg.body?.type);
+      if (!h) {
+        console.error("no handler for job", msg.body?.type);
+        msg.ack(); // unknown jobs would retry forever
+        continue;
+      }
+      try {
+        await h(msg.body, env, deps);
+        msg.ack();
+      } catch (err) {
+        console.error(`job ${msg.body.type} failed (attempt ${msg.attempts})`, err);
+        msg.retry({ delaySeconds: Math.min(60 * 2 ** msg.attempts, 3600) });
+      }
+    }
   };
 }

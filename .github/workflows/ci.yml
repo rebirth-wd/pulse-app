@@ -11,7 +11,18 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    # DB tests run against a throwaway Postgres 17 (same major as Neon). No Neon CU-hours, never main (D1, D2).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +37,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Install Chromium for Playwright (CI only; cloud threads use the preinstalled one, D15)
+        run: pnpm --filter @rebirth-wd/api exec playwright install --with-deps chromium
+      - name: Full-stack E2E (wrangler dev + Postgres + widget on a second origin)
+        run: pnpm --filter @rebirth-wd/api test:e2e
+        env:
+          WRANGLER_SEND_METRICS: "false"
       - name: Changeset present for published packages
         if: github.event_name == 'pull_request'
         run: pnpm changeset status --since=origin/${{ github.base_ref }}

@@ -1,0 +1,21 @@
+export const E2E_DB = "pulse_e2e";
+export const SITE_KEY = "pk_e2e_site_0001";
+export const HOST = "http://127.0.0.1:4400";
+export const API = "http://127.0.0.1:8787";
+
+/** Owner/superuser URL of the Postgres server (TEST_DATABASE_URL). E2E always needs a database. */
+export function e2eServer(): string {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) throw new Error("TEST_DATABASE_URL is required for E2E");
+  return url;
+}
+
+export function e2eDbUrl(user: "owner" | "app"): string {
+  const u = new URL(e2eServer());
+  u.pathname = `/${E2E_DB}`;
+  if (user === "app") {
+    u.username = "pulse_app";
+    u.password = "pulse_app_test_only";
+  }
+  return u.toString();
+}

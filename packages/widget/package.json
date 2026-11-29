@@ -1,19 +1,30 @@
 {
   "name": "@rebirth-wd/pulse-widget",
-  "version": "0.0.0",
-  "private": true,
-  "description": "<pulse-enquiry> custom element (open Shadow DOM) with light-DOM form fallback.",
+  "version": "0.1.0",
+  "description": "<pulse-enquiry>: the Rebirth Pulse enquiry widget. Custom element with an open Shadow DOM that upgrades a site's own fallback form.",
   "license": "UNLICENSED",
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean",
+    "build": "tsup",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
-  "dependencies": { "@rebirth-wd/shared": "workspace:^" },
+  "dependencies": {
+    "@rebirth-wd/shared": "workspace:^"
+  },
   "devDependencies": {
     "@rebirth-wd/eslint-config": "workspace:*",
     "@rebirth-wd/tsconfig": "workspace:*",
@@ -22,5 +33,16 @@
     "vitest": "^5.1.2",
     "happy-dom": "^21.0.4",
     "tsup": "^9.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rebirth-wd/rebirth-pulse.git",
+    "directory": "packages/widget"
+  },
+  "homepage": "https://github.com/rebirth-wd/rebirth-pulse/tree/main/packages/widget#readme",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -1,0 +1,84 @@
+import { EnquiryCreate, fieldErrors, type EnquiryCreated } from "@rebirth-wd/shared";
+import { loadSite } from "../../lib/site";
+import { corsHeaders, originAllowed } from "../../lib/origin";
+import { verifyTurnstile } from "../../lib/turnstile";
+import type { PulseModule } from "../../types";
+import { createEnquiry, UnknownProjectError } from "./service";
+
+const MAX_BODY = 64 * 1024;
+
+export const enquiries: PulseModule = {
+  name: "enquiries",
+  routes(app) {
+    // The widget posts text/plain JSON (a CORS "simple request": no preflight, half the requests).
+    // A preflight is still answered for clients that send application/json.
+    app.options("/enquiries", (c) => {
+      const origin = c.req.header("origin");
+      if (!origin) return c.body(null, 204);
+      return c.body(null, 204, {
+        ...corsHeaders(origin),
+        "access-control-allow-methods": "POST",
+        "access-control-allow-headers": "content-type",
+        "access-control-max-age": "86400",
+      });
+    });
+
+    app.post("/enquiries", async (c) => {
+      const origin = c.req.header("origin");
+      const raw = await c.req.text();
+      if (raw.length > MAX_BODY) return c.json({ error: "too_large" }, 413);
+      let json: unknown;
+      try {
+        json = JSON.parse(raw);
+      } catch {
+        return c.json({ error: "invalid_json" }, 400);
+      }
+      const parsed = EnquiryCreate.safeParse(json);
+      if (!parsed.success) {
+        const fields = fieldErrors(parsed.error);
+        // Unknown origin gets no CORS header, so the browser hides the body anyway.
+        return c.json({ error: "validation", fields }, 422, origin ? corsHeaders(origin) : {});
+      }
+      const input = parsed.data;
+      const client = await c.var.db();
+      const site = await loadSite(client, input.siteKey);
+      if (!site) return c.json({ error: "unknown_site" }, 404);
+      if (!originAllowed(origin, site.allowedOrigins)) return c.json({ error: "origin_not_allowed" }, 403);
+      const cors = corsHeaders(origin);
+
+      // Honeypot: look successful to the bot, store nothing.
+      if (input.company_website) return c.json<EnquiryCreated>({ id: crypto.randomUUID(), estimate: null }, 201, cors);
+
+      if (site.config.turnstileSiteKey) {
+        const secret = c.env.TURNSTILE_SECRET_KEY;
+        if (!secret) {
+          console.error("site requires Turnstile but TURNSTILE_SECRET_KEY is not set");
+          return c.json({ error: "unavailable" }, 503, cors);
+        }
+        const ok = await verifyTurnstile(secret, input.turnstileToken, c.req.header("cf-connecting-ip"));
+        if (!ok) return c.json({ error: "challenge_failed" }, 403, cors);
+      }
+
+      let row;
+      try {
+        row = await createEnquiry(client, site, input);
+      } catch (err) {
+        if (err instanceof UnknownProjectError) return c.json({ error: "validation", fields: { project: "Choose the type of project." } }, 422, cors);
+        throw err;
+      }
+
+      // D10: two email jobs per enquiry. A queue failure must not lose the lead: it is already stored.
+      try {
+        await c.env.EMAIL_QUEUE.sendBatch([
+          { body: { type: "email.business_alert", tenantId: site.tenantId, enquiryId: row.id } },
+          { body: { type: "email.lead_confirmation", tenantId: site.tenantId, enquiryId: row.id } },
+        ]);
+      } catch (err) {
+        console.error("enqueue failed; lead stored without alerts", row.id, err);
+      }
+
+      const estimate = row.estimateMin != null && row.estimateMax != null ? { min: row.estimateMin, max: row.estimateMax } : null;
+      return c.json<EnquiryCreated>({ id: row.id, estimate }, 201, cors);
+    });
+  },
+};

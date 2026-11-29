@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Get a price · E2E host</title>
+    <link rel="stylesheet" href="/ds/styles.css" />
+    <script type="module" src="http://127.0.0.1:8787/widget/v1/pulse.js"></script>
+  </head>
+  <body>
+    <main id="main" style="max-width: 720px; margin: 32px auto; padding: 0 16px">
+      <h1>Get a price</h1>
+      <pulse-enquiry site-key="pk_e2e_site_0001">
+        <form method="post" action="/api/contact" id="fallback">
+          <label for="f-name">Name (fallback form)</label>
+          <input id="f-name" name="name" required />
+          <button type="submit">Send</button>
+        </form>
+      </pulse-enquiry>
+    </main>
+  </body>
+</html>

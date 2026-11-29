@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: scaffolded in Phase 3. Every package builds, lints, typechecks and tests. `apps/*`, `packages/shared`, `packages/widget` and `packages/db` are skeletons until Phases 5 and 6.
+> Status: Phase 5 built. `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract), `packages/widget` (`<pulse-enquiry>`) and `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN) are real. `apps/dashboard` is a skeleton until Phase 6.
 
 ## Layout
 
@@ -38,17 +38,25 @@ pnpm changeset                             # every change to a published package
 pnpm changeset --empty                     # PR touches no published package behaviour
 pnpm --filter @rebirth-wd/api dev          # wrangler dev, localhost:8787
 pnpm --filter @rebirth-wd/dashboard dev    # vite, localhost:5173
+pnpm test:e2e                              # Playwright: wrangler dev + Postgres + widget on a second origin
+pnpm --filter @rebirth-wd/db generate      # drizzle-kit: SQL migration from src/schema.ts
+DATABASE_URL_MIGRATIONS=... pnpm --filter @rebirth-wd/db migrate             # owner role only
+DATABASE_URL_MIGRATIONS=... pnpm --filter @rebirth-wd/db provision site.json # onboard a client site (owner role)
 ```
+
+DB tests and E2E need `TEST_DATABASE_URL`: an owner/superuser URL to a Postgres the tests may wipe (local, or CI's `postgres:17` service). Each package creates its own database on that server. Without it DB tests skip locally and fail in CI. In a cloud thread: `service postgresql start`, set the `postgres` password, then `export TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres`.
 
 Node 22.12+ (CI uses 24). TypeScript is pinned `~6.0`: typescript-eslint does not support TS 7 yet. Allow new native build scripts in `pnpm-workspace.yaml` `onlyBuiltDependencies`.
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, test, build and `changeset status` on every PR. A PR without a changeset fails CI.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 service), build, the Playwright E2E and `changeset status` on every PR. A PR without a changeset fails CI.
+
+`.github/workflows/deploy-api.yml` deploys the API on every push to `main`: migrations (owner role), then queue `pulse-email`, Hyperdrive `pulse-db` (connects as `pulse_app`; the password is generated once by the workflow and lives only in Hyperdrive) and secret `UNSUBSCRIBE_SECRET` are created only if missing. `RESEND_API_KEY` is refreshed from the repo secret each deploy. Live at `https://rebirth-pulse-api.alexharris0079.workers.dev`.
 
 ## Releasing
 
 - `.github/workflows/release.yml` runs on every push to `main` and publishes each package whose `package.json` version is not on npm yet (`changeset publish`, with provenance). It skips cleanly when the `NPM_TOKEN` secret is missing. Cloud threads cannot dispatch or re-run workflows (GitHub returns 403), so a publish is triggered by merging a PR to `main`; Alex can also run it from the Actions tab.
 - To release: add changesets in feature PRs, then a PR that runs `pnpm changeset version` (bumps versions and CHANGELOGs). Merging it publishes.
-- Published today: `@rebirth-wd/design-system`. `shared` and `pulse-widget` are `"private": true` until their Phase 5 APIs exist; remove `private` and add `publishConfig` then.
+- Published: `@rebirth-wd/design-system`, `@rebirth-wd/shared`, `@rebirth-wd/pulse-widget`. The widget's CDN build is copied into `apps/api/public/widget/{v1,<version>}/` at build time.
 
 ## Design system (packages/design-system)
 
@@ -59,10 +67,11 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test, build and `changeset
 ## Feature modules
 
 - A feature is a folder under `apps/api/src/modules/<name>/` plus one line in `registry.ts`. Nothing else.
-- A module never imports another module's internals. Share through `packages/shared` (types) or `packages/db` (repositories).
+- A module never imports another module's internals. Share through `packages/shared` (types), `packages/db` (repositories) or `apps/api/src/lib/` (app infrastructure: DB client, email, origin checks, site loading, job shapes).
 - Each module owns its routes, Zod schemas, jobs and tests. Delete the folder and the registry line and the app still builds.
 - Cron: one `*/15 * * * *` trigger for the whole account (D10). Modules register jobs in `registry.ts`; never add a cron trigger.
-- Queues: email jobs only (D10). Never queue page views.
+- Queues: email jobs only (D10). Never queue page views. Job shapes live in `src/lib/jobs.ts`; a module handles them through `queues` in its `PulseModule`.
+- Email: `EMAIL_MODE` var. `sandbox` (now, D17) sends business mail only; `live` once a Pulse sending domain is verified in Resend; `off` in tests and E2E.
 - Per-module rules that outgrow this file go in `.claude/rules/<module>.md`. Never in a subdirectory CLAUDE.md (they do not load in cloud threads).
 
 ## Tenancy (D2)
@@ -72,6 +81,8 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test, build and `changeset
 - Queries also filter `tenant_id` explicitly. RLS is the backstop, not the only guard.
 - The app connects as a non-owner role without BYPASSRLS. Migrations run as the owner role in CI/deploy only.
 - Every repository function gets a test proving tenant A cannot read or write tenant B's rows.
+- Tenant data is reached only through `inTenant(client, tenantId, (repos) => ...)`. Unauthenticated entry points: `findSiteKey()` (the `site_keys` table is a public key directory, no RLS, read-only for the app) and SECURITY DEFINER functions that return ids only (`pulse_tenants_with_overdue`).
+- `pulse_app` gets LOGIN and its password out of band (deploy workflow, test setup), never in a migration.
 - No Hyperdrive-unsupported features: SQL `PREPARE`, `LISTEN`/`NOTIFY`, session advisory locks.
 
 ## API contract (packages/shared)
