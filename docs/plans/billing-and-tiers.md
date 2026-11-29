@@ -2,6 +2,8 @@
 
 Status: **plan only, not approved**. Nothing here is built, and no Stripe resources exist yet. Tier names and prices are Alex's pick (§2). The proposed decisions (§11) become D-numbers in DECISIONS.md once approved. Their numbers start after the operator thread's D28-D31 and may shift.
 
+> **Checkpoint 2026-11-29.** Done: research, full plan (§0-§13), proposed decisions D32-D40. Open: Alex's answers to §12 (tier option and prices, seat enforcement, GST, when to start). After that, copy the approved decisions into DECISIONS.md, merge this PR, then build in the order in §10. Nothing is built and no Stripe resources exist.
+
 Researched 2026-11-29 from current vendor docs (links inline). **PAID** marks anything that costs money beyond Stripe's per-transaction fees. **VERIFY** marks things to test at build time.
 
 ---
