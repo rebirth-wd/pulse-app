@@ -82,7 +82,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Owner-role fallback for linking: `provision` JSON `tenant.clerkOrgId`, or `UPDATE tenants SET clerk_org_id = ...`.
 - Linking is done in the operator dashboard: an unlinked org presses "Link this business" (`modules/link-requests`, `/v1/onboarding/link-request`) and an operator approves it. See Operator below.
 - E2E lives in `apps/api/e2e/` (it starts the API, the host site and the dashboard). Tokens are signed with a throwaway RSA key; never create real Clerk users or orgs in tests.
-- `.github/workflows/deploy-dashboard.yml` deploys on push to `main` to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`.
+- `.github/workflows/deploy-dashboard.yml` deploys on push to `main` to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`. Legal links are build config: `VITE_PRIVACY_URL` (defaults to the landing site's `/privacy/`) and `VITE_TERMS_URL` (empty until a terms page exists), overridable with the repo variables `PULSE_PRIVACY_URL` / `PULSE_TERMS_URL`.
 
 ## Operator (D28-D31)
 

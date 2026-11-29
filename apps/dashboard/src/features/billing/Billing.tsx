@@ -159,6 +159,12 @@ export function Billing() {
               </>
             ) : null}
             .
+            {import.meta.env.VITE_TERMS_URL ? (
+              <>
+                {" "}
+                Paid plans are covered by our <a href={import.meta.env.VITE_TERMS_URL}>terms of service</a>.
+              </>
+            ) : null}
           </p>
         </section>
       )}

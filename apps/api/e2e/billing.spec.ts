@@ -93,6 +93,9 @@ test("a new business starts free, finds the enquiry tracker locked, and sees the
   await expect(page.getByText("No card needed.")).toBeVisible();
   await noSideScroll(page);
   await expect(page.getByText("By starting, you agree to Rebirth Web Design storing your business name")).toBeVisible();
+  // Legal links come from build config (VITE_PRIVACY_URL / VITE_TERMS_URL).
+  await expect(page.getByRole("link", { name: "privacy policy" })).toHaveAttribute("href", "https://pulse.example/privacy/");
+  await expect(page.getByRole("link", { name: "terms of service" })).toHaveAttribute("href", "https://pulse.example/terms/");
   await axe(page);
   await page.getByRole("button", { name: "Start free" }).click();
 
