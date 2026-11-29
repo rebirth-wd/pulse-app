@@ -1,6 +1,6 @@
 {
   "name": "@rebirth-wd/design-system",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Subtropic design tokens (CSS variables + Tailwind v4 theme) and framework-agnostic HTML/CSS components for Rebirth sites and Rebirth Pulse.",
   "license": "MIT",
   "type": "module",
