@@ -1,5 +1,21 @@
+import { generateKeyPairSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
-import { e2eDbUrl } from "./e2e/env";
+import { DASHBOARD, E2E_CLERK_PK, e2eDbUrl } from "./e2e/env";
+
+// Throwaway RSA pair standing in for Clerk's signing key (no Clerk calls, no real orgs). Generated once in the
+// runner; workers inherit it through the environment so specs can sign tokens the local API accepts.
+if (!process.env.PULSE_E2E_SIGNING_KEY) {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  process.env.PULSE_E2E_SIGNING_KEY = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  process.env.PULSE_E2E_PUBLIC_KEY = publicKey.export({ type: "spki", format: "der" }).toString("base64");
+}
+const dashboardVars = [
+  `CLERK_PUBLISHABLE_KEY:${E2E_CLERK_PK}`,
+  `CLERK_JWT_KEY:${process.env.PULSE_E2E_PUBLIC_KEY}`,
+  `DASHBOARD_ORIGINS:${DASHBOARD}`,
+]
+  .map((v) => `--var ${v}`)
+  .join(" ");
 
 /**
  * Full-stack E2E (D15): the real Worker under `wrangler dev` (Hyperdrive -> local Postgres as pulse_app,
@@ -19,12 +35,20 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "node scripts/copy-widget.mjs && wrangler dev --port 8787 --ip 127.0.0.1 --var EMAIL_MODE:off",
+      command: `node scripts/copy-widget.mjs && wrangler dev --port 8787 --ip 127.0.0.1 --var EMAIL_MODE:off ${dashboardVars}`,
       url: "http://127.0.0.1:8787/v1/health",
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: e2eDbUrl("app"), WRANGLER_SEND_METRICS: "false" },
     },
     { command: "node e2e/serve.mjs", url: "http://127.0.0.1:4400/index.html", reuseExistingServer: !process.env.CI },
+    {
+      // The dashboard in E2E auth mode (auth/test.tsx): it only forwards tokens; the API verifies them.
+      command: "pnpm --filter @rebirth-wd/dashboard exec vite build --outDir dist-e2e && pnpm --filter @rebirth-wd/dashboard exec vite preview --outDir dist-e2e --port 5173 --strictPort --host 127.0.0.1",
+      url: `${DASHBOARD}/`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { VITE_AUTH_MODE: "test", VITE_API_BASE_URL: "http://127.0.0.1:8787" },
+    },
   ],
 });

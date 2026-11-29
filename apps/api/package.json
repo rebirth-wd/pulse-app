@@ -14,7 +14,8 @@
   "dependencies": {
     "@rebirth-wd/db": "workspace:*",
     "@rebirth-wd/shared": "workspace:^",
-    "hono": "^4.13.23"
+    "hono": "^4.13.23",
+    "jose": "^6.2.18"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

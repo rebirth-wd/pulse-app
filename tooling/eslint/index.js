@@ -5,7 +5,7 @@ import tseslint from "typescript-eslint";
 
 /** Shared flat config. Packages re-export it from their own eslint.config.js. */
 export default defineConfig(
-  { ignores: ["dist/**", "coverage/**", ".wrangler/**", ".turbo/**", "public/**", "test-results/**", "playwright-report/**"] },
+  { ignores: ["dist/**", "dist-e2e/**", "coverage/**", ".wrangler/**", ".turbo/**", "public/**", "test-results/**", "playwright-report/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

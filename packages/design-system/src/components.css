@@ -113,6 +113,7 @@
   .ds-hint { margin: 0; color: var(--ds-color-text-muted); font-size: var(--ds-text-n1); }
   .ds-error { margin: 0; color: var(--ds-color-danger-text); font-size: var(--ds-text-n1); font-weight: 600; }
   .ds-input {
+    min-inline-size: 0;
     min-block-size: 48px;
     padding: var(--ds-space-3) var(--ds-space-4);
     border: 2px solid var(--ds-color-border-strong);
@@ -374,7 +375,7 @@
   /* Forms: extras for the fallback enquiry form. */
   textarea.ds-input { min-block-size: 8rem; resize: vertical; }
   select.ds-input { appearance: auto; }
-  .ds-fieldset { display: grid; gap: var(--ds-space-3); margin: 0; padding: 0; border: 0; }
+  .ds-fieldset { display: grid; gap: var(--ds-space-3); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
   .ds-fieldset legend { padding: 0; margin-block-end: var(--ds-space-2); font-weight: 700; }
   .ds-choices { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
   .ds-choice { position: relative; }
@@ -398,6 +399,86 @@
   .ds-prose h2 { margin-block: var(--ds-space-7) var(--ds-space-3); font-family: var(--ds-font-display); font-size: var(--ds-text-2); line-height: var(--ds-leading-snug); }
   .ds-prose h3 { margin-block: var(--ds-space-6) var(--ds-space-2); font-size: var(--ds-text-1); }
   .ds-prose li + li { margin-block-start: var(--ds-space-1); }
+
+  /* ---------- v0.3: Pulse dashboard components (D14 card-list dashboard) ---------- */
+
+  /* App bar: brand, business name, nav, account controls. */
+  .ds-app-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3) var(--ds-space-5); padding: var(--ds-space-3) var(--ds-space-5); background: var(--ds-color-surface); border-block-end: 1px solid var(--ds-color-border); }
+  .ds-app-bar__brand { display: inline-flex; align-items: center; gap: var(--ds-space-2); font: 800 1.15rem/1 var(--ds-font-display); letter-spacing: -0.02em; color: var(--ds-color-text); text-decoration: none; }
+  .ds-app-bar__brand svg { inline-size: 22px; block-size: 22px; color: var(--ds-color-accent); }
+  .ds-app-bar__tenant { color: var(--ds-color-text-muted); font-weight: 600; }
+  .ds-app-bar__nav { display: flex; gap: var(--ds-space-1); }
+  .ds-app-bar__actions { display: flex; align-items: center; gap: var(--ds-space-3); margin-inline-start: auto; }
+
+  /* KPI tiles ("Today"). Add --alert when the number needs attention. */
+  .ds-kpis { display: grid; gap: var(--ds-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .ds-kpi { padding: var(--ds-space-4) var(--ds-space-5); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-lg); background: var(--ds-color-surface); }
+  .ds-kpi__value { display: block; font: 800 2rem/1.1 var(--ds-font-display); letter-spacing: -0.03em; }
+  .ds-kpi__label { color: var(--ds-color-text-muted); font-weight: 600; font-size: var(--ds-text-n1); }
+  .ds-kpi--alert .ds-kpi__value { color: var(--ds-color-danger-text); }
+
+  /* Segmented filter: <button aria-pressed> in a role="group", or links with aria-current. */
+  .ds-segmented { display: flex; gap: var(--ds-space-1); overflow-x: auto; padding-block: var(--ds-space-1); }
+  .ds-segmented > * { display: inline-flex; align-items: center; min-block-size: 40px; padding: 0 var(--ds-space-4); border: 0; border-radius: var(--ds-radius-pill); background: transparent; color: var(--ds-color-text-muted); font: 700 0.92rem/1 var(--ds-font-body); text-decoration: none; white-space: nowrap; cursor: pointer; }
+  .ds-segmented > *:hover { background: var(--ds-color-surface-alt); color: var(--ds-color-text); }
+  .ds-segmented > [aria-pressed="true"],
+  .ds-segmented > [aria-current="page"] { background: var(--ds-color-text); color: var(--ds-color-surface); }
+
+  /* Search box with a shortcut hint. Wrap a .ds-input-less <input> in a <label class="ds-search">. */
+  .ds-search { display: flex; align-items: center; gap: var(--ds-space-2); min-inline-size: 0; padding: 0 var(--ds-space-4); min-block-size: 44px; border-radius: var(--ds-radius-pill); background: var(--ds-color-surface-alt); }
+  .ds-search input { flex: 1; min-inline-size: 0; border: 0; background: transparent; color: var(--ds-color-text); font: 500 0.95rem/1 var(--ds-font-body); }
+  .ds-search input:focus { outline: none; }
+  .ds-search:focus-within { box-shadow: 0 0 0 3px var(--ds-color-focus); }
+
+  .ds-kbd { display: inline-block; padding: 3px 7px; border-radius: 6px; background: var(--ds-color-surface-alt); color: var(--ds-color-text); font: 700 0.75rem/1 var(--ds-font-body); }
+
+  /* Lead card: avatar, summary, inline actions. Focus or aria-current="true" marks the selected card. */
+  .ds-leads { display: grid; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+  .ds-lead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-4) var(--ds-space-5); border: 2px solid transparent; border-radius: var(--ds-radius-lg); background: var(--ds-color-surface); box-shadow: var(--ds-shadow-1); transition: transform var(--ds-motion-dur-base) var(--ds-motion-ease-spring), border-color var(--ds-motion-dur-fast) var(--ds-motion-ease-standard); }
+  .ds-lead:focus-within,
+  .ds-lead[aria-current="true"] { border-color: var(--ds-color-accent); }
+  .ds-lead[aria-current="true"] { transform: scale(1.01); box-shadow: var(--ds-shadow-2); }
+  .ds-lead__name { font-weight: 700; font-size: 1.05rem; }
+  .ds-lead__open { color: inherit; text-decoration: none; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: start; }
+  .ds-lead__open:hover { text-decoration: underline; }
+  .ds-lead__meta { color: var(--ds-color-text-muted); font-size: 0.92rem; }
+  .ds-lead__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+  @media (max-width: 44rem) {
+    .ds-lead { grid-template-columns: auto minmax(0, 1fr); }
+    .ds-lead__actions { grid-column: 1 / -1; }
+  }
+
+  /* Small pill button for inline card actions. */
+  .ds-action { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-1); min-block-size: 40px; padding: 0 var(--ds-space-4); border: 0; border-radius: var(--ds-radius-pill); background: var(--ds-color-surface-alt); color: var(--ds-color-text); font: 700 0.88rem/1 var(--ds-font-body); text-decoration: none; cursor: pointer; }
+  .ds-action:hover { box-shadow: inset 0 0 0 2px var(--ds-color-border-strong); }
+  .ds-action--primary { background: var(--ds-color-accent); color: var(--ds-color-on-accent); }
+  .ds-action:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Initials avatar. --hot adds the overdue dot. */
+  .ds-avatar { position: relative; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; background: var(--ds-color-surface-alt); color: var(--ds-color-accent); font: 800 1rem/1 var(--ds-font-display); }
+  .ds-avatar--hot::after { content: ""; position: absolute; inset-block-start: -2px; inset-inline-end: -2px; inline-size: 12px; block-size: 12px; border-radius: 50%; background: var(--ds-color-danger-text); border: 2px solid var(--ds-color-surface); }
+
+  .ds-badge--contacted { background: var(--ds-color-surface-alt); color: var(--ds-color-text); }
+  .ds-badge--lost { background: var(--ds-color-surface-alt); color: var(--ds-color-text-muted); }
+
+  /* Side drawer on <dialog>, opened with showModal(). */
+  .ds-drawer { inline-size: min(100%, 36rem); max-inline-size: 100%; block-size: 100%; max-block-size: 100%; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--ds-color-bg); color: var(--ds-color-text); box-shadow: var(--ds-shadow-3); }
+  .ds-drawer::backdrop { background: var(--ds-color-text); opacity: 0.4; }
+  .ds-drawer__head { position: sticky; inset-block-start: 0; display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); background: var(--ds-color-surface); border-block-end: 1px solid var(--ds-color-border); }
+  .ds-drawer__body { display: grid; gap: var(--ds-space-5); padding: var(--ds-space-5); }
+  .ds-drawer__body > * { min-inline-size: 0; }
+
+  /* Definition list of facts (lead detail). */
+  .ds-facts { display: grid; grid-template-columns: minmax(7rem, auto) 1fr; gap: var(--ds-space-2) var(--ds-space-4); margin: 0; }
+  .ds-facts dt { color: var(--ds-color-text-muted); font-weight: 600; }
+  .ds-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+  /* Toast: one live status line. Render inside role="status". */
+  .ds-toast { position: fixed; inset-inline-start: 50%; inset-block-end: calc(var(--ds-space-6) + env(safe-area-inset-bottom, 0px)); z-index: 30; padding: var(--ds-space-3) var(--ds-space-5); border-radius: var(--ds-radius-pill); background: var(--ds-color-text); color: var(--ds-color-surface); font-weight: 700; box-shadow: var(--ds-shadow-3); transform: translateX(-50%); }
+
+  /* Centered empty or gate state. */
+  .ds-empty { display: grid; justify-items: center; gap: var(--ds-space-3); padding: var(--ds-space-8) var(--ds-space-5); text-align: center; color: var(--ds-color-text-muted); }
+  .ds-empty__title { margin: 0; color: var(--ds-color-text); font: 800 var(--ds-text-2)/1.1 var(--ds-font-display); }
 
   @media (prefers-reduced-motion: reduce) {
     *,

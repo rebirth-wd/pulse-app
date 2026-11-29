@@ -8,7 +8,8 @@ import { connect, toDb, type PgClient } from "./client";
 import { siteKeys, sites, tenants } from "./schema";
 
 export interface ProvisionInput {
-  tenant: { name: string; notifyEmail: string; replyToEmail?: string };
+  /** clerkOrgId links the tenant to a Clerk Organization (D7, D25). Omit to leave the link as it is. */
+  tenant: { name: string; notifyEmail: string; replyToEmail?: string; clerkOrgId?: string };
   site: {
     key: string;
     name: string;
@@ -36,14 +37,24 @@ export async function provisionSite(owner: PgClient, input: ProvisionInput): Pro
     if (existing) {
       await tx
         .update(tenants)
-        .set({ name: input.tenant.name, notifyEmail: input.tenant.notifyEmail, replyToEmail: input.tenant.replyToEmail ?? null })
+        .set({
+          name: input.tenant.name,
+          notifyEmail: input.tenant.notifyEmail,
+          replyToEmail: input.tenant.replyToEmail ?? null,
+          ...(input.tenant.clerkOrgId ? { clerkOrgId: input.tenant.clerkOrgId } : {}),
+        })
         .where(eq(tenants.id, existing.tenantId));
       await tx.update(sites).set(siteValues).where(eq(sites.id, existing.siteId));
       return { tenantId: existing.tenantId, siteId: existing.siteId };
     }
     const [t] = await tx
       .insert(tenants)
-      .values({ name: input.tenant.name, notifyEmail: input.tenant.notifyEmail, replyToEmail: input.tenant.replyToEmail ?? null })
+      .values({
+        name: input.tenant.name,
+        notifyEmail: input.tenant.notifyEmail,
+        replyToEmail: input.tenant.replyToEmail ?? null,
+        clerkOrgId: input.tenant.clerkOrgId ?? null,
+      })
       .returning({ id: tenants.id });
     const [s] = await tx
       .insert(sites)

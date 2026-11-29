@@ -4,6 +4,8 @@
 # In deployed Workers the DB is reached through the Hyperdrive binding instead (D3).
 DATABASE_URL=postgresql://APP_ROLE:PASSWORD@HOST/pulse?sslmode=require
 RESEND_API_KEY=re_xxx
-CLERK_SECRET_KEY=sk_test_xxx
+# Dashboard auth (D25). The API never needs the Clerk secret key: it verifies session tokens with the
+# instance's public JWKS (derived from the publishable key) or CLERK_JWT_KEY (PEM public key).
 CLERK_PUBLISHABLE_KEY=pk_test_xxx
+DASHBOARD_ORIGINS=http://localhost:5173
 SENTRY_DSN=https://xxx@oXXX.ingest.de.sentry.io/XXX

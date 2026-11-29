@@ -2,6 +2,13 @@ export const E2E_DB = "pulse_e2e";
 export const SITE_KEY = "pk_e2e_site_0001";
 export const HOST = "http://127.0.0.1:4400";
 export const API = "http://127.0.0.1:8787";
+/** Dashboard SPA, built with VITE_AUTH_MODE=test and served by vite preview. */
+export const DASHBOARD = "http://127.0.0.1:5173";
+export const CLERK_ORG = "org_e2e_calder";
+export const OTHER_ORG = "org_e2e_other";
+/** Fake Clerk instance for E2E: the API derives this issuer from the publishable key. */
+export const E2E_CLERK_HOST = "pulse-e2e.clerk.accounts.dev";
+export const E2E_CLERK_PK = `pk_test_${Buffer.from(`${E2E_CLERK_HOST}$`).toString("base64")}`;
 
 /** Owner/superuser URL of the Postgres server (TEST_DATABASE_URL). E2E always needs a database. */
 export function e2eServer(): string {

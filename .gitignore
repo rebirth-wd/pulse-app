@@ -3,6 +3,7 @@ node_modules/
 .pnpm-store/
 # build
 dist/
+dist-e2e/
 build/
 .astro/
 .turbo/
