@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import type { PgClient } from "@rebirth-wd/db";
 import type { Job } from "./lib/jobs";
 import type { DashboardAuth } from "./lib/auth";
+import type { OrgRole } from "@rebirth-wd/shared";
 
 /** Worker bindings and vars. Secrets are set with `wrangler secret put` (see .dev.vars.example). */
 export interface Bindings {
@@ -24,6 +25,8 @@ export interface Bindings {
   CLERK_JWT_KEY?: string;
   /** Comma-separated dashboard origins: CORS allowlist and the accepted token `azp` values. */
   DASHBOARD_ORIGINS?: string;
+  /** Comma-separated Clerk user ids with operator (super-admin) access to /v1/operator/* (D28). Public ids, not secrets. */
+  OPERATOR_USER_IDS?: string;
 }
 
 /** Per-request services, swappable in tests. */
@@ -38,6 +41,10 @@ export type Variables = {
   db(): Promise<PgClient>;
   /** Set by dashboardAuth on /v1/dashboard/* routes. */
   auth: DashboardAuth;
+  /** Set on /v1/onboarding/* routes: a verified session with an active org that may not be linked yet. */
+  session: { userId: string; orgId: string; role: OrgRole };
+  /** Set on /v1/operator/* routes: a verified operator (D28). */
+  operator: { userId: string };
 };
 export type AppEnv = { Bindings: Bindings; Variables: Variables };
 export type App = Hono<AppEnv>;
@@ -54,7 +61,10 @@ export type QueueHandler = (job: Job, env: Bindings, deps: Deps) => Promise<void
 /** A feature module: a folder under src/modules/<name>/ plus one line in registry.ts. */
 export interface PulseModule {
   name: string;
-  /** Mounted under /v1. Routes under /dashboard/* are authenticated (Clerk) and get `c.var.auth`. */
+  /**
+   * Mounted under /v1. Clerk-authenticated groups: /dashboard/* (`c.var.auth`), /onboarding/* (`c.var.session`),
+   * /operator/* (`c.var.operator`).
+   */
   routes?: (app: App) => void;
   jobs?: CronJob[];
   /** Queue handlers keyed by job type (D10: email jobs only). */

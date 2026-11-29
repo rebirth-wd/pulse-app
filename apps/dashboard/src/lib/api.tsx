@@ -1,4 +1,12 @@
-import { createDashboardClient, type DashboardClient, type DashboardMe } from "@rebirth-wd/shared";
+import {
+  createDashboardClient,
+  createOnboardingClient,
+  createOperatorClient,
+  type DashboardClient,
+  type DashboardMe,
+  type OnboardingClient,
+  type OperatorClient,
+} from "@rebirth-wd/shared";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 export const ApiContext = createContext<DashboardClient | null>(null);
@@ -10,6 +18,22 @@ export function useApi(): DashboardClient {
 }
 
 export const makeClient = (baseUrl: string, getToken: () => Promise<string | null>) => createDashboardClient(baseUrl, getToken);
+
+/** Operator (/v1/operator/*) and "Link this business" (/v1/onboarding/*) clients, made once by App. */
+export interface ExtraClients {
+  operator: OperatorClient;
+  onboarding: OnboardingClient;
+}
+export const makeExtraClients = (baseUrl: string, getToken: () => Promise<string | null>): ExtraClients => ({
+  operator: createOperatorClient(baseUrl, getToken),
+  onboarding: createOnboardingClient(baseUrl, getToken),
+});
+export const ExtraClientsContext = createContext<ExtraClients | null>(null);
+export function useExtraClients(): ExtraClients {
+  const c = useContext(ExtraClientsContext);
+  if (!c) throw new Error("ExtraClientsContext missing");
+  return c;
+}
 
 /** The signed-in business: tenant, role and sites. Loaded once by the shell. */
 export const MeContext = createContext<DashboardMe | null>(null);

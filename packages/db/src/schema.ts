@@ -19,6 +19,8 @@ export const tenants = pgTable("tenants", {
   replyToEmail: text("reply_to_email"),
   /** Clerk Organization id (D7). Set in Phase 6 when the tenant signs in. */
   clerkOrgId: text("clerk_org_id").unique(),
+  /** Set by the operator (e.g. unpaid subscription, D30): the business can no longer open the dashboard. */
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -138,4 +140,43 @@ export const emailSuppressions = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.email] }), check("email_suppressions_lower", sql`${t.email} = lower(${t.email})`)],
 );
 
-export const schema = { tenants, sites, siteKeys, enquiries, enquiryNotes, emailSuppressions };
+/**
+ * Operator audit log (D29). Not tenant-owned: one row per operator change (link, unlink, onboard).
+ * RLS on with no policy and no grants: only the SECURITY DEFINER pulse_op_* functions in 0005 write or read it.
+ */
+export const operatorAudit = pgTable(
+  "operator_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Clerk user id of the operator. */
+    actor: text("actor").notNull(),
+    action: text("action").notNull(),
+    tenantId: uuid("tenant_id"),
+    detail: jsonb("detail").notNull().default(sql`'{}'::jsonb`),
+    createdAt: createdAt(),
+  },
+  (t) => [index("operator_audit_created_idx").on(t.createdAt.desc())],
+);
+
+/**
+ * "Link this business" requests from Clerk orgs that are not linked to a tenant yet (D30). The operator approves
+ * (links to a tenant) or declines. Written only by the SECURITY DEFINER functions in 0005.
+ */
+export const linkRequests = pgTable(
+  "link_requests",
+  {
+    orgId: text("org_id").primaryKey(),
+    /** Clerk user id that pressed the button. */
+    userId: text("user_id").notNull(),
+    /** Org name as the requester's browser reported it. Display only, never trusted. */
+    orgName: text("org_name").notNull(),
+    status: text("status", { enum: ["pending", "declined"] }).notNull().default("pending"),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("link_requests_status_check", sql`${t.status} in ('pending','declined')`),
+    check("link_requests_org_name_len", sql`char_length(${t.orgName}) between 1 and 100`),
+  ],
+);
+
+export const schema = { tenants, sites, siteKeys, enquiries, enquiryNotes, emailSuppressions, operatorAudit, linkRequests };

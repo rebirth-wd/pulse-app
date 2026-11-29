@@ -22,3 +22,18 @@ export {
 } from "./repositories";
 export * as tables from "./schema";
 export { ENQUIRY_STATUSES } from "./schema";
+export {
+  orgAccess,
+  requestLink,
+  operatorRepo,
+  OperatorError,
+  OPERATOR_ERRORS,
+  type OrgAccess,
+  type OperatorErrorCode,
+  type OperatorRepo,
+  type OperatorTenantRow,
+  type LinkRequestRow,
+  type OperatorLeadRow,
+  type AuditRow,
+  type NewTenantInput,
+} from "./operator";

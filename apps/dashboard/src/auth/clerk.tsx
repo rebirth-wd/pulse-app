@@ -1,4 +1,4 @@
-import { ClerkProvider, OrganizationSwitcher, SignIn, SignUp, TaskChooseOrganization, UserButton, useAuth } from "@clerk/react";
+import { ClerkProvider, OrganizationSwitcher, SignIn, SignUp, TaskChooseOrganization, UserButton, useAuth, useOrganization } from "@clerk/react";
 import { useMemo, type ReactNode } from "react";
 import { useLocation } from "../lib/router";
 import { AuthContext, type Auth } from "./context";
@@ -38,16 +38,19 @@ function Bridge({ children }: { children: ReactNode }) {
   // treatPendingAsSignedOut: false so a session still choosing an org is "signed in, no org" (ChooseOrg),
   // not "signed out".
   const { isLoaded, isSignedIn, orgId, getToken } = useAuth({ treatPendingAsSignedOut: false });
+  const { organization } = useOrganization();
+  const orgName = organization?.name ?? null;
   const value = useMemo<Auth>(
     () => ({
       status: !isLoaded ? "loading" : isSignedIn ? "signed-in" : "signed-out",
       orgId: orgId ?? null,
+      orgName,
       getToken: () => getToken(),
       SignIn: SignInScreen,
       ChooseOrg,
       AccountControls,
     }),
-    [isLoaded, isSignedIn, orgId, getToken],
+    [isLoaded, isSignedIn, orgId, orgName, getToken],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

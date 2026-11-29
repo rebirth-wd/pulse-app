@@ -65,3 +65,26 @@ describe("format", () => {
     expect(timeAgo("2026-11-28T10:00:00Z", now)).toBe("1 day ago");
   });
 });
+
+describe("operator helpers", () => {
+  it("counts unseen bell items: newer leads plus every pending request", async () => {
+    const { unseenCount } = await import("./features/operator/Bell");
+    const lead = (createdAt: string) => ({ id: crypto.randomUUID(), tenantId: crypto.randomUUID(), tenantName: "A", projectLabel: "Kitchen", suburb: null, status: "new", createdAt });
+    const n = {
+      leads: [lead("2026-11-29T10:00:00Z"), lead("2026-11-29T08:00:00Z")],
+      pendingRequests: [{ orgId: "org_x", orgName: "X", status: "pending" as const, requestedAt: "2026-11-29T07:00:00Z" }],
+      overdue: [],
+    };
+    expect(unseenCount(undefined, 0)).toBe(0);
+    expect(unseenCount(n, 0)).toBe(3);
+    expect(unseenCount(n, Date.parse("2026-11-29T09:00:00Z"))).toBe(2);
+    expect(unseenCount({ ...n, pendingRequests: [] }, Date.parse("2026-11-29T11:00:00Z"))).toBe(0);
+  });
+  it("describes audit entries in plain words", async () => {
+    const { describeAudit } = await import("./features/operator/Operator");
+    expect(describeAudit("link", { orgId: "org_1", previousOrgId: null }, "Calder + Vale")).toBe("Linked Calder + Vale");
+    expect(describeAudit("link", { previousOrgId: "org_0" }, "Calder + Vale")).toBe("Linked Calder + Vale (replacing its previous link)");
+    expect(describeAudit("create_tenant", { name: "Gamma", orgId: "org_g" })).toBe("Added Gamma and linked it");
+    expect(describeAudit("suspend", {}, "Gamma")).toBe("Suspended Gamma");
+  });
+});

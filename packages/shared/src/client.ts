@@ -11,6 +11,16 @@ import type {
   EnquiryNote,
   EnquiryUpdate,
 } from "./dashboard";
+import type {
+  LinkOrgBody,
+  LinkState,
+  OperatorAuditEntry,
+  OperatorMe,
+  OperatorNotifications,
+  OperatorOverview,
+  TenantCreate,
+  TenantCreated,
+} from "./operator";
 
 export class PulseApiError extends Error {
   constructor(
@@ -91,3 +101,72 @@ export function createDashboardClient(
 
 export { API_VERSION, JOURNEY_MAX_PAGES } from "./constants";
 export type { EnquiryCreate, EnquiryCreated, Journey, WidgetConfig, SiteFormConfig, ProjectOption } from "./core";
+
+/** Authenticated JSON caller shared by the dashboard, operator and onboarding clients. */
+function authedCaller(base: string, getToken: () => Promise<string | null>, fetchImpl: typeof fetch) {
+  return async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+    const token = await getToken();
+    const headers: Record<string, string> = { accept: "application/json" };
+    if (token) headers.authorization = `Bearer ${token}`;
+    const req: RequestInit = { method: init.method ?? "GET", headers };
+    if (init.body !== undefined) {
+      headers["content-type"] = "application/json";
+      req.body = JSON.stringify(init.body);
+    }
+    const res = await fetchImpl(base + path, req);
+    const body = (await res.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string> };
+    if (!res.ok) throw new PulseApiError(res.status, body.error ?? "http_error", body.fields);
+    return body as T;
+  };
+}
+
+/** Operator (super-admin) client: /v1/operator/* (D28). */
+export interface OperatorClient {
+  me(): Promise<OperatorMe>;
+  overview(): Promise<OperatorOverview>;
+  notifications(): Promise<OperatorNotifications>;
+  audit(): Promise<{ items: OperatorAuditEntry[] }>;
+  createTenant(body: TenantCreate): Promise<TenantCreated>;
+  linkOrg(tenantId: string, orgId: LinkOrgBody["orgId"]): Promise<{ ok: true }>;
+  unlinkOrg(tenantId: string): Promise<{ ok: true }>;
+  setSuspended(tenantId: string, suspended: boolean): Promise<{ ok: true }>;
+  declineRequest(orgId: string): Promise<{ ok: true }>;
+}
+
+export function createOperatorClient(
+  baseUrl: string,
+  getToken: () => Promise<string | null>,
+  fetchImpl: typeof fetch = (...a) => fetch(...a),
+): OperatorClient {
+  const call = authedCaller(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}/operator`, getToken, fetchImpl);
+  const t = (id: string) => `/tenants/${encodeURIComponent(id)}`;
+  return {
+    me: () => call("/me"),
+    overview: () => call("/overview"),
+    notifications: () => call("/notifications"),
+    audit: () => call("/audit"),
+    createTenant: (body) => call("/tenants", { method: "POST", body }),
+    linkOrg: (id, orgId) => call(`${t(id)}/org`, { method: "PUT", body: { orgId } }),
+    unlinkOrg: (id) => call(`${t(id)}/unlink`, { method: "POST", body: {} }),
+    setSuspended: (id, suspended) => call(`${t(id)}/suspend`, { method: "POST", body: { suspended } }),
+    declineRequest: (orgId) => call(`/link-requests/${encodeURIComponent(orgId)}/decline`, { method: "POST", body: {} }),
+  };
+}
+
+/** "Link this business" for a signed-in org that is not linked yet: /v1/onboarding/link-request (D30). */
+export interface OnboardingClient {
+  linkState(): Promise<LinkState>;
+  requestLink(orgName: string): Promise<LinkState>;
+}
+
+export function createOnboardingClient(
+  baseUrl: string,
+  getToken: () => Promise<string | null>,
+  fetchImpl: typeof fetch = (...a) => fetch(...a),
+): OnboardingClient {
+  const call = authedCaller(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}/onboarding`, getToken, fetchImpl);
+  return {
+    linkState: () => call("/link-request"),
+    requestLink: (orgName) => call("/link-request", { method: "POST", body: { orgName } }),
+  };
+}

@@ -2,9 +2,11 @@ import { PulseApiError } from "@rebirth-wd/shared";
 import { useMemo, type ReactNode } from "react";
 import { useAuthAdapter } from "./auth/context";
 import { features } from "./features/registry";
-import { ApiContext, MeContext, makeClient, useApi, useAsync, useMe } from "./lib/api";
+import { ApiContext, ExtraClientsContext, MeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
+import { LinkBusiness, NotActive } from "./features/link/LinkBusiness";
+import { OperatorApp } from "./features/operator/Operator";
+import { OperatorLink } from "./features/operator/OperatorLink";
 import { navigate, useLocation } from "./lib/router";
-import { CopyCode } from "./lib/CopyCode";
 import { ToastProvider } from "./lib/toast";
 
 const Logo = () => (
@@ -17,6 +19,8 @@ const Logo = () => (
 export function App({ apiBase }: { apiBase: string }) {
   const auth = useAuthAdapter();
   const client = useMemo(() => makeClient(apiBase, auth.getToken), [apiBase, auth.getToken]);
+  const extra = useMemo(() => makeExtraClients(apiBase, auth.getToken), [apiBase, auth.getToken]);
+  const { path } = useLocation();
   if (auth.status === "loading") return <Splash>Loading…</Splash>;
   if (auth.status === "signed-out")
     return (
@@ -32,15 +36,14 @@ export function App({ apiBase }: { apiBase: string }) {
     );
   return (
     <ApiContext.Provider value={client}>
-      <ToastProvider>
-        <Business key={auth.orgId} />
-      </ToastProvider>
+      <ExtraClientsContext.Provider value={extra}>
+        <ToastProvider>{path === "/operator" || path.startsWith("/operator/") ? <OperatorApp /> : <Business key={auth.orgId} />}</ToastProvider>
+      </ExtraClientsContext.Provider>
     </ApiContext.Provider>
   );
 }
 
 function Business() {
-  const auth = useAuthAdapter();
   const api = useApi();
   const me = useAsync(() => api.me(), []);
   if (me.loading && !me.data) return <Splash>Loading your leads…</Splash>;
@@ -49,13 +52,13 @@ function Business() {
     if (e instanceof PulseApiError && e.code === "org_not_linked")
       return (
         <Frame>
-          <div className="ds-empty">
-            <h1 className="ds-empty__title">This business isn't connected to Pulse yet</h1>
-            <p>Send this code to Rebirth Web Design and we'll connect it:</p>
-            <CopyCode code={auth.orgId!} />
-            <p>Or switch to another business:</p>
-            <auth.AccountControls />
-          </div>
+          <LinkBusiness onLinked={me.reload} />
+        </Frame>
+      );
+    if (e instanceof PulseApiError && e.code === "tenant_suspended")
+      return (
+        <Frame>
+          <NotActive />
         </Frame>
       );
     return (
@@ -117,6 +120,7 @@ function Shell() {
           ))}
         </nav>
         <div className="ds-app-bar__actions">
+          <OperatorLink />
           <auth.AccountControls />
         </div>
       </header>

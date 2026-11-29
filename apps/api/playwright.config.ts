@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
-import { DASHBOARD, E2E_CLERK_PK, e2eDbUrl } from "./e2e/env";
+import { DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl } from "./e2e/env";
 
 // Throwaway RSA pair standing in for Clerk's signing key (no Clerk calls, no real orgs). Generated once in the
 // runner; workers inherit it through the environment so specs can sign tokens the local API accepts.
@@ -13,6 +13,7 @@ const dashboardVars = [
   `CLERK_PUBLISHABLE_KEY:${E2E_CLERK_PK}`,
   `CLERK_JWT_KEY:${process.env.PULSE_E2E_PUBLIC_KEY}`,
   `DASHBOARD_ORIGINS:${DASHBOARD}`,
+  `OPERATOR_USER_IDS:${E2E_OPERATOR}`,
 ]
   .map((v) => `--var ${v}`)
   .join(" ");
