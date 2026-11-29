@@ -50,7 +50,7 @@ Node 22.12+ (CI uses 24). TypeScript is pinned `~6.0`: typescript-eslint does no
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 service), build, the Playwright E2E and `changeset status` on every PR. A PR without a changeset fails CI.
 
-`.github/workflows/deploy-api.yml` deploys the API on every push to `main`: migrations (owner role), then queue `pulse-email`, Hyperdrive `pulse-db` (connects as `pulse_app`; the password is generated once by the workflow and lives only in Hyperdrive) and secret `UNSUBSCRIBE_SECRET` are created only if missing. `RESEND_API_KEY` is refreshed from the repo secret each deploy. Live at `https://rebirth-pulse-api.alexharris0079.workers.dev`.
+`.github/workflows/deploy-api.yml` deploys the API on every push to `main`: migrations (owner role), then queue `pulse-email`, Hyperdrive `pulse-db` (connects as `pulse_app`; the password is generated once by the workflow and lives only in Hyperdrive) and secret `UNSUBSCRIBE_SECRET` are created only if missing. `RESEND_API_KEY` is refreshed from the repo secret each deploy. Live at `https://rebirth-pulse-api.alexharris0079.workers.dev`. The `CLOUDFLARE_API_TOKEN` needs **Account > Hyperdrive > Edit** on top of the "Edit Cloudflare Workers" template; without it the Hyperdrive step fails with "Authentication error [code: 10000]".
 
 ## Releasing
 
