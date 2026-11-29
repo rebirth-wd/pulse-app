@@ -1,5 +1,6 @@
 import type { ModuleKey } from "@rebirth-wd/shared";
 import type { ComponentType } from "react";
+import { Analytics } from "./analytics/Analytics";
 import { Billing } from "./billing/Billing";
 import { Inbox } from "./inbox/Inbox";
 import { Settings } from "./settings/Settings";
@@ -18,6 +19,7 @@ export interface Feature {
 
 export const features: Feature[] = [
   { path: "/", label: "Leads", component: Inbox, requires: "enquiries" },
+  { path: "/analytics", label: "Analytics", component: Analytics, requires: "analytics" },
   { path: "/settings", label: "Settings", component: Settings, requires: "enquiries" },
   { path: "/billing", label: "Plan", component: Billing },
 ];

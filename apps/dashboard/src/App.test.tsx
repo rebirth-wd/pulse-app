@@ -47,7 +47,7 @@ describe("feature registry", () => {
   });
   it("gates the enquiry pages on the enquiries module and leaves the plan page open to every plan", () => {
     const by = Object.fromEntries(features.map((f) => [f.path, f.requires]));
-    expect(by).toEqual({ "/": "enquiries", "/settings": "enquiries", "/billing": undefined });
+    expect(by).toEqual({ "/": "enquiries", "/analytics": "analytics", "/settings": "enquiries", "/billing": undefined });
   });
 });
 

@@ -1,5 +1,5 @@
 import { PulseApiError } from "@rebirth-wd/shared";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useAuthAdapter } from "./auth/context";
 import { Locked } from "./features/billing/Locked";
 import { features } from "./features/registry";
@@ -87,6 +87,15 @@ function Shell() {
   const { path } = useLocation();
   const feature = features.find((f) => f.path === path);
   const Page = feature?.component;
+  // A plan without the lead inbox opens on the first page it does include. Leads stays in the menu and
+  // explains itself when pressed.
+  useEffect(() => {
+    const has = (f: (typeof features)[number]) => !f.requires || me.entitlements.modules.includes(f.requires);
+    const home = features.find((f) => f.path === "/");
+    const first = features.find((f) => f.requires && has(f));
+    // Runs once, when the business shell first opens.
+    if (location.pathname === "/" && !location.search && home && !has(home) && first) navigate(first.path, { replace: true });
+  }, []);
   return (
     <>
       <a className="ds-skip-link" href="#main">

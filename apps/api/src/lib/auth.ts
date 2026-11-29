@@ -100,7 +100,7 @@ export async function verifySessionToken(token: string, env: Bindings): Promise<
 }
 
 const ALLOW_HEADERS = "authorization, content-type";
-const ALLOW_METHODS = "GET, POST, PUT, PATCH";
+const ALLOW_METHODS = "GET, POST, PUT, PATCH, DELETE";
 
 /** Comma-separated Clerk user ids allowed into /v1/operator/* (D28). Empty = no operators. */
 export const operatorUserIds = (env: Bindings): string[] =>

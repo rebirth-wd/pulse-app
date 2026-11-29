@@ -96,8 +96,12 @@ test("a new business starts free, finds the enquiry tracker locked, and sees the
   await axe(page);
   await page.getByRole("button", { name: "Start free" }).click();
 
-  // The dashboard opens for the new tenant. Leads belongs to the enquiry tracker, which Free does not include.
+  // The dashboard opens for the new tenant on the page Free includes: website analytics.
   await expect(page.locator(".ds-app-bar__tenant")).toHaveText("Corner Cafe");
+  await expect(page).toHaveURL(`${DASHBOARD}/analytics`);
+  await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
+  // Leads belongs to the enquiry tracker, which Free does not include.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Leads" }).click();
   await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
   await expect(page.getByText("Corner Cafe is on the Free plan. Enquiry tracker comes with the Leads plan and above.")).toBeVisible();
   await axe(page);
@@ -116,7 +120,7 @@ test("a new business starts free, finds the enquiry tracker locked, and sees the
   await expect(page.getByRole("heading", { name: "Plan", exact: true })).toBeVisible();
   const current = page.getByRole("region", { name: "Free" });
   await expect(current.getByText("Your plan", { exact: true })).toBeVisible();
-  await expect(current.getByRole("listitem")).toHaveText(["Website analytics (coming soon)"]);
+  await expect(current.getByRole("listitem")).toHaveText(["Website analytics"]);
   const plans = page.getByRole("region", { name: "All plans" });
   await expect(plans.getByRole("heading", { level: 3 })).toHaveText(["Free", "Leads", "Site", "Pro"]);
   await expect(plans.locator(".pulse-billing__price")).toHaveText(["$0", "$29 a month", "$59 a month", "$99 a month"]);
@@ -142,7 +146,7 @@ test("a Rebirth client is on the Managed plan: everything open, nothing to pay",
   await page.goto(`${DASHBOARD}/billing`);
   const current = page.getByRole("region", { name: "Managed" });
   await expect(current.getByText("There's nothing to pay here.")).toBeVisible();
-  await expect(current.getByRole("listitem")).toHaveText(["Website analytics (coming soon)", "Enquiry tracker", "Site content (coming soon)", "AI drafts (coming soon)"]);
+  await expect(current.getByRole("listitem")).toHaveText(["Website analytics", "Enquiry tracker", "Site content (coming soon)", "AI drafts (coming soon)"]);
   await expect(page.getByRole("region", { name: "All plans" })).toHaveCount(0);
   await axe(page);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Leads" }).click();
@@ -154,6 +158,8 @@ test("when a Free tenant's plan becomes Leads (as the Stripe webhook does), the 
   const { tenantId } = await freeTenantWithSite();
   await signIn(page, FREE_ORG);
   await page.goto(DASHBOARD);
+  await expect(page).toHaveURL(`${DASHBOARD}/analytics`); // Free opens on the page it includes
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Leads" }).click();
   await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
   await db(
     "UPDATE subscriptions SET plan = 'leads', source = 'stripe', status = 'active', stripe_customer_id = 'cus_e2e', stripe_subscription_id = 'sub_e2e', current_period_end = '2027-01-15T00:00:00Z' WHERE tenant_id = $1",
@@ -165,7 +171,7 @@ test("when a Free tenant's plan becomes Leads (as the Stripe webhook does), the 
   await page.goto(`${DASHBOARD}/billing`);
   const current = page.getByRole("region", { name: "Leads" });
   await expect(current.getByText("Renews on 15 January 2027.")).toBeVisible();
-  await expect(current.getByRole("listitem")).toHaveText(["Website analytics (coming soon)", "Enquiry tracker"]);
+  await expect(current.getByRole("listitem")).toHaveText(["Website analytics", "Enquiry tracker"]);
 });
 
 test("the widget keeps the site's own form for a tenant without the enquiry tracker, and no lead is lost", async ({ page }) => {
@@ -227,9 +233,10 @@ test("a plan picked on the website is preselected; with payments off the account
   expect(row).toEqual({ plan: "free", source: "free" });
   await axe(page);
   await noSideScroll(page);
-  // The choice is used once: a later visit opens the dashboard as usual.
+  // The choice is used once: a later visit opens the dashboard as usual (Free opens on Analytics).
   await page.goto(DASHBOARD);
-  await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
+  await expect(page).toHaveURL(`${DASHBOARD}/analytics`);
+  await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
 });
 
 test("a plan that isn't on sale, or isn't a real plan, falls back to Free", async ({ page }) => {
@@ -239,8 +246,8 @@ test("a plan that isn't on sale, or isn't a real plan, falls back to Free", asyn
   await page.goto(`${DASHBOARD}/sign-up?plan=managed`);
   await expect(page.getByRole("radio", { name: /^Free/ })).toBeChecked();
   await page.getByRole("button", { name: "Start free" }).click();
-  await expect(page).toHaveURL(`${DASHBOARD}/`);
-  await expect(page.getByRole("heading", { name: "Leads isn't part of your plan" })).toBeVisible();
+  await expect(page).toHaveURL(`${DASHBOARD}/analytics`);
+  await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
 });
 
 test("with payments on, choosing Leads creates the account and goes to Checkout (billing mode and Checkout mocked in the browser)", async ({ page }) => {

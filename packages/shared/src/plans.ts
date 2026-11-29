@@ -99,7 +99,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
  * Modules that exist today. The others are planned (docs/plans/billing-and-tiers.md) and shown as "coming soon";
  * a plan whose own module is not built is not sold (`available: false`). Add a module here when it ships.
  */
-export const LIVE_MODULES: readonly ModuleKey[] = ["enquiries"];
+export const LIVE_MODULES: readonly ModuleKey[] = ["analytics", "enquiries"];
 
 /** The cheapest paid plan that includes `module`. */
 export function cheapestPlanWith(module: ModuleKey): PaidPlanId | undefined {
