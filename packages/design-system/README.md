@@ -35,8 +35,12 @@ Cascade layers are `ds.tokens, ds.brand, ds.components`. Put client overrides in
 
 Run the contrast tests (`pnpm --filter @rebirth-wd/design-system test`) against any new brand colours.
 
-## Components (v0.1)
+## Components
 
-`ds-container`, `ds-heading`, `ds-skip-link`, `ds-button` (`--accent`, `--soft`, `--ghost`), `ds-chip` (`aria-pressed`), `ds-card`, `ds-field` / `ds-label` / `ds-input` / `ds-hint` / `ds-error`, `ds-badge` (`--new`, `--quoted`, `--won`, `--overdue`). Every transition and view transition is off under `prefers-reduced-motion: reduce`.
+Core (v0.1): `ds-container`, `ds-heading`, `ds-skip-link`, `ds-button` (`--accent`, `--soft`, `--ghost`), `ds-chip` (`aria-pressed`), `ds-card`, `ds-field` / `ds-label` / `ds-input` / `ds-hint` / `ds-error`, `ds-badge` (`--new`, `--quoted`, `--won`, `--overdue`). 
+
+Site (v0.2): `ds-visually-hidden`, `ds-section` (`ds-section--tight`, `ds-section__head`, `ds-section__title`), `ds-eyebrow`, `ds-lead`, `ds-grid` (set `--ds-grid-min`), `ds-nav` (`ds-nav__inner`, `ds-nav__brand`, `ds-nav__links`, `ds-nav__link` with `aria-current`, `ds-nav__actions`), `ds-search-trigger`, `ds-dock` (+ `ds-has-dock` on body), `ds-dialog` (`ds-dialog__input`, `ds-dialog__list`, `ds-dialog__item`), `ds-hero` (`ds-hero__main`, `ds-hero__title`, `ds-hero__tiles`), `ds-tile` (`ds-tile--quote`, `ds-tile__quote`), `ds-trust`, `ds-media-card` (`ds-media-card__media`, `ds-media-card__body`, `ds-media-card__title`, `ds-media-card__meta`), `ds-tags`, `ds-testimonial`, `ds-stars`, `ds-steps`, `ds-faq` (`ds-faq__answer`, on `<details>`), `ds-cta-band` (`ds-cta-band__actions`), `ds-footer` (`ds-footer__grid`, `ds-footer__legal`), `ds-fieldset`, `ds-choices`, `ds-choice`, `ds-check`, `ds-alert` (`ds-alert--success`, `ds-alert--danger`), `ds-prose`.
+
+Every transition and view transition is off under `prefers-reduced-motion: reduce`.
 
 Fonts (Bricolage Grotesque, Figtree) are not bundled: self-host them in the consuming site and preload.
