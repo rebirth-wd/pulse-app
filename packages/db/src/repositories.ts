@@ -6,6 +6,7 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { ModuleKeyValue } from "./billing";
 import { toDb, type Db, type PgClient } from "./client";
+import { featureRepos, type FeatureKeyValue } from "./features";
 import type { ENQUIRY_STATUSES} from "./schema";
 import { emailSuppressions, enquiries, enquiryNotes, siteKeys, sites, subscriptions, tenants } from "./schema";
 import { withTenant } from "./with-tenant";
@@ -52,6 +53,7 @@ const likeEscape = (v: string) => v.replace(/[\\%_]/g, (m) => `\\${m}`);
 export function tenantRepos(db: Db, tenantId: string) {
   const own = eq(enquiries.tenantId, tenantId);
   return {
+    ...featureRepos(db, tenantId),
     tenantId,
     tenant: {
       async get(): Promise<TenantRow | undefined> {
@@ -241,6 +243,21 @@ export async function findSiteKey(client: PgClient, key: string): Promise<{ tena
   const { rows } = await client.query<{ tenant_id: string; site_id: string; modules: ModuleKeyValue[] }>("SELECT * FROM pulse_site_for_key($1)", [key]);
   const r = rows[0];
   return r ? { tenantId: r.tenant_id, siteId: r.site_id, modules: r.modules } : undefined;
+}
+
+/**
+ * Like findSiteKey, plus the features the operator switched on for the tenant (Phase 1 prototype). One query.
+ */
+export async function findSiteAccess(
+  client: PgClient,
+  key: string,
+): Promise<{ tenantId: string; siteId: string; modules: ModuleKeyValue[]; features: FeatureKeyValue[] } | undefined> {
+  const { rows } = await client.query<{ tenant_id: string; site_id: string; modules: ModuleKeyValue[]; features: FeatureKeyValue[] }>(
+    "SELECT * FROM pulse_site_access($1)",
+    [key],
+  );
+  const r = rows[0];
+  return r ? { tenantId: r.tenant_id, siteId: r.site_id, modules: r.modules, features: r.features } : undefined;
 }
 
 /** Dashboard entry point: the tenant linked to a verified Clerk org id (via a SECURITY DEFINER function, ids only). */

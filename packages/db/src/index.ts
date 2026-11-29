@@ -4,6 +4,7 @@ export {
   inTenant,
   tenantRepos,
   findSiteKey,
+  findSiteAccess,
   tenantsWithOverdue,
   findTenantByClerkOrg,
   OPEN_STATUSES,
@@ -21,7 +22,7 @@ export {
   type NewEnquiry,
 } from "./repositories";
 export * as tables from "./schema";
-export { ENQUIRY_STATUSES } from "./schema";
+export { ENQUIRY_STATUSES, FEATURE_KEYS } from "./schema";
 export {
   orgAccess,
   requestLink,
@@ -50,3 +51,27 @@ export {
   type PlanIdValue,
   type SubscriptionSourceValue,
 } from "./billing";
+export {
+  tenantFeatures,
+  tenantsDueReport,
+  purgeConsentLog,
+  operatorFeatureRepo,
+  FeatureError,
+  FEATURE_ERRORS,
+  type FeatureErrorCode,
+  type FeatureKeyValue,
+  type OperatorTenantSettings,
+  type ResendKeyChange,
+  type TenantSettingsRow,
+  type ReplyDraftRow,
+  type ReplyDraftStatus,
+  type AttributionRow,
+  type NewAttribution,
+  type MonthlyReportRow,
+  type ConsentLogRow,
+  type SmsMessageRow,
+  type SmsStatus,
+  type ResponseClock,
+  type SourceStat,
+  type PeriodStats,
+} from "./features";
