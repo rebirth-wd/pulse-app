@@ -4,6 +4,14 @@ Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEA
 
 **How decisions are made (Alex, 2026-11-30).** Threads never stop to ask Alex and never leave work waiting on a decision card. The thread makes the call, picks the simplest reversible option, records it here with the reason and keeps building. Anything that needs Alex's hands (accounts, real secrets, payment, domain verification, legal review) is built pluggable behind config and mocks, switched off, and listed under "Needs Alex" in the thread's final report. Budget stays $0: never spend money or call a paid service live. When one option needs Alex and another doesn't, the one that doesn't is built now. Entries below that say "default" are reversible defaults of this kind, not open questions.
 
+## 2026-12-01 · Company-grade audit
+
+From the department-by-department gap audit of 2026-12-01. Free, no account needed, reversible defaults made by the audit thread.
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D48 | Security checks, uptime, runbooks | All three repos run `.github/workflows/security.yml`: CodeQL on every change and weekly, and an audit of shipped packages that opens an issue on a high or critical vulnerability. Each repo has `SECURITY.md` and serves `/.well-known/security.txt`, pointing at GitHub private vulnerability reporting. pulse-app checks the live addresses every 30 minutes (`.github/workflows/uptime.yml`, `scripts/uptime.sh`), opening an issue when one is down and closing it on recovery; the check never touches the database. `docs/RUNBOOKS.md` covers an outage, rollback, a data breach, a privacy request, secrets and security reports. Automatic package updates (Dependabot) wait until `main` has a required check, so they can merge themselves safely. | Nothing checked for vulnerable code or packages after the day a change merged, nothing noticed an outage, and no steps were written down. All free on public repos; a status page and 5-minute checks need an UptimeRobot account (Needs Alex). |
+
 ## 2026-12-01 · Review fixes
 
 From the code review of 2026-11-30 (verdict: patch, do not restart). Made by the review thread as reversible defaults.
