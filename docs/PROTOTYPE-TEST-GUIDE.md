@@ -63,7 +63,7 @@ Settings, all optional:
 | Name | Where | What for |
 |---|---|---|
 | `SETTINGS_ENCRYPTION_KEY` | Worker secret | Encrypts each client's Resend key. The deploy workflow creates it once. Nothing for you to do. |
-| `OPENROUTER_API_KEY` | GitHub secret (repo rebirth-pulse) | AI suggested replies. Free account at openrouter.ai, no card needed for free models. Without it, replies use the built-in wording. |
+| `OPENROUTER_API_KEY` | GitHub secret (repo pulse-app) | AI suggested replies. Free account at openrouter.ai, no card needed for free models. Without it, replies use the built-in wording. |
 | `AI_MODEL_DEFAULT` | `apps/api/wrangler.jsonc` | Default model. Check `meta-llama/llama-3.3-70b-instruct:free` is still listed at openrouter.ai/models, or change it. |
 | The client's Resend key and "Send from" address | Operator console, Features | Not an environment variable. From the client's own Resend account, with their domain verified there. |
 | `SMS_PROVIDER`, `SMS_FROM`, `SMS_ACCOUNT`, `SMS_API_KEY`, `SMS_WEBHOOK_SECRET` | wrangler vars and secrets | Leave unset. SMS stays "Not configured". |
@@ -77,4 +77,4 @@ Steps:
 5. Press **Send the monthly report now** and check the owner's inbox.
 6. Consent banner: switch on Consent banner for Calder + Vale, wait up to 5 minutes, then open https://rebirth-dummy.alexharris0079.workers.dev. The banner appears with both choices off. Choose something, then use **Privacy choices** in the footer to reopen it. The demo site already carries the banner (widget 0.2.0); it stays invisible while the feature is off.
 
-   Another client site needs `<pulse-consent site-key="…">` and `<a href="#" data-pulse-consent hidden>Privacy choices</a>`; with the npm widget also call `definePulseConsent()` (see `src/components/Pulse.astro` in rebirth-wd/dummy).
+   Another client site needs `<pulse-consent site-key="…">` and `<a href="#" data-pulse-consent hidden>Privacy choices</a>`; with the npm widget also call `definePulseConsent()` (see `src/components/Pulse.astro` in rebirth-wd/pulse-site).

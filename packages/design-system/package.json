@@ -4,8 +4,8 @@
   "description": "Subtropic design tokens (CSS variables + Tailwind v4 theme) and framework-agnostic HTML/CSS components for Rebirth sites and Rebirth Pulse.",
   "license": "MIT",
   "type": "module",
-  "repository": { "type": "git", "url": "git+https://github.com/rebirth-wd/rebirth-pulse.git", "directory": "packages/design-system" },
-  "homepage": "https://github.com/rebirth-wd/rebirth-pulse/tree/main/packages/design-system#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/rebirth-wd/pulse-app.git", "directory": "packages/design-system" },
+  "homepage": "https://github.com/rebirth-wd/pulse-app/tree/main/packages/design-system#readme",
   "keywords": ["design-tokens", "css-variables", "tailwind", "rebirth"],
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },

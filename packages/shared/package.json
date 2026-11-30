@@ -40,10 +40,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rebirth-wd/rebirth-pulse.git",
+    "url": "git+https://github.com/rebirth-wd/pulse-app.git",
     "directory": "packages/shared"
   },
-  "homepage": "https://github.com/rebirth-wd/rebirth-pulse/tree/main/packages/shared#readme",
+  "homepage": "https://github.com/rebirth-wd/pulse-app/tree/main/packages/shared#readme",
   "publishConfig": {
     "access": "public",
     "provenance": true

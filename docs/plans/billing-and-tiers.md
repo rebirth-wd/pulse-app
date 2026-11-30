@@ -157,8 +157,8 @@ The rule from D9 stands: **page views never hit our Worker or Neon.** We pull da
 - **Images.** Upload to R2 bucket `pulse-media` under `tenant/<id>/…` through the API (R2 binding, streamed, size and type checked). The site build pulls them through `astro:assets` remote images, so resizing happens at build time for free. R2 Free covers 10 GB, 1M writes and 10M reads a month ([pricing](https://developers.cloudflare.com/workers/platform/pricing/)). **PAID** above that ($0.015 per GB-month). VERIFY whether enabling R2 needs a card on file.
 - **How edits reach the site.**
   1. Public read endpoint `GET /v1/content/:siteKey/:collection` (published items only, edge-cached, like D21).
-  2. The template (dummy) gets an Astro content loader, `src/content/pulse.ts`, that reads it at build time. The site key is already in `site.config.ts`, so clone-and-swap stays four files.
-  3. Publish sets `sites.content_dirty_at`. The cron (D10), or a rate-limited **Publish now**, triggers one rebuild per dirty site: a GitHub `repository_dispatch` to the site repo's deploy workflow (the dummy deploys with GitHub Actions), or a Workers Builds Deploy Hook for sites built by Cloudflare ([deploy hooks](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/), at most 10 builds a minute per Worker). The hook URL or a fine-grained GitHub token is stored per site as an encrypted secret.
+  2. The template (pulse-site) gets an Astro content loader, `src/content/pulse.ts`, that reads it at build time. The site key is already in `site.config.ts`, so clone-and-swap stays four files.
+  3. Publish sets `sites.content_dirty_at`. The cron (D10), or a rate-limited **Publish now**, triggers one rebuild per dirty site: a GitHub `repository_dispatch` to the site repo's deploy workflow (pulse-site deploys with GitHub Actions), or a Workers Builds Deploy Hook for sites built by Cloudflare ([deploy hooks](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/), at most 10 builds a minute per Worker). The hook URL or a fine-grained GitHub token is stored per site as an encrypted secret.
   4. Debouncing means 20 edits make 1 build. GitHub Actions is free for public repos and 2,000 minutes a month for private ones. A site build is about 1-2 minutes.
 - **Shop products** are a catalogue (name, photo, price, "Enquire" or an optional Stripe Payment Link the business owns). Taking payments for a client's shop means Stripe Connect, which is a separate project and out of scope.
 
@@ -198,7 +198,7 @@ The rule from D9 stands: **page views never hit our Worker or Neon.** We pull da
 2. **Self-serve free signup.** `pulse_self_provision`, a Start free screen, rate limit, consent wording.
 3. **Analytics module.** Cloudflare adapter first (tenant #1's site), then GA4. Cron batching, dashboard charts.
 4. **Stripe billing, test mode.** Checkout, portal, webhook, `stripe:sync`. `BILLING_MODE=off` in CI.
-5. **Content module.** Store, R2 uploads, public read, dummy content loader, rebuild trigger.
+5. **Content module.** Store, R2 uploads, public read, pulse-site content loader, rebuild trigger.
 6. **AI module.**
 
 **Testing (no quotas burned).**
