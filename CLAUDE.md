@@ -126,7 +126,7 @@ Rules for one module live in `.claude/rules/<name>.md`. Each loads by itself whe
 - Owner-role fallback for linking: `provision` JSON `tenant.clerkOrgId`, or `UPDATE tenants SET clerk_org_id = ...`.
 - Linking is done in the operator dashboard: an unlinked org presses "Link this business" (`modules/link-requests`, `/v1/onboarding/link-request`) and an operator approves it. See `.claude/rules/operator.md`.
 - E2E lives in `apps/api/e2e/` (it starts the API, the host site and the dashboard). Tokens are signed with a throwaway RSA key; never create real Clerk users or orgs in tests.
-- `.github/workflows/deploy-dashboard.yml` deploys (after CI passes on `main`, D51) to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`. Legal links are build config: `VITE_PRIVACY_URL` (defaults to the landing site's `/privacy/`) and `VITE_TERMS_URL` (empty until a terms page exists), overridable with the repo variables `PULSE_PRIVACY_URL` / `PULSE_TERMS_URL`.
+- `.github/workflows/deploy-dashboard.yml` deploys (after CI passes on `main`, D51) to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`. Legal links are build config: `VITE_PRIVACY_URL` and `VITE_TERMS_URL` (default to the landing site's `/privacy/` and `/terms/`), overridable with the repo variables `PULSE_PRIVACY_URL` / `PULSE_TERMS_URL`.
 
 ## Tenancy (D2)
 
