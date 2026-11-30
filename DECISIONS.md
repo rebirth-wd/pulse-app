@@ -4,8 +4,7 @@ Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEA
 
 **How decisions are made (Alex, 2026-11-30).** Threads never stop to ask Alex and never leave work waiting on a decision card. The thread makes the call, picks the simplest reversible option, records it here with the reason and keeps building. Anything that needs Alex's hands (accounts, real secrets, payment, domain verification, legal review) is built pluggable behind config and mocks, switched off, and listed under "Needs Alex" in the thread's final report. Budget stays $0: never spend money or call a paid service live. When one option needs Alex and another doesn't, the one that doesn't is built now. Entries below that say "default" are reversible defaults of this kind, not open questions.
 
-
-## Demo site review (2026-12-01)
+## 2026-12-01 · Demo site review
 
 From the review of pulse-site as a client template (verdict: patch, do not restart). Made by the review thread as reversible defaults.
 
