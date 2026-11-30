@@ -1,6 +1,6 @@
 import { inTenant, type ReplyDraftRow, type TenantRepos } from "@rebirth-wd/db";
 import { ReplyDraftSend, type ReplyDraft, type ReplyDraftState, type ResponseClock } from "@rebirth-wd/shared";
-import { aiConfigured, defaultAiModel } from "../../lib/ai";
+import { defaultAiModel, replyProvider } from "../../lib/ai";
 import { withClient } from "../../lib/db";
 import { sendEmail, willSend } from "../../lib/email";
 import { requireFeature } from "../../lib/features";
@@ -48,7 +48,7 @@ export const instantResponse: PulseModule = {
           const [e, t] = await Promise.all([r.enquiries.get(job.enquiryId), r.tenant.get()]);
           if (!e || !t || (await r.drafts.forEnquiry(e.id))) return null;
           const settings = await r.settings.get();
-          const useAi = aiConfigured(env) && (await r.drafts.countAiSince(new Date(Date.now() - 24 * 3600_000))) < aiDailyCap(env);
+          const useAi = !!replyProvider(env) && (await r.drafts.countAiSince(new Date(Date.now() - 24 * 3600_000))) < aiDailyCap(env);
           return { e, t, useAi, model: settings?.aiModel || defaultAiModel(env) };
         }),
       );

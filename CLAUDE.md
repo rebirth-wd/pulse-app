@@ -162,7 +162,8 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 
 ## AI drafts (D39)
 
-- `apps/api/src/modules/ai/`: `providers.ts` (one interface: `workers-ai` binding or `openai-compatible` fetch), `prompts.ts`, `routes.ts` (`GET /dashboard/ai`, `POST /dashboard/ai/draft`). Counter in `packages/db/src/ai.ts` (`ai_usage`), contract in `packages/shared/src/ai.ts`. SPA: `apps/dashboard/src/features/ai/AiDraft.tsx`, placed by other features beside the field a draft goes into; it renders nothing unless the plan has `ai` and a provider is on.
+- `apps/api/src/lib/ai.ts` is the one place the API calls a model (D50): one interface, `workers-ai` binding or `openai-compatible` fetch. `providerFor(env)` is the configured provider; `replyProvider(env)` is what suggested replies use (the configured provider, else the older `OPENROUTER_API_KEY` shortcut). Never add a second client.
+- `apps/api/src/modules/ai/`: `prompts.ts`, `routes.ts` (`GET /dashboard/ai`, `POST /dashboard/ai/draft`). Counter in `packages/db/src/ai.ts` (`ai_usage`), contract in `packages/shared/src/ai.ts`. SPA: `apps/dashboard/src/features/ai/AiDraft.tsx`, placed by other features beside the field a draft goes into; it renders nothing unless the plan has `ai` and a provider is on.
 - Built and switched off. Off is the default: `AI_PROVIDER` is `off` and there is no default model. `ai` is not in `LIVE_MODULES` and Pro is not `available`.
 - To switch on (a "Needs Alex" item: the provider needs an account, a key or payment): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-landing's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-landing.
 - A draft is a suggestion. Never send, publish or save one without the person pressing a button. Never store a prompt or a draft; only the daily count.
@@ -177,9 +178,10 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Off means nothing runs and nothing shows. API: guard `/dashboard/*` routes with `requireFeature("<key>")` (404 `feature_off`) and check `job.features` in queue subscribers. SPA: add entries to `apps/dashboard/src/features/toggled.ts`, never to `registry.ts`; use `useFeature`. A new feature needs both, plus an E2E check that off shows and fetches nothing.
 - Modules react to an enquiry through `on: { "enquiry.created" }` in their `PulseModule` (idempotent, the queue retries). The event is only sent for a tenant with at least one feature on.
 - Per-client Resend key: encrypted by `apps/api/src/lib/secrets.ts` (AES-256-GCM, secret `SETTINGS_ENCRYPTION_KEY`, tenant id as AAD). Never log it, never return it or its ciphertext, never put it in `operator_audit`. Send through `tenantSender()` in `lib/tenant-email.ts`.
-- AI (`lib/ai.ts`, OpenRouter by `fetch`): output is only ever stored as a `pending` draft. The one path that emails a draft is the `/send` route a signed-in person calls. Never add a job that sends AI text.
+- AI (`replyProvider()` in `lib/ai.ts`, D50): output is only ever stored as a `pending` draft. The one path that emails a draft is the `/send` route a signed-in person calls. Never add a job that sends AI text.
 - SMS (`lib/sms.ts`): provider-agnostic; unset `SMS_PROVIDER` means "Not configured" and the toggle is refused. Only the `mock` provider is tested.
 - Consent: `<pulse-consent>` in `packages/widget`. With the banner on, the widget stores nothing optional before a choice, and the API drops pages viewed unless tracking was allowed. The banner config is edge-cached for 5 minutes.
+- With instant response on, the lead drawer shows its suggested-reply panel and hides the plan's "Draft a reply with AI" button (D50): one reply writer at a time.
 - Tests: Resend, OpenRouter and SMS are a fake behind `fetch` in Vitest (`apps/api/src/test/features.ts`) and `e2e/mock-services.mjs` in E2E. `pnpm --filter @rebirth-wd/api demo` opens the stack for a person to click through (`docs/PROTOTYPE-TEST-GUIDE.md`).
 
 ## Tenancy (D2)

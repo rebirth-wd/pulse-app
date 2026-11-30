@@ -116,6 +116,24 @@ describe.skipIf(!serverUrl)("instant response (real Postgres, AI and Resend mock
     expect(f.to("openrouter")[1]!.body.model).toBe("vendor/client-model");
   });
 
+  it("uses the one configured AI provider (D50) when there is one, with no OpenRouter key at all", async () => {
+    Object.assign(k.h.env, { AI_PROVIDER: "openai-compatible", AI_BASE_URL: "https://openrouter.ai/api/v1", AI_API_KEY: "sk-platform", AI_MODEL: "platform/model" });
+    await k.feature(A, "instant-response");
+    const f = featureFetch({ ai: AI_TEXT });
+    const id = await enquire();
+    await k.drain();
+    expect(f.to("openrouter")).toHaveLength(1);
+    expect(f.to("openrouter")[0]).toMatchObject({ auth: "Bearer sk-platform", body: { model: "platform/model", max_tokens: 400, temperature: 0.4 } });
+    expect((await state(id)).draft).toMatchObject({ status: "pending", source: "ai", body: AI_TEXT });
+    // It wins over the older shortcut when both are set, and a client's own model still overrides the default.
+    k.h.env.OPENROUTER_API_KEY = "sk-or-legacy";
+    await k.h.owner.query("INSERT INTO tenant_settings (tenant_id, ai_model) VALUES ($1, 'vendor/client-model')", [A.tenantId]);
+    await enquire({ email: "second@lead.example" });
+    await k.drain();
+    expect(f.to("openrouter")[1]).toMatchObject({ auth: "Bearer sk-platform", body: { model: "vendor/client-model" } });
+    expect((await (await k.op(`/tenants/${A.tenantId}/features`)).json()) as { settings: { aiModelDefault?: string } }).toMatchObject({ settings: { aiModelDefault: "platform/model" } });
+  });
+
   it("falls back to the template when the model fails, returns a link, or the daily cap is reached", async () => {
     k.h.env.OPENROUTER_API_KEY = "sk-or-test";
     await k.feature(A, "instant-response");

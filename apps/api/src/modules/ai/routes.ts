@@ -3,7 +3,7 @@ import { AiDraftRequest, PLANS, type AiDraft, type AiStatus } from "@rebirth-wd/
 import type { Context } from "hono";
 import type { AppEnv, PulseModule } from "../../types";
 import { altPrompt, postPrompt, replyPrompt, tidy } from "./prompts";
-import { providerFor, type AiRequest } from "./providers";
+import { providerFor, type AiRequest } from "../../lib/ai";
 
 /** Counters run on UTC days, like the providers' own allowances. */
 const today = () => new Date().toISOString().slice(0, 10);

@@ -3,7 +3,7 @@
  * stored as `pending` and nothing in this file sends it. A person approves it in the dashboard (routes.ts).
  */
 import type { EnquiryRow, TenantRow } from "@rebirth-wd/db";
-import { AiUnavailable, completeChat } from "../../lib/ai";
+import { AiFailed, replyProvider } from "../../lib/ai";
 import { esc, money } from "../../lib/html";
 import type { Bindings } from "../../types";
 
@@ -86,14 +86,15 @@ export interface Draft {
 /** Tries the model when allowed, otherwise (or on any failure) the template. Never throws for AI reasons. */
 export async function writeDraft(env: Bindings, e: EnquiryRow, t: Pick<TenantRow, "name">, opts: { useAi: boolean; model: string }): Promise<Draft> {
   const subject = draftSubject(e, t);
-  if (opts.useAi) {
+  const provider = opts.useAi ? replyProvider(env) : undefined;
+  if (provider) {
     try {
-      const body = cleanAiDraft(await completeChat(env, { model: opts.model, ...buildPrompt(e, t), maxTokens: 400 }));
+      const body = cleanAiDraft(await provider.complete({ model: opts.model, ...buildPrompt(e, t), maxTokens: 400, temperature: 0.4 }));
       if (body) return { subject, body, source: "ai", model: opts.model };
       console.log("ai draft rejected by the output checks; using the template");
     } catch (err) {
-      if (!(err instanceof AiUnavailable)) throw err;
-      console.log("ai draft unavailable; using the template:", err.message);
+      if (!(err instanceof AiFailed)) throw err;
+      console.log("ai draft unavailable; using the template:", err.reason);
     }
   }
   return { subject, body: templateDraft(e, t), source: "template", model: null };
