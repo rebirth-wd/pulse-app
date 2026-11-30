@@ -71,7 +71,14 @@ jobs:
       - name: Ensure queue pulse-email
         if: steps.gate.outputs.ok == 'true'
         working-directory: apps/api
-        run: npx wrangler queues info pulse-email >/dev/null 2>&1 || npx wrangler queues create pulse-email
+        # Show why the look-up failed: a refused token used to surface only as the create call's error.
+        run: |
+          if out="$(npx wrangler queues info pulse-email 2>&1)"; then exit 0; fi
+          if echo "$out" | grep -qiE "does not exist|not found|code: 11000"; then
+            npx wrangler queues create pulse-email
+          else
+            echo "$out"; echo "::error::Could not look up queue pulse-email (see above). Check CLOUDFLARE_API_TOKEN (needs Queues: Edit)."; exit 1
+          fi
 
       - name: Ensure Hyperdrive pulse-db (app role, D2/D3)
         if: steps.gate.outputs.ok == 'true'
