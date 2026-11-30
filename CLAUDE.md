@@ -2,9 +2,17 @@
 
 Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared packages. Cross-repo rules (budget, workflow, compliance, phases) are in the project instructions; this file covers this repo only. Phases start automatically once the previous phase's exit criteria are met; there is no confirmation gate.
 
-Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
+Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before changing an approach, and record a changed decision in DECISIONS.md with the reason.
+
+## Autonomy
+
+Never stop to ask Alex, and never leave work waiting on a decision card. Make the call, pick the simplest reversible option, record it in [DECISIONS.md](./DECISIONS.md) and keep building. Anything that needs Alex's hands (accounts, real secrets, payment, domain verification, legal review) is built pluggable behind config and mocks and goes in a "Needs Alex" list in the final report. Budget is $0: never spend money or call a paid service live; build it switched off. When one option needs Alex and another doesn't, build the one that doesn't now.
 
 > Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics, content, ai) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists. Phase 1 features (instant response, consent banner, attribution, SMS backend) are a prototype on `feature/phase1-prototype`: see "Per-client features" below and `docs/PROTOTYPE-DECISIONS.md`.
+
+## Pull requests
+
+Every change goes through a PR, and no PR waits for a person. Right after opening one, turn on auto-merge (squash; `gh pr merge --auto --squash` or the GitHub tool's auto-merge call). If GitHub refuses because `main` has no required checks for auto-merge to wait on, the thread that opened the PR stays on it and squash-merges it the moment CI is green. A red check is fixed in the same thread, then merged. Never leave a PR open for review and never ask Alex to merge. The only exception is a PR Alex names himself (currently rebirth-pulse #29).
 
 ## Layout
 
@@ -89,7 +97,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Operators are the Clerk user ids in the API var `OPERATOR_USER_IDS` (public ids, comma-separated, in `wrangler.jsonc`). No operator table, no Clerk secret.
 - `sessionAuth(mode)` in `apps/api/src/lib/auth.ts` is mounted once per prefix by `createApp`: `tenant` on `/v1/dashboard/*` (`c.var.auth`; returns `org_not_linked` or `tenant_suspended`), `org` on `/v1/onboarding/*` (`c.var.session`, a signed-in org that need not be linked), `operator` on `/v1/operator/*`. Modules never verify tokens themselves.
 - Cross-tenant access goes only through the SECURITY DEFINER `pulse_op_*` functions (migration `0005`, wrapped in `packages/db/src/operator.ts`). No BYPASSRLS. Every operator change writes `operator_audit` in the same transaction. Operator reads never return lead contact details (name, email, phone, message).
-- Suspending a tenant blocks its dashboard only. The widget keeps taking enquiries and alerts keep sending (D30, default pending Alex).
+- Suspending a tenant blocks its dashboard only. The widget keeps taking enquiries and alerts keep sending (D30, a reversible default).
 - SPA: `apps/dashboard/src/features/operator/` (routed by `App.tsx` before the business shell) and `features/link/LinkBusiness.tsx`. The bell polls every 2 minutes while the tab is visible; do not add faster polling (each call wakes Neon).
 - E2E: `apps/api/e2e/operator.spec.ts`. The operator id there is `E2E_OPERATOR` in `e2e/env.ts`.
 
@@ -128,7 +136,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 
 - `apps/api/src/modules/ai/`: `providers.ts` (one interface: `workers-ai` binding or `openai-compatible` fetch), `prompts.ts`, `routes.ts` (`GET /dashboard/ai`, `POST /dashboard/ai/draft`). Counter in `packages/db/src/ai.ts` (`ai_usage`), contract in `packages/shared/src/ai.ts`. SPA: `apps/dashboard/src/features/ai/AiDraft.tsx`, placed by other features beside the field a draft goes into; it renders nothing unless the plan has `ai` and a provider is on.
 - Built and switched off. Off is the default: `AI_PROVIDER` is `off` and there is no default model. `ai` is not in `LIVE_MODULES` and Pro is not `available`.
-- To switch on (Alex decides the provider first): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-site's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-site.
+- To switch on (a "Needs Alex" item: the provider needs an account, a key or payment): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-site's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-site.
 - A draft is a suggestion. Never send, publish or save one without the person pressing a button. Never store a prompt or a draft; only the daily count.
 - Count before calling the provider (`take`), give it back on failure (`giveBack`). Never return or log a provider's error text: it can echo the prompt.
 - Reply prompts carry the first name, the job and the message. Never add email, phone or the full name.

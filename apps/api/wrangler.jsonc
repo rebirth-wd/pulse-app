@@ -16,7 +16,7 @@
   // D38: image uploads for site content. Off until a bucket exists (R2 may ask for a card on file even on its free
   // tier). To switch on: `npx wrangler r2 bucket create pulse-content`, then uncomment.
   // "r2_buckets": [{ "binding": "CONTENT_BUCKET", "bucket_name": "pulse-content" }],
-  // D39: Workers AI binding for AI drafts. Off until Alex chooses a provider (usage beyond the free daily
+  // D39: Workers AI binding for AI drafts. Off until a provider is configured, a "Needs Alex" item (usage beyond the free daily
   // allowance needs the Workers Paid plan). To switch on: uncomment, set AI_PROVIDER to "workers-ai" and AI_MODEL.
   // "ai": { "binding": "AI" },
   // D10: queues carry email jobs only.
@@ -38,7 +38,7 @@
     // D34: Stripe billing. "off" until a Stripe account exists; then "test" (sk_test_/rk_test_ key), later "live".
     // The mode must match the key's mode or billing stays off.
     "BILLING_MODE": "off",
-    // Monthly prices in whole AUD (D32, default pending Alex). Change here, then run `pnpm --filter @rebirth-wd/api stripe:sync`.
+    // Monthly prices in whole AUD (D32). Change here, then run `pnpm --filter @rebirth-wd/api stripe:sync`.
     "BILLING_PRICES_AUD": "leads:29,site:59,pro:99",
     // D40: Stripe Tax Rate id for GST (10%, inclusive). Empty = not GST-registered: no GST line, no ABN collection.
     "BILLING_GST_TAX_RATE_ID": "",
