@@ -75,9 +75,6 @@ Steps:
 3. Enter the Send from address and the Resend API key for the account that should send Calder + Vale's mail, and save. Until you do, mail keeps going out through Pulse in sandbox mode, where lead-facing email (the auto-reply and approved replies) is not delivered and Send is disabled with the reason shown.
 4. Send an enquiry from the demo site's Get a price page. Check the owner alert arrives, open the lead in the dashboard, approve the suggested reply, and check it arrives with an unsubscribe link.
 5. Press **Send the monthly report now** and check the owner's inbox.
-6. Consent banner on the demo site needs one more release, because the demo site takes the widget from npm:
-   1. Merge a release PR here (`pnpm changeset version`) so `@rebirth-wd/pulse-widget` with `<pulse-consent>` is published.
-   2. In rebirth-wd/dummy, bump the widget, call `definePulseConsent()` next to `definePulseEnquiry()` in `src/components/Pulse.astro`, and add `<pulse-consent site-key="…">` to the layout and `<a href="#" data-pulse-consent hidden>Privacy choices</a>` to the footer.
-   3. Switch on Consent banner for Calder + Vale. Allow up to 5 minutes for the site to pick it up.
+6. Consent banner: switch on Consent banner for Calder + Vale, wait up to 5 minutes, then open https://rebirth-dummy.alexharris0079.workers.dev. The banner appears with both choices off. Choose something, then use **Privacy choices** in the footer to reopen it. The demo site already carries the banner (widget 0.2.0); it stays invisible while the feature is off.
 
-   A site that loads the widget from the CDN (`/widget/v1/pulse.js`) needs only the two HTML tags.
+   Another client site needs `<pulse-consent site-key="…">` and `<a href="#" data-pulse-consent hidden>Privacy choices</a>`; with the npm widget also call `definePulseConsent()` (see `src/components/Pulse.astro` in rebirth-wd/dummy).
