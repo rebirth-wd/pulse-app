@@ -13,6 +13,12 @@
   // D3: DB through Hyperdrive. The deploy workflow looks up (or creates) the "pulse-db" config and writes its id here.
   // Local dev: CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://pulse_app:...@localhost/pulse
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
+  // D38: image uploads for site content. Off until a bucket exists (R2 may ask for a card on file even on its free
+  // tier). To switch on: `npx wrangler r2 bucket create pulse-content`, then uncomment.
+  // "r2_buckets": [{ "binding": "CONTENT_BUCKET", "bucket_name": "pulse-content" }],
+  // D39: Workers AI binding for AI drafts. Off until Alex chooses a provider (usage beyond the free daily
+  // allowance needs the Workers Paid plan). To switch on: uncomment, set AI_PROVIDER to "workers-ai" and AI_MODEL.
+  // "ai": { "binding": "AI" },
   // D10: queues carry email jobs only.
   "queues": {
     "producers": [{ "binding": "EMAIL_QUEUE", "queue": "pulse-email" }],
@@ -39,6 +45,13 @@
     // D37: the Cloudflare account whose Web Analytics sites can be connected (public id). Empty = Cloudflare
     // analytics off. Also needs the secret CF_ANALYTICS_API_TOKEN (Account Analytics: Read).
     "CF_ANALYTICS_ACCOUNT_ID": "",
+    // D39: AI drafts. "off" until a provider is chosen. "workers-ai" needs the `ai` binding below and AI_MODEL;
+    // "openai-compatible" needs AI_BASE_URL, AI_MODEL and the secret AI_API_KEY. There is no default model.
+    "AI_PROVIDER": "off",
+    "AI_MODEL": "",
+    "AI_BASE_URL": "",
+    // "on" only when the chosen model reads images (switches photo descriptions on; openai-compatible only).
+    "AI_VISION": "off",
     // Phase 1 features. OpenRouter model for suggested replies when a client has none set. A free model: an
     // OpenRouter key with no credit works and nothing is billed. Check the id is still listed before relying on it.
     "AI_MODEL_DEFAULT": "meta-llama/llama-3.3-70b-instruct:free",
@@ -49,7 +62,8 @@
   }
   // Secrets (wrangler secret put, set by the deploy workflow): RESEND_API_KEY, UNSUBSCRIBE_SECRET, TURNSTILE_SECRET_KEY (optional),
   // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (only needed once BILLING_MODE is not "off"),
-  // GA4_SERVICE_ACCOUNT_JSON and CF_ANALYTICS_API_TOKEN (D37, optional: each switches one analytics provider on).
+  // GA4_SERVICE_ACCOUNT_JSON and CF_ANALYTICS_API_TOKEN (D37, optional: each switches one analytics provider on),
+  // AI_API_KEY (D39, only for AI_PROVIDER "openai-compatible").
   // Phase 1 features: SETTINGS_ENCRYPTION_KEY (made once by the deploy workflow), OPENROUTER_API_KEY (optional),
   // and for SMS later SMS_ACCOUNT, SMS_API_KEY, SMS_WEBHOOK_SECRET.
 }

@@ -85,7 +85,7 @@ Fixed by the brief and not decided here: each client has its own Resend account 
 
 | # | Decision | Reason |
 |---|---|---|
-| P46 | Two additive migrations: `0012` (seven new tables) and `0013` (RLS, grants, functions). No existing column is changed or dropped. A test applies them on top of a database at `0011` (main today) with data in it. | "Additive and safe", and proven against the current schema. |
+| P46 | Two additive migrations: `0016` (seven new tables) and `0017` (RLS, grants, functions). No existing column is changed or dropped. A test applies them on top of a database at `0015` (main today) with data in it. | "Additive and safe", and proven against the current schema. |
 | P47 | Every new tenant table has `tenant_id`, RLS `ENABLE` + `FORCE`, and a cross-tenant test for each repository function. Cross-tenant work goes only through SECURITY DEFINER functions. | D2. |
 | P48 | Drafts, attribution rows and SMS log rows live and die with their enquiry or tenant (cascade). Only the consent log has its own retention clock. | No new personal data outlives the enquiry it belongs to. |
 | P49 | UI: operator toggles and settings live in a "Features" panel on each business row; the business sees a Reply and a Source section in the lead, a response-clock tile, and a Sources page. | Extends the screens that exist rather than adding a new area. |

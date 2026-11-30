@@ -184,6 +184,6 @@ describe("stripe:sync", () => {
 
   it("subscribes the webhook to exactly the events the Worker handles, and only sells plans that are available", () => {
     expect([...WEBHOOK_EVENTS].sort()).toEqual([...HANDLED_EVENTS].sort());
-    expect(PAID_PLAN_IDS.filter((id) => PLANS[id].available)).toEqual(["leads"]);
+    expect(PAID_PLAN_IDS.filter((id) => PLANS[id].available)).toEqual(["leads", "site"]);
   });
 });

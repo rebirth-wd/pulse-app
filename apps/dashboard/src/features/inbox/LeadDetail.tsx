@@ -4,6 +4,7 @@ import { useApi, useAsync, useMe } from "../../lib/api";
 import { formatDateTime, formatMoney, formatRange, parseDollars, timeAgo } from "../../lib/format";
 import { useToast } from "../../lib/toast";
 import { enabled, leadPanels } from "../toggled";
+import { AiDraft } from "../ai/AiDraft";
 import { STATUS_LABEL, StatusBadge } from "./LeadCard";
 
 interface Props {
@@ -214,6 +215,18 @@ function Body({ lead, onChanged }: { lead: DashboardEnquiryDetail; onChanged(): 
         </dl>
         {lead.message ? <p className="pulse-message">{lead.message}</p> : null}
       </section>
+
+      <AiDraft
+        label="Draft a reply with AI"
+        useLabel="Copy draft"
+        build={() => ({ kind: "reply", enquiryId: lead.id })}
+        onUse={(t) => void navigator.clipboard.writeText(t).then(() => toast("Draft copied"), () => toast("Couldn't copy. Select the text and copy it yourself."))}
+        extra={(t) => (
+          <a className="ds-button ds-button--soft" href={`mailto:${lead.email}?body=${encodeURIComponent(t)}`}>
+            Open in email
+          </a>
+        )}
+      />
 
       {j ? (
         <section aria-labelledby={`${statusId}-journey`}>

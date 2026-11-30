@@ -333,7 +333,7 @@ describe.skipIf(!serverUrl)("phase 1 features (tenant isolation, real Postgres)"
 
 /**
  * The brief: "Test the migration against a copy of the current schema." Builds a database with only the
- * migrations that are live today (0000-0011), fills it like production (a tenant, a site, enquiries, a plan
+ * migrations that are live today (0000-0015), fills it like production (a tenant, a site, enquiries, a plan
  * override), then applies the Phase 1 migrations on top and checks nothing existing changed.
  */
 describe.skipIf(!serverUrl)("phase 1 migration on top of the current schema", () => {
@@ -356,7 +356,7 @@ describe.skipIf(!serverUrl)("phase 1 migration on top of the current schema", ()
       const journalPath = join(old, "meta/_journal.json");
       const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };
       journal.entries = journal.entries.filter((e) => !e.tag.includes("phase1"));
-      expect(journal.entries.at(-1)!.tag).toBe("0011_analytics_rls");
+      expect(journal.entries.at(-1)!.tag).toBe("0015_ai_rls");
       writeFileSync(journalPath, JSON.stringify(journal));
       const c = await connect(ownerUrl);
       try {

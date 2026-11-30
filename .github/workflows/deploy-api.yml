@@ -31,6 +31,7 @@ jobs:
       # Optional (D37): each switches one website-analytics provider on.
       GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
       CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
+      AI_API_KEY: ${{ secrets.AI_API_KEY }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check secrets
@@ -119,7 +120,7 @@ jobs:
             const out = {};
             if (process.env.RESEND_API_KEY) out.RESEND_API_KEY = process.env.RESEND_API_KEY;
             if (process.env.OPENROUTER_API_KEY) out.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
-            for (const k of ["GA4_SERVICE_ACCOUNT_JSON", "CF_ANALYTICS_API_TOKEN"]) if (process.env[k]) out[k] = process.env[k];
+            for (const k of ["GA4_SERVICE_ACCOUNT_JSON", "CF_ANALYTICS_API_TOKEN", "AI_API_KEY"]) if (process.env[k]) out[k] = process.env[k];
             if (have && !have.has("UNSUBSCRIBE_SECRET")) out.UNSUBSCRIBE_SECRET = require("crypto").randomBytes(32).toString("hex");
             if (have && !have.has("SETTINGS_ENCRYPTION_KEY")) out.SETTINGS_ENCRYPTION_KEY = require("crypto").randomBytes(32).toString("base64");
             try {

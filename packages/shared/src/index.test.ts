@@ -104,3 +104,28 @@ describe("dashboard contract", () => {
     expect((patchInit.headers as Record<string, string>)["content-type"]).toBe("application/json");
   });
 });
+
+describe("content contract", () => {
+  it("slugify makes URL-safe slugs", async () => {
+    const { slugify } = await import("./content");
+    expect(slugify("Café Menu 2026!")).toBe("cafe-menu-2026");
+    expect(slugify("  --Hello   World--  ")).toBe("hello-world");
+    expect(slugify("!!!")).toBe("");
+    expect(slugify("a".repeat(79) + " b")).toBe("a".repeat(79));
+  });
+  it("ContentCreate applies defaults and refuses unsafe image addresses and bad slugs", async () => {
+    const { ContentCreate } = await import("./content");
+    expect(ContentCreate.parse({ kind: "post", title: "  Hello  " })).toEqual({ kind: "post", title: "Hello", summary: "", body: "", imageUrl: null, imageAlt: "", priceCents: null, status: "draft" });
+    expect(ContentCreate.safeParse({ kind: "gallery", title: "x", imageUrl: "http://plain.example/a.jpg" }).success).toBe(false);
+    expect(ContentCreate.safeParse({ kind: "gallery", title: "x", imageUrl: "javascript:alert(1)" }).success).toBe(false);
+    expect(ContentCreate.safeParse({ kind: "post", title: "x", slug: "Not A Slug" }).success).toBe(false);
+    expect(ContentCreate.safeParse({ kind: "product", title: "x", priceCents: -1 }).success).toBe(false);
+    expect(ContentCreate.safeParse({ kind: "page", title: "x" }).success).toBe(false);
+  });
+  it("contentProblems: a photo needs an image, an image needs a description, only products have prices", async () => {
+    const { contentProblems } = await import("./content");
+    expect(contentProblems({ kind: "gallery", imageUrl: null, imageAlt: "", priceCents: null })).toEqual({ imageUrl: "A gallery photo needs an image." });
+    expect(Object.keys(contentProblems({ kind: "post", imageUrl: "https://x.example/a.jpg", imageAlt: " ", priceCents: 5 }))).toEqual(["imageAlt", "priceCents"]);
+    expect(contentProblems({ kind: "product", imageUrl: "https://x.example/a.jpg", imageAlt: "A mug", priceCents: 2500 })).toEqual({});
+  });
+});

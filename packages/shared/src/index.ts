@@ -7,6 +7,8 @@ export * from "./core";
 export * from "./dashboard";
 export * from "./plans";
 export * from "./analytics";
+export * from "./content";
+export * from "./ai";
 export * from "./operator";
 export * from "./features";
 export {
@@ -16,6 +18,7 @@ export {
   createOnboardingClient,
   createConsentClient,
   createFeatureClient,
+  fetchPublishedContent,
   PulseApiError,
   type PulseClient,
   type DashboardClient,

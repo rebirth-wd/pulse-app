@@ -480,7 +480,60 @@ export const analyticsDaily = pgTable(
   ],
 );
 
+/** What a business can edit on its website (D38). */
+export const CONTENT_KINDS = ["gallery", "product", "post"] as const;
+export const CONTENT_STATUSES = ["draft", "published"] as const;
+
+/**
+ * Site content a business edits in the dashboard (D38): gallery images, products and blog posts. One table:
+ * the kinds share almost every field, and a new kind is a new enum value, not a new table. Only `published`
+ * rows are ever served to the public endpoint.
+ */
+export const contentItems = pgTable(
+  "content_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: CONTENT_KINDS }).notNull(),
+    /** URL part, unique per tenant and kind. */
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull().default(""),
+    /** Markdown. Rendered by the website, never as raw HTML by Pulse. */
+    body: text("body").notNull().default(""),
+    /** https URL of the image: an upload served by Pulse (R2) or any address the business pastes. */
+    imageUrl: text("image_url"),
+    imageAlt: text("image_alt").notNull().default(""),
+    /** Products only, in cents (AUD). Null = no price shown. */
+    priceCents: integer("price_cents"),
+    status: text("status", { enum: CONTENT_STATUSES }).notNull().default("draft"),
+    /** Order within a kind, lowest first. */
+    position: integer("position").notNull().default(0),
+    /** When it was first published. */
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("content_items_tenant_id_id_key").on(t.tenantId, t.id),
+    unique("content_items_tenant_kind_slug_key").on(t.tenantId, t.kind, t.slug),
+    index("content_items_list_idx").on(t.tenantId, t.kind, t.position),
+    check("content_items_kind_check", sql`${t.kind} in ('gallery','product','post')`),
+    check("content_items_status_check", sql`${t.status} in ('draft','published')`),
+    check("content_items_slug_check", sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${t.slug}) <= 80`),
+    check("content_items_title_len", sql`char_length(${t.title}) between 1 and 140`),
+    check("content_items_summary_len", sql`char_length(${t.summary}) <= 300`),
+    check("content_items_body_len", sql`char_length(${t.body}) <= 20000`),
+    check("content_items_image_url_check", sql`${t.imageUrl} is null or (${t.imageUrl} ~ '^https://' and char_length(${t.imageUrl}) <= 600)`),
+    check("content_items_image_alt_len", sql`char_length(${t.imageAlt}) <= 200`),
+    check("content_items_price_check", sql`${t.priceCents} is null or ${t.priceCents} between 0 and 100000000`),
+  ],
+);
+
 export const schema = {
+  contentItems,
   tenants,
   sites,
   siteKeys,
@@ -502,3 +555,20 @@ export const schema = {
   analyticsSources,
   analyticsDaily,
 };
+
+/**
+ * AI drafts (D39): how many drafts a tenant has asked for on one UTC day. This is the only thing stored about a
+ * draft: no prompt, no output. It caps spend per tenant whatever the AI provider charges.
+ */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    /** UTC day. */
+    day: date("day").notNull(),
+    drafts: integer("drafts").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.day] }), check("ai_usage_drafts_check", sql`${t.drafts} >= 0`)],
+);

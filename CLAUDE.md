@@ -4,7 +4,7 @@ Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared pa
 
 Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by number) and [RESEARCH.md](./RESEARCH.md) (evidence). Read both before proposing an alternative.
 
-> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists. Phase 1 features (instant response, consent banner, attribution, SMS backend) are a prototype on `feature/phase1-prototype`: see "Per-client features" below and `docs/PROTOTYPE-DECISIONS.md`.
+> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics, content, ai) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists. Phase 1 features (instant response, consent banner, attribution, SMS backend) are a prototype on `feature/phase1-prototype`: see "Per-client features" below and `docs/PROTOTYPE-DECISIONS.md`.
 
 ## Layout
 
@@ -115,6 +115,24 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Only codes from `AnalyticsErrorCode` are stored in `last_error`; never a vendor message. The cron skips a failed source for 6 hours (`pulse_analytics_due`).
 - Tests never call Google or Cloudflare: API tests stub `fetch`; E2E seeds `analytics_daily` and runs with no provider configured.
 - Pulse never tracks visitors itself (D9). Do not add a beacon or per-visitor rows.
+
+## Site content (D38)
+
+- `apps/api/src/modules/content/` (`routes.ts`, `images.ts`), `packages/db/src/content.ts`, contract in `packages/shared/src/content.ts`, SPA in `apps/dashboard/src/features/content/`. A new kind of content is a value in `CONTENT_KINDS` (shared and db), the kind check constraint, and labels in the SPA.
+- Rules that span fields live in `contentProblems()` (shared) and are checked on the item as it would be after a change. Do not duplicate them in the SPA.
+- Public reads (`GET /v1/content`, `/v1/content/media/:file`) return published rows only, never ids or drafts, and are cached 5 minutes per site key and kind. Websites read them at build time or through a cache, never per page view (D9).
+- Uploads exist only when the R2 binding `CONTENT_BUCKET` is configured in `wrangler.jsonc`; without it the API answers `uploads_off` and the editor shows the address field only. The file type comes from the bytes (`sniffImage`); never accept SVG.
+- Bodies are Markdown text. Pulse never turns them into HTML; the website's renderer must escape raw HTML.
+
+## AI drafts (D39)
+
+- `apps/api/src/modules/ai/`: `providers.ts` (one interface: `workers-ai` binding or `openai-compatible` fetch), `prompts.ts`, `routes.ts` (`GET /dashboard/ai`, `POST /dashboard/ai/draft`). Counter in `packages/db/src/ai.ts` (`ai_usage`), contract in `packages/shared/src/ai.ts`. SPA: `apps/dashboard/src/features/ai/AiDraft.tsx`, placed by other features beside the field a draft goes into; it renders nothing unless the plan has `ai` and a provider is on.
+- Built and switched off. Off is the default: `AI_PROVIDER` is `off` and there is no default model. `ai` is not in `LIVE_MODULES` and Pro is not `available`.
+- To switch on (Alex decides the provider first): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-site's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-site.
+- A draft is a suggestion. Never send, publish or save one without the person pressing a button. Never store a prompt or a draft; only the daily count.
+- Count before calling the provider (`take`), give it back on failure (`giveBack`). Never return or log a provider's error text: it can echo the prompt.
+- Reply prompts carry the first name, the job and the message. Never add email, phone or the full name.
+- Tests never call a real model: API tests stub `fetch` or the binding; E2E points `AI_BASE_URL` at the stand-in in `e2e/serve.mjs`.
 
 ## Per-client features (Phase 1 prototype, P1-P50 in docs/PROTOTYPE-DECISIONS.md)
 

@@ -268,7 +268,7 @@ export function featureRepos(db: Db, tenantId: string) {
   };
 }
 
-// ---------- Entry points outside a tenant scope (SECURITY DEFINER functions, migration 0013) ----------
+// ---------- Entry points outside a tenant scope (SECURITY DEFINER functions, migration 0017) ----------
 
 /** Features the operator switched on for a tenant. */
 export async function tenantFeatures(client: PgClient, tenantId: string): Promise<FeatureKeyValue[]> {

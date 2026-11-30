@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
-import { API, DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl, MOCK } from "./e2e/env";
+import { API, DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl, HOST, MOCK } from "./e2e/env";
 
 // Throwaway RSA pair standing in for Clerk's signing key (no Clerk calls, no real orgs). Generated once in the
 // runner; workers inherit it through the environment so specs can sign tokens the local API accepts.
@@ -14,6 +14,11 @@ const dashboardVars = [
   `CLERK_JWT_KEY:${process.env.PULSE_E2E_PUBLIC_KEY}`,
   `DASHBOARD_ORIGINS:${DASHBOARD}`,
   `OPERATOR_USER_IDS:${E2E_OPERATOR}`,
+  // AI drafts (D39) are on in E2E against the stand-in service in e2e/serve.mjs. No real model is ever called.
+  "AI_PROVIDER:openai-compatible",
+  "AI_MODEL:e2e/model",
+  `AI_BASE_URL:${HOST}/ai/v1`,
+  "AI_API_KEY:e2e-ai-key",
   // Phase 1 features. Resend and OpenRouter are the local stand-in (e2e/mock-services.mjs): nothing real is called.
   // There is no platform RESEND_API_KEY, so mail goes out only for a business whose own key the operator saved.
   "EMAIL_MODE:sandbox",

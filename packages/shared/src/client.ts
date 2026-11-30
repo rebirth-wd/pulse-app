@@ -37,6 +37,8 @@ import type {
   TenantFeatures,
   TenantSettingsUpdate,
 } from "./features";
+import type { ContentCreate, ContentImage, ContentItem, ContentKind, ContentList, ContentUpdate, PublicContent } from "./content";
+import type { AiDraft, AiDraftRequest, AiStatus } from "./ai";
 import type { AnalyticsOverview, AnalyticsReport, AnalyticsSource, AnalyticsSourceCreate } from "./analytics";
 import type { BillingOverview, BillingRedirect, ModuleKey, OnboardingPlans, PaidPlanId, PlanId } from "./plans";
 
@@ -75,6 +77,17 @@ export function createPulseClient(baseUrl: string, fetchImpl: typeof fetch = (..
   };
 }
 
+/**
+ * Published site content for a website (D38), for example in an Astro build: `await fetchPublishedContent(api, key, "gallery")`.
+ * Meant for build time or a cached server call, not for every page view.
+ */
+export async function fetchPublishedContent(baseUrl: string, siteKey: string, kind: ContentKind, fetchImpl: typeof fetch = (...a) => fetch(...a)): Promise<PublicContent> {
+  const res = await fetchImpl(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}/content?key=${encodeURIComponent(siteKey)}&kind=${kind}`, { headers: { accept: "application/json" } });
+  const body = (await res.json().catch(() => ({}))) as { error?: string; module?: string };
+  if (!res.ok) throw new PulseApiError(res.status, body.error ?? "http_error", undefined, body.module);
+  return body as PublicContent;
+}
+
 export interface DashboardClient {
   me(): Promise<DashboardMe>;
   summary(): Promise<DashboardSummary>;
@@ -97,6 +110,18 @@ export interface DashboardClient {
   /** Pulls the newest day again, for after access was fixed at the provider. At most once a minute. */
   syncAnalyticsSource(sourceId: string): Promise<AnalyticsSource>;
   removeAnalyticsSource(sourceId: string): Promise<void>;
+  /** Site content (D38): every item of one kind, drafts included. */
+  listContent(kind: ContentKind): Promise<ContentList>;
+  createContent(body: ContentCreate): Promise<ContentItem>;
+  updateContent(id: string, patch: ContentUpdate): Promise<ContentItem>;
+  moveContent(id: string, direction: "up" | "down"): Promise<void>;
+  deleteContent(id: string): Promise<void>;
+  /** Uploads an image and returns its public address. Fails with `uploads_off` when storage is not set up. */
+  uploadContentImage(file: Blob): Promise<ContentImage>;
+  /** AI drafts (D39). 402 `module_locked` without the `ai` module. */
+  aiStatus(): Promise<AiStatus>;
+  /** Asks for a draft. Fails with `ai_off`, `vision_off`, `limit_reached` or `ai_failed`. */
+  aiDraft(body: AiDraftRequest): Promise<AiDraft>;
 }
 
 /** Dashboard client. `getToken` returns the current Clerk session token (or null when signed out). */
@@ -110,7 +135,7 @@ export function createDashboardClient(
     const token = await getToken();
     const headers: Record<string, string> = { accept: "application/json" };
     if (token) headers.authorization = `Bearer ${token}`;
-    if (init.body) headers["content-type"] = "application/json";
+    if (init.body) headers["content-type"] = (init.headers as Record<string, string> | undefined)?.["content-type"] ?? "application/json";
     const res = await fetchImpl(base + path, { ...init, headers });
     const body = (await res.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string>; module?: string };
     if (!res.ok) throw new PulseApiError(res.status, body.error ?? "http_error", body.fields, body.module);
@@ -139,6 +164,14 @@ export function createDashboardClient(
     addAnalyticsSource: (body) => call("/analytics/sources", json("POST", body)),
     syncAnalyticsSource: (sourceId) => call(`/analytics/sources/${encodeURIComponent(sourceId)}/sync`, { method: "POST" }),
     removeAnalyticsSource: (sourceId) => call(`/analytics/sources/${encodeURIComponent(sourceId)}`, { method: "DELETE" }),
+    listContent: (kind) => call(`/content?kind=${kind}`),
+    createContent: (body) => call("/content", json("POST", body)),
+    updateContent: (id, patch) => call(`/content/${encodeURIComponent(id)}`, json("PATCH", patch)),
+    moveContent: (id, direction) => call(`/content/${encodeURIComponent(id)}/move`, json("POST", { direction })),
+    deleteContent: (id) => call(`/content/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    uploadContentImage: (file) => call("/content/images", { method: "POST", body: file, headers: { "content-type": file.type } }),
+    aiStatus: () => call("/ai"),
+    aiDraft: (body) => call("/ai/draft", json("POST", body)),
   };
 }
 
