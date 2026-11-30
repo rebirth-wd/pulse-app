@@ -75,7 +75,7 @@ packages/db
 **pnpm workspaces + Turborepo + Changesets.** Turborepo's own publishing guide recommends Changesets for versioning and publishing and tsup for bundling. Published packages build to `dist/` with `dependsOn: ["^build"]`. [Turborepo: publishing libraries](https://turborepo.dev/docs/guides/publishing-libraries)
 
 ```
-rebirth-pulse/
+pulse-app/
   apps/
     api/            Cloudflare Worker (Hono router), feature modules below
       src/modules/{enquiries,tenants,tracking,notifications,followups,reports}/
@@ -105,9 +105,9 @@ rebirth-pulse/
 - Avoid features Hyperdrive doesn't support: SQL-level `PREPARE`, `LISTEN`/`NOTIFY`, session advisory locks. Use transaction-level locks if needed (for example in the cron job). [Supported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/)
 - Local dev: Wrangler `localConnectionString` pointing to a Neon dev branch. [Neon guide](https://neon.com/docs/guides/cloudflare-hyperdrive)
 
-## 4. How the dummy repo consumes Pulse packages at $0
+## 4. How the pulse-site repo consumes Pulse packages at $0
 
-Fact check: **rebirth-pulse is a public repo**, so the code is already visible. That makes a public registry no more exposed than the repo.
+Fact check: **pulse-app is a public repo**, so the code is already visible. That makes a public registry no more exposed than the repo.
 
 | Option | Install auth | Cost | Cloudflare build setup | Verdict |
 |---|---|---|---|---|
@@ -118,11 +118,11 @@ Fact check: **rebirth-pulse is a public repo**, so the code is already visible. 
 
 Why npmjs beats the default: every client site we clone would otherwise need a classic PAT (a broad, account-wide credential) stored in its Cloudflare build settings and on each dev machine. That adds friction to the "new client in under 1 hour" goal and creates a leak risk. npm public needs no tokens on the consumer side. Publishing uses an npm automation token in GitHub Actions only. **VERIFY (Phase 3):** trusted publishing or provenance setup on npm.
 
-Versioning: Changesets gives semver, a `CHANGELOG.md` per package and a "Version Packages" PR. The dummy pins `^0.x`, and Renovate or manual bumps pull updates.
+Versioning: Changesets gives semver, a `CHANGELOG.md` per package and a "Version Packages" PR. pulse-site pins `^0.x`, and Renovate or manual bumps pull updates.
 
 If you prefer to keep packages off npm, use GitHub Packages with:
 - local dev: `~/.npmrc` holding a classic PAT (`read:packages`)
-- CI: `GITHUB_TOKEN`, after granting the dummy repo read access to the package
+- CI: `GITHUB_TOKEN`, after granting the pulse-site repo read access to the package
 - Cloudflare build: an env var referenced in the project `.npmrc`
 
 ## 5. Modern web UX techniques (browser support, Nov 2026)
@@ -214,6 +214,6 @@ Pulse dashboard triage target: open the app, see the **New** leads sorted by age
 | 9 | Tracking | **Client-side journey attached on submit**, no per-page-view writes |
 | 10 | Cron and queues | **One 15-min cron** dispatcher, Queues for email only |
 | 11 | Email sender | **One Pulse sending domain**, `reply-to` set to the business |
-| 12 | Repo visibility | rebirth-pulse is **public** now. Keep it public (free Actions, and it matches npm public) unless you want the code private. |
+| 12 | Repo visibility | pulse-app is **public** now. Keep it public (free Actions, and it matches npm public) unless you want the code private. |
 
 Paid triggers to watch: Resend at about 30 leads per day, Clerk at more than 100 tenant orgs, Sentry for a second seat, Supabase-style add-ons (avoided by choosing Neon).

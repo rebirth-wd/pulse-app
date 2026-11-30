@@ -20,7 +20,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
       VITE_API_BASE_URL: https://rebirth-pulse-api.alexharris0079.workers.dev
-      # Legal links on the signup and plan screens. Defaults to the landing site's privacy page (rebirth-wd/pulse-site);
+      # Legal links on the signup and plan screens. Defaults to the landing site's privacy page (rebirth-wd/pulse-landing);
       # override with the repository variables PULSE_PRIVACY_URL / PULSE_TERMS_URL (Settings > Variables), e.g. after a
       # custom domain. No terms page exists yet, so that link stays hidden until PULSE_TERMS_URL is set.
       VITE_PRIVACY_URL: ${{ vars.PULSE_PRIVACY_URL || 'https://rebirth-pulse-site.alexharris0079.workers.dev/privacy/' }}

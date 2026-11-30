@@ -1,4 +1,4 @@
-# rebirth-pulse
+# pulse-app
 
 Multi-tenant enquiry system: API Worker, embeddable widget, dashboard, shared packages. Cross-repo rules (budget, workflow, compliance, phases) are in the project instructions; this file covers this repo only. Phases start automatically once the previous phase's exit criteria are met; there is no confirmation gate.
 
@@ -133,7 +133,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Tests: Stripe is always a local fake behind `fetch`; webhook bodies are signed with a throwaway secret. Never call api.stripe.com from a test, and never create live-mode resources or a charge from a thread.
 - Operator plan control (D41): `pulse_op_plans` / `pulse_op_set_plan` / `pulse_op_set_module` (migration `0008`), UI in `features/operator/PlanEditor.tsx`. A plan cannot be set by hand while Stripe bills the tenant.
 - Migrations from several threads: append your journal entry after main's last one with a newer `when` (drizzle skips older ones silently). `packages/db/src/journal.test.ts` enforces the order.
-- Sign-up plan step: the marketing site (rebirth-wd/pulse-site) links to `/sign-up?plan=<id>`; `lib/plan-choice.ts` keeps the choice for the tab and `features/link/ChoosePlan.tsx` preselects it. Every account starts as a Free tenant; a paid choice then goes to Checkout, or to `/billing?wanted=<id>` while billing is off. `apps/api/src/lib/plans.ts` holds the catalogue and `billingMode` for both the billing and signup modules.
+- Sign-up plan step: the marketing site (rebirth-wd/pulse-landing) links to `/sign-up?plan=<id>`; `lib/plan-choice.ts` keeps the choice for the tab and `features/link/ChoosePlan.tsx` preselects it. Every account starts as a Free tenant; a paid choice then goes to Checkout, or to `/billing?wanted=<id>` while billing is off. `apps/api/src/lib/plans.ts` holds the catalogue and `billingMode` for both the billing and signup modules.
 - Self-serve tenants (`Start free`) start with no site and no site key. With the enquiry tracker, an org admin adds one in the dashboard (D42): `modules/sites` (`POST /v1/dashboard/sites`) calls `pulse_tenant_add_site` (migration `0009`, `packages/db/src/sites.ts`); the SPA shows `features/site-setup/AddWebsite.tsx` for any feature with `needsSite` in `features/registry.ts` while `me.sites` is empty. The embed snippet lives in `apps/dashboard/src/lib/embed.ts`. Linking to a Rebirth-built tenant still goes through the operator.
 
 ## Analytics (D37)
@@ -157,7 +157,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 
 - `apps/api/src/modules/ai/`: `providers.ts` (one interface: `workers-ai` binding or `openai-compatible` fetch), `prompts.ts`, `routes.ts` (`GET /dashboard/ai`, `POST /dashboard/ai/draft`). Counter in `packages/db/src/ai.ts` (`ai_usage`), contract in `packages/shared/src/ai.ts`. SPA: `apps/dashboard/src/features/ai/AiDraft.tsx`, placed by other features beside the field a draft goes into; it renders nothing unless the plan has `ai` and a provider is on.
 - Built and switched off. Off is the default: `AI_PROVIDER` is `off` and there is no default model. `ai` is not in `LIVE_MODULES` and Pro is not `available`.
-- To switch on (a "Needs Alex" item: the provider needs an account, a key or payment): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-site's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-site.
+- To switch on (a "Needs Alex" item: the provider needs an account, a key or payment): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-landing's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-landing.
 - A draft is a suggestion. Never send, publish or save one without the person pressing a button. Never store a prompt or a draft; only the daily count.
 - Count before calling the provider (`take`), give it back on failure (`giveBack`). Never return or log a provider's error text: it can echo the prompt.
 - Reply prompts carry the first name, the job and the message. Never add email, phone or the full name.
