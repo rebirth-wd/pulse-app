@@ -9,6 +9,7 @@ import { enabled, toggledPages } from "./features/toggled";
 import { ApiContext, ExtraClientsContext, MeContext, ReloadMeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
 import { LinkBusiness, NotActive } from "./features/link/LinkBusiness";
 import { OperatorApp } from "./features/operator/Operator";
+import { ReportProblem } from "./features/support/ReportProblem";
 import { OperatorLink } from "./features/operator/OperatorLink";
 import { navigate, useLocation } from "./lib/router";
 import { ToastProvider } from "./lib/toast";
@@ -138,6 +139,7 @@ function Shell() {
           ))}
         </nav>
         <div className="ds-app-bar__actions">
+          <ReportProblem />
           <OperatorLink />
           <auth.AccountControls />
         </div>

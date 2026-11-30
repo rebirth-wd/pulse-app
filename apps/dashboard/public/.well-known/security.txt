@@ -1,0 +1,5 @@
+# How to report a security problem with this site. See https://securitytxt.org/
+Contact: https://github.com/rebirth-wd/pulse-app/security/advisories/new
+Policy: https://github.com/rebirth-wd/pulse-app/blob/main/SECURITY.md
+Preferred-Languages: en
+Expires: 2027-11-30T00:00:00.000Z

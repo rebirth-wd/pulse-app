@@ -11,6 +11,7 @@ export * from "./content";
 export * from "./ai";
 export * from "./operator";
 export * from "./features";
+export * from "./support";
 export {
   createPulseClient,
   createDashboardClient,
@@ -18,6 +19,7 @@ export {
   createOnboardingClient,
   createConsentClient,
   createFeatureClient,
+  createSupportClient,
   fetchPublishedContent,
   PulseApiError,
   type PulseClient,
@@ -26,4 +28,5 @@ export {
   type OnboardingClient,
   type ConsentClient,
   type FeatureClient,
+  type SupportClient,
 } from "./client";

@@ -9,6 +9,7 @@ import { useToast } from "../../lib/toast";
 import { Bell, useNotifications } from "./Bell";
 import { FeaturesPanel } from "../tenant-features/FeaturesPanel";
 import { PlanEditor, planSummary } from "./PlanEditor";
+import { ProblemReports } from "../support/ProblemReports";
 
 const ERRORS: Record<string, string> = {
   org_in_use: "That business is already linked to another Pulse account. Unlink it there first.",
@@ -147,6 +148,8 @@ function OperatorHome({ AccountControls }: { AccountControls: ComponentType }) {
           ) : null}
         </section>
 
+        <ProblemReports onChanged={() => audit.reload()} />
+
         <section aria-labelledby="tenants-h" className="pulse-stack">
           <h2 id="tenants-h" className="ds-heading">
             Businesses
@@ -216,6 +219,10 @@ export function describeAudit(action: string, detail: Record<string, unknown>, t
       return `Saved email and AI settings for ${tenant}${detail.resendKey === "set" ? " (new Resend key)" : detail.resendKey === "clear" ? " (Resend key removed)" : ""}`;
     case "add_site":
       return `${tenant} added its website${detail.name ? ` (${String(detail.name)})` : ""}`;
+    case "problem_resolved":
+      return `Resolved a problem report from ${tenant}`;
+    case "problem_reopened":
+      return `Reopened a problem report from ${tenant}`;
     case "self_signup":
       return `${String(detail.name ?? tenant)} signed up on the Free plan`;
     default:

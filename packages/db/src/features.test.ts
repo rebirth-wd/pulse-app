@@ -355,7 +355,8 @@ describe.skipIf(!serverUrl)("phase 1 migration on top of the current schema", ()
       cpSync(MIGRATIONS_DIR, old, { recursive: true });
       const journalPath = join(old, "meta/_journal.json");
       const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };
-      journal.entries = journal.entries.filter((e) => !e.tag.includes("phase1"));
+      // The schema as it was just before Phase 1: everything up to its first migration. Later migrations (0018 on) run with it.
+      journal.entries = journal.entries.slice(0, journal.entries.findIndex((e) => e.tag.includes("phase1")));
       expect(journal.entries.at(-1)!.tag).toBe("0015_ai_rls");
       writeFileSync(journalPath, JSON.stringify(journal));
       const c = await connect(ownerUrl);

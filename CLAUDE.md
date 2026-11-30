@@ -35,6 +35,20 @@ Finish everything that does not depend on it, and put the rest under "Needs Alex
 - A permission prompt or safety check is Alex's to answer; it cannot be switched off from here. Do not look for a way around it. Carry on with the rest and list it.
 - A turn cut off by a usage limit or an error is restarted automatically: pick up from the branch and the PR; do not redo finished work.
 
+## Operations (D56)
+
+- `.github/workflows/security.yml`: CodeQL and a package audit, on every PR and weekly. A red `audit` is fixed like any red check (update the package).
+- `.github/workflows/uptime.yml` runs `scripts/uptime.sh` every 30 minutes and opens an issue when a live address is down. Add a line there for every new live address; never add one that opens the database.
+- `docs/RUNBOOKS.md`: outage, rollback, data breach, privacy request, secrets, security reports. Keep its secrets table in step when a workflow gains a secret.
+- `SECURITY.md` and `apps/dashboard/public/.well-known/security.txt` tell researchers where to report.
+
+## Report a problem (D57)
+
+- `apps/api/src/modules/support/`: `POST /dashboard/support/reports` (any signed-in member of a linked business; tenant and user from the token), `GET /operator/problem-reports`, `POST /operator/problem-reports/:id/resolve`. Contract in `packages/shared/src/support.ts`, wrappers in `packages/db/src/support.ts`.
+- The app role has no grant on `problem_reports`. Only the SECURITY DEFINER functions in migration `0019` touch it; `pulse_report_problem` caps a business at 10 reports in 24 hours.
+- SPA: `features/support/ReportProblem.tsx` (button in the app bar, every plan) and `ProblemReports.tsx` (operator console). Not in `features/registry.ts`: it is not a page and no plan gates it.
+- Nothing is emailed. When a contact email exists, add the alert as a queue job; do not send from the request.
+
 ## Layout
 
 ```

@@ -41,6 +41,14 @@ import type { ContentCreate, ContentImage, ContentItem, ContentKind, ContentList
 import type { AiDraft, AiDraftRequest, AiStatus } from "./ai";
 import type { AnalyticsOverview, AnalyticsReport, AnalyticsSource, AnalyticsSourceCreate } from "./analytics";
 import type { BillingOverview, BillingRedirect, ModuleKey, OnboardingPlans, PaidPlanId, PlanId } from "./plans";
+import type { ProblemReportCreate, ProblemReportList, ProblemReportSent } from "./support";
+
+/** Drops trailing slashes. A loop, not /\/+$/: that expression is slow on a long run of slashes (CodeQL js/polynomial-redos). */
+function trimSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
 
 export class PulseApiError extends Error {
   constructor(
@@ -63,7 +71,7 @@ export interface PulseClient {
 /** Tiny fetch client for the v1 API. No runtime validation here, to keep the widget small; the API validates.
  * POST bodies are JSON sent as text/plain: a CORS simple request, so browsers skip the preflight. */
 export function createPulseClient(baseUrl: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): PulseClient {
-  const base = `${baseUrl.replace(/\/+$/, "")}/${API_VERSION}`;
+  const base = `${trimSlashes(baseUrl)}/${API_VERSION}`;
   async function call<T>(path: string, init: RequestInit): Promise<T> {
     const res = await fetchImpl(base + path, { ...init, headers: { accept: "application/json", ...(init.headers ?? {}) } });
     const body = (await res.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string> };
@@ -82,7 +90,7 @@ export function createPulseClient(baseUrl: string, fetchImpl: typeof fetch = (..
  * Meant for build time or a cached server call, not for every page view.
  */
 export async function fetchPublishedContent(baseUrl: string, siteKey: string, kind: ContentKind, fetchImpl: typeof fetch = (...a) => fetch(...a)): Promise<PublicContent> {
-  const res = await fetchImpl(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}/content?key=${encodeURIComponent(siteKey)}&kind=${kind}`, { headers: { accept: "application/json" } });
+  const res = await fetchImpl(`${trimSlashes(baseUrl)}/${API_VERSION}/content?key=${encodeURIComponent(siteKey)}&kind=${kind}`, { headers: { accept: "application/json" } });
   const body = (await res.json().catch(() => ({}))) as { error?: string; module?: string };
   if (!res.ok) throw new PulseApiError(res.status, body.error ?? "http_error", undefined, body.module);
   return body as PublicContent;
@@ -130,7 +138,7 @@ export function createDashboardClient(
   getToken: () => Promise<string | null>,
   fetchImpl: typeof fetch = (...a) => fetch(...a),
 ): DashboardClient {
-  const base = `${baseUrl.replace(/\/+$/, "")}/${API_VERSION}/dashboard`;
+  const base = `${trimSlashes(baseUrl)}/${API_VERSION}/dashboard`;
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const token = await getToken();
     const headers: Record<string, string> = { accept: "application/json" };
@@ -186,7 +194,7 @@ export interface ConsentClient {
 }
 
 export function createConsentClient(baseUrl: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): ConsentClient {
-  const base = `${baseUrl.replace(/\/+$/, "")}/${API_VERSION}`;
+  const base = `${trimSlashes(baseUrl)}/${API_VERSION}`;
   async function call<T>(path: string, init: RequestInit): Promise<T> {
     const res = await fetchImpl(base + path, { ...init, headers: { accept: "application/json", ...(init.headers ?? {}) } });
     const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -239,7 +247,7 @@ export function createOperatorClient(
   getToken: () => Promise<string | null>,
   fetchImpl: typeof fetch = (...a) => fetch(...a),
 ): OperatorClient {
-  const call = authedCaller(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}/operator`, getToken, fetchImpl);
+  const call = authedCaller(`${trimSlashes(baseUrl)}/${API_VERSION}/operator`, getToken, fetchImpl);
   const t = (id: string) => `/tenants/${encodeURIComponent(id)}`;
   return {
     me: () => call("/me"),
@@ -271,7 +279,7 @@ export function createOnboardingClient(
   getToken: () => Promise<string | null>,
   fetchImpl: typeof fetch = (...a) => fetch(...a),
 ): OnboardingClient {
-  const call = authedCaller(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}/onboarding`, getToken, fetchImpl);
+  const call = authedCaller(`${trimSlashes(baseUrl)}/${API_VERSION}/onboarding`, getToken, fetchImpl);
   return {
     linkState: () => call("/link-request"),
     requestLink: (orgName) => call("/link-request", { method: "POST", body: { orgName } }),
@@ -300,7 +308,7 @@ export interface FeatureClient {
 }
 
 export function createFeatureClient(baseUrl: string, getToken: () => Promise<string | null>, fetchImpl: typeof fetch = (...a) => fetch(...a)): FeatureClient {
-  const call = authedCaller(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}`, getToken, fetchImpl);
+  const call = authedCaller(`${trimSlashes(baseUrl)}/${API_VERSION}`, getToken, fetchImpl);
   const e = (id: string) => `/dashboard/instant-response/enquiries/${encodeURIComponent(id)}/draft`;
   const t = (id: string) => `/operator/tenants/${encodeURIComponent(id)}`;
   return {
@@ -314,5 +322,22 @@ export function createFeatureClient(baseUrl: string, getToken: () => Promise<str
     setTenantFeature: (id, feature, enabled) => call(`${t(id)}/features/${feature}`, { method: "PUT", body: { enabled } }),
     saveTenantSettings: (id, settings) => call(`${t(id)}/settings`, { method: "PUT", body: settings }),
     sendMonthlyReport: (id) => call(`${t(id)}/monthly-report`, { method: "POST", body: {} }),
+  };
+}
+
+/** "Report a problem" (D57): the business sends, the operator reads and closes. */
+export interface SupportClient {
+  /** Rejects with 429 `too_many_reports` after 10 reports from one business in 24 hours. */
+  reportProblem(body: ProblemReportCreate): Promise<ProblemReportSent>;
+  problemReports(): Promise<ProblemReportList>;
+  resolveProblemReport(id: string, resolved: boolean): Promise<{ ok: true }>;
+}
+
+export function createSupportClient(baseUrl: string, getToken: () => Promise<string | null>, fetchImpl: typeof fetch = (...a) => fetch(...a)): SupportClient {
+  const call = authedCaller(`${trimSlashes(baseUrl)}/${API_VERSION}`, getToken, fetchImpl);
+  return {
+    reportProblem: (body) => call("/dashboard/support/reports", { method: "POST", body }),
+    problemReports: () => call("/operator/problem-reports"),
+    resolveProblemReport: (id, resolved) => call(`/operator/problem-reports/${encodeURIComponent(id)}/resolve`, { method: "POST", body: { resolved } }),
   };
 }

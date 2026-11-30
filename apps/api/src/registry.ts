@@ -15,6 +15,7 @@ import { operator } from "./modules/operator/routes";
 import { sites } from "./modules/sites/routes";
 import { signup } from "./modules/signup/routes";
 import { sms } from "./modules/sms/routes";
+import { support } from "./modules/support/routes";
 import { tenantFeaturesModule } from "./modules/tenant-features/routes";
 import { notifications } from "./modules/notifications/routes";
 import { unsubscribe } from "./modules/unsubscribe/routes";
@@ -25,4 +26,6 @@ import type { PulseModule } from "./types";
 export const modules: PulseModule[] = [health, widgetConfig, enquiries, notifications, unsubscribe, followups, inbox, account, linkRequests, operator, billing, signup, sites, analytics, content, ai,
   // Phase 1 prototype: each is off for every business until the operator switches it on (tenant-features).
   tenantFeaturesModule, instantResponse, attribution, consent, sms,
+  // D57: "Report a problem". A support channel, open to every signed-in business.
+  support,
 ];

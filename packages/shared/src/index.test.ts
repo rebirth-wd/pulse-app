@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { API_VERSION, EnquiryCreate, HealthResponse, SiteFormConfig, createPulseClient, estimateFor, fieldErrors, PulseApiError } from "./index";
+import { API_VERSION, EnquiryCreate, HealthResponse, SiteFormConfig, createPulseClient, estimateFor, fieldErrors, PulseApiError, ProblemReportCreate, createSupportClient } from "./index";
 
 describe("HealthResponse", () => {
   it("accepts the v1 health shape", () => {
@@ -127,5 +127,30 @@ describe("content contract", () => {
     expect(contentProblems({ kind: "gallery", imageUrl: null, imageAlt: "", priceCents: null })).toEqual({ imageUrl: "A gallery photo needs an image." });
     expect(Object.keys(contentProblems({ kind: "post", imageUrl: "https://x.example/a.jpg", imageAlt: " ", priceCents: 5 }))).toEqual(["imageAlt", "priceCents"]);
     expect(contentProblems({ kind: "product", imageUrl: "https://x.example/a.jpg", imageAlt: "A mug", priceCents: 2500 })).toEqual({});
+  });
+});
+
+describe("support client (D57)", () => {
+  it("posts a report to the dashboard route, whatever trailing slashes the base URL has", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init: init ?? {} });
+      return new Response(JSON.stringify({ ok: true }), { status: 201, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    for (const base of ["https://api.example", "https://api.example/", "https://api.example///"]) {
+      const client = createSupportClient(base, async () => "tok", fetchImpl);
+      expect(await client.reportProblem({ message: "Broken", page: "/settings" })).toEqual({ ok: true });
+    }
+    expect(calls.map((c) => c.url)).toEqual(Array(3).fill("https://api.example/v1/dashboard/support/reports"));
+    expect(calls[0]!.init.method).toBe("POST");
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ message: "Broken", page: "/settings" });
+    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer tok");
+  });
+
+  it("validates a report: trimmed, not empty, at most 2000 characters", () => {
+    expect(ProblemReportCreate.parse({ message: "  hi  ", page: "/" })).toEqual({ message: "hi", page: "/" });
+    expect(ProblemReportCreate.safeParse({ message: "   ", page: "/" }).success).toBe(false);
+    expect(ProblemReportCreate.safeParse({ message: "x".repeat(2001), page: "/" }).success).toBe(false);
+    expect(ProblemReportCreate.safeParse({ message: "x" }).success).toBe(false);
   });
 });
