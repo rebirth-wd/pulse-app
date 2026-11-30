@@ -14,6 +14,27 @@ Never stop to ask Alex, and never leave work waiting on a decision card. Make th
 
 Every change goes through a PR, and no PR waits for a person. Right after opening one, turn on auto-merge (squash; `gh pr merge --auto --squash` or the GitHub tool's auto-merge call). If GitHub refuses because `main` has no required checks for auto-merge to wait on, the thread that opened the PR stays on it and squash-merges it the moment CI is green. A red check is fixed in the same thread, then merged. Never leave a PR open for review and never ask Alex to merge. The only exception is a PR Alex names himself (currently rebirth-pulse #29).
 
+## Working alongside other threads (D43)
+
+Several threads change this repo at once. These conventions keep them out of each other's way.
+
+- Before opening a PR, and again whenever it reports a conflict: `git fetch origin main && git merge origin/main`, resolve keeping both changes, re-run what the merge touched, push.
+- Files every thread appends to: `DECISIONS.md` (new rows), `apps/api/src/registry.ts`, `apps/dashboard/src/features/registry.ts`, the Status line above, `packages/db/migrations/meta/_journal.json`. Add your line; never reorder or reformat the others. `DECISIONS.md` merges by union (`.gitattributes`), so a local merge keeps both threads' rows.
+- Decision numbers: take the next free `D` number on `origin/main` just before the PR opens. If main took it first, renumber yours everywhere (code comments, docs, changeset) in the merge.
+- Migrations: if main gained a migration while yours was open, rename yours to the next free number (SQL file, snapshot, journal `idx`/`tag`) and give it a `when` newer than main's last. `journal.test.ts` fails until you do.
+- Migrations are additive (new tables, new nullable or defaulted columns, new functions), so the Worker already deployed keeps working while the new one rolls out and a bad deploy can be rolled back without losing data. Dropping or renaming a column or table that holds data is not additive: it ships later as its own change and is listed under "Needs Alex" first.
+- `pnpm-lock.yaml` conflict: take main's (`git checkout origin/main -- pnpm-lock.yaml`), then `pnpm install` and commit the result. Never hand-edit it.
+- Changesets: one new file per PR with its own name; never edit another thread's.
+
+## When something is in the way
+
+Finish everything that does not depend on it, and put the rest under "Needs Alex" with exact click steps.
+
+- A live URL is unreachable from the thread (the network allows only package registries unless the project's cloud environment lists more hosts): read the deploy's GitHub Actions run, use the Cloudflare and Neon tools read-only, and prove behaviour with the local E2E. Say plainly that the live URL itself was not checked.
+- A setting a thread cannot change (repo secrets, branch rules, Cloudflare/Clerk/Stripe/Resend accounts, DNS): build the feature switched off behind config and list the steps.
+- A permission prompt or safety check is Alex's to answer; it cannot be switched off from here. Do not look for a way around it. Carry on with the rest and list it.
+- A turn cut off by a usage limit or an error is restarted automatically: pick up from the branch and the PR; do not redo finished work.
+
 ## Layout
 
 ```
