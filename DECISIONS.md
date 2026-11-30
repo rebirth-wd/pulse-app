@@ -4,6 +4,14 @@ Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEA
 
 **How decisions are made (Alex, 2026-11-30).** Threads never stop to ask Alex and never leave work waiting on a decision card. The thread makes the call, picks the simplest reversible option, records it here with the reason and keeps building. Anything that needs Alex's hands (accounts, real secrets, payment, domain verification, legal review) is built pluggable behind config and mocks, switched off, and listed under "Needs Alex" in the thread's final report. Budget stays $0: never spend money or call a paid service live. When one option needs Alex and another doesn't, the one that doesn't is built now. Entries below that say "default" are reversible defaults of this kind, not open questions.
 
+## 2026-11-30 · Working in parallel
+
+Made by the autonomy-audit thread as reversible defaults.
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D43 | Parallel threads | Conventions in CLAUDE.md "Working alongside other threads": merge `origin/main` into the branch before a PR and on any conflict; append-only edits to shared lists; decision and migration numbers are taken from `origin/main` just before the PR and renumbered if main got there first; migrations are additive, and a drop or rename of anything holding data ships later as its own change after being listed under "Needs Alex"; lockfile conflicts are resolved by taking main's and reinstalling. `DECISIONS.md` merges by union locally. The site Lighthouse checks (dummy, pulse-site) re-measure a page that scores under 95 and judge the median of three runs. | Parallel threads lost time to conflicts and to one noisy Lighthouse run (89 on a docs-only change). Additive migrations keep an automatic deploy safe to roll back. A page that is really slow still fails all three runs. |
+
 ## 2026-11-29 · Plans and billing
 
 Made by the billing thread as defaults while Alex was away. **Approved by Alex on 2026-11-30** ("Go with your recommendations"). Background and sources: [docs/plans/billing-and-tiers.md](./docs/plans/billing-and-tiers.md).
