@@ -49,5 +49,6 @@ Every change is a pull request. Checks run (style, types, tests, browser tests),
 - [RESEARCH.md](./RESEARCH.md): the evidence behind the first decisions.
 - [CLAUDE.md](./CLAUDE.md): working rules for this repository. Rules for one module are in `.claude/rules/`.
 - [docs/BACKUPS.md](./docs/BACKUPS.md): nightly backups and how to restore one.
+- [docs/DATA-PROCESSING-AGREEMENT.md](./docs/DATA-PROCESSING-AGREEMENT.md): draft data processing terms for clients. Not reviewed by a lawyer, not published.
 - [docs/PROTOTYPE-TEST-GUIDE.md](./docs/PROTOTYPE-TEST-GUIDE.md): how to try the per-client features.
 - [docs/plans/billing-and-tiers.md](./docs/plans/billing-and-tiers.md): plans and pricing background.
