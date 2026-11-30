@@ -73,7 +73,7 @@ not legal advice; for anything beyond a clearly contained mistake, get advice.
 Anyone can ask a business what it holds about them, to correct it, or to delete it. The business owns the answer;
 Pulse does the work. Reply within 30 days.
 
-Until the dashboard has its own delete and export buttons, this is done by hand in the Neon SQL editor as the
+Until the dashboard has its own delete and export buttons (gap audit, legal 1 and 7), this is done by hand in the Neon SQL editor as the
 owner role, always scoped to one business. Find the tenant id in the operator console.
 
 ```sql

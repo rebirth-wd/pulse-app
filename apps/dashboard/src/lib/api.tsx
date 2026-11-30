@@ -3,12 +3,14 @@ import {
   createFeatureClient,
   createOnboardingClient,
   createOperatorClient,
+  createSupportClient,
   type DashboardClient,
   type DashboardMe,
   type FeatureClient,
   type FeatureKey,
   type OnboardingClient,
   type OperatorClient,
+  type SupportClient,
 } from "@rebirth-wd/shared";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
@@ -28,11 +30,14 @@ export interface ExtraClients {
   onboarding: OnboardingClient;
   /** Phase 1 features: reply drafts, response clock, sources, and the operator's per-client toggles. */
   features: FeatureClient;
+  /** "Report a problem" (D57): the business sends, the operator reads. */
+  support: SupportClient;
 }
 export const makeExtraClients = (baseUrl: string, getToken: () => Promise<string | null>): ExtraClients => ({
   operator: createOperatorClient(baseUrl, getToken),
   onboarding: createOnboardingClient(baseUrl, getToken),
   features: createFeatureClient(baseUrl, getToken),
+  support: createSupportClient(baseUrl, getToken),
 });
 export const ExtraClientsContext = createContext<ExtraClients | null>(null);
 export function useExtraClients(): ExtraClients {

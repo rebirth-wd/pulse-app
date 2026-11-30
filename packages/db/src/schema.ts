@@ -572,3 +572,36 @@ export const aiUsage = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.day] }), check("ai_usage_drafts_check", sql`${t.drafts} >= 0`)],
 );
+
+export const PROBLEM_REPORT_STATUSES = ["open", "resolved"] as const;
+
+/**
+ * "Report a problem" (D57): what a signed-in person in a business typed into the dashboard, for the operator to
+ * read in /operator. A support channel, not a product feature. Written and read only through the SECURITY DEFINER
+ * functions in 0019 (`pulse_report_problem`, `pulse_op_problem_reports`, `pulse_op_resolve_problem_report`); the
+ * app role has no grant on the table.
+ */
+export const problemReports = pgTable(
+  "problem_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    /** Clerk user id of the person who sent it. */
+    userId: text("user_id").notNull(),
+    /** The dashboard path they were on, e.g. "/settings". Display only. */
+    page: text("page").notNull(),
+    message: text("message").notNull(),
+    status: text("status", { enum: PROBLEM_REPORT_STATUSES }).notNull().default("open"),
+    createdAt: createdAt(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("problem_reports_created_idx").on(t.createdAt.desc()),
+    index("problem_reports_tenant_idx").on(t.tenantId, t.createdAt.desc()),
+    check("problem_reports_status_check", sql`${t.status} in ('open','resolved')`),
+    check("problem_reports_page_len", sql`char_length(${t.page}) between 1 and 200`),
+    check("problem_reports_message_len", sql`char_length(${t.message}) between 1 and 2000`),
+  ],
+);

@@ -90,3 +90,4 @@ export {
 export { ANALYTICS_PROVIDERS, ANALYTICS_METRICS, CONTENT_KINDS, CONTENT_STATUSES } from "./schema";
 export { CONTENT_MAX_PER_KIND, type ContentItemRow, type ContentKindValue, type ContentStatusValue, type NewContentItem, type ContentPatch } from "./content";
 export { addSite, AddSiteError, ADD_SITE_ERRORS, type AddSiteErrorCode, type AddSiteInput } from "./sites";
+export { reportProblem, problemReports, openProblemReportCount, resolveProblemReport, SupportError, SUPPORT_ERRORS, type SupportErrorCode, type ProblemReportRow } from "./support";

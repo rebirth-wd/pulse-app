@@ -41,6 +41,7 @@ import type { ContentCreate, ContentImage, ContentItem, ContentKind, ContentList
 import type { AiDraft, AiDraftRequest, AiStatus } from "./ai";
 import type { AnalyticsOverview, AnalyticsReport, AnalyticsSource, AnalyticsSourceCreate } from "./analytics";
 import type { BillingOverview, BillingRedirect, ModuleKey, OnboardingPlans, PaidPlanId, PlanId } from "./plans";
+import type { ProblemReportCreate, ProblemReportList, ProblemReportSent } from "./support";
 
 export class PulseApiError extends Error {
   constructor(
@@ -314,5 +315,22 @@ export function createFeatureClient(baseUrl: string, getToken: () => Promise<str
     setTenantFeature: (id, feature, enabled) => call(`${t(id)}/features/${feature}`, { method: "PUT", body: { enabled } }),
     saveTenantSettings: (id, settings) => call(`${t(id)}/settings`, { method: "PUT", body: settings }),
     sendMonthlyReport: (id) => call(`${t(id)}/monthly-report`, { method: "POST", body: {} }),
+  };
+}
+
+/** "Report a problem" (D57): the business sends, the operator reads and closes. */
+export interface SupportClient {
+  /** Rejects with 429 `too_many_reports` after 10 reports from one business in 24 hours. */
+  reportProblem(body: ProblemReportCreate): Promise<ProblemReportSent>;
+  problemReports(): Promise<ProblemReportList>;
+  resolveProblemReport(id: string, resolved: boolean): Promise<{ ok: true }>;
+}
+
+export function createSupportClient(baseUrl: string, getToken: () => Promise<string | null>, fetchImpl: typeof fetch = (...a) => fetch(...a)): SupportClient {
+  const call = authedCaller(`${baseUrl.replace(/\/+$/, "")}/${API_VERSION}`, getToken, fetchImpl);
+  return {
+    reportProblem: (body) => call("/dashboard/support/reports", { method: "POST", body }),
+    problemReports: () => call("/operator/problem-reports"),
+    resolveProblemReport: (id, resolved) => call(`/operator/problem-reports/${encodeURIComponent(id)}/resolve`, { method: "POST", body: { resolved } }),
   };
 }
