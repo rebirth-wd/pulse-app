@@ -1,5 +1,5 @@
 name: Deploy API
-# Deploys the Pulse API Worker (with the widget CDN build) on every push to main, and on "Run workflow".
+# Deploys the Pulse API Worker (with the widget CDN build) once CI has passed on main, and on "Run workflow".
 # Idempotent: applies migrations, then creates the queue, the Hyperdrive config and the stable secrets
 # only if they are missing. Needs repo secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
 # DATABASE_URL_MIGRATIONS (owner role, D2) and RESEND_API_KEY. Skips cleanly while any is missing.
@@ -8,8 +8,12 @@ name: Deploy API
 # Optional repo secret OPENROUTER_API_KEY: AI reply drafts (Phase 1 features). Without it drafts use the template.
 # SETTINGS_ENCRYPTION_KEY (encrypts each client's Resend key at rest) is generated once here and lives only in
 # the Worker. If it is ever lost, saved client keys stop decrypting and are re-entered in the operator console.
+# D51: runs after the CI workflow has passed on main, never straight from the push, so a merge that only breaks
+# once it is combined with another is not released. "Run workflow" still releases the current main at once.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 concurrency:
@@ -19,6 +23,7 @@ permissions:
   contents: read
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -46,6 +51,9 @@ jobs:
           if [ -n "$missing" ]; then echo "::notice::Skipping deploy, missing secrets:$missing"; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.gate.outputs.ok == 'true'
+        with:
+          # The exact commit the checks passed on.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: pnpm/action-setup@v4
         if: steps.gate.outputs.ok == 'true'
       - uses: actions/setup-node@v4
