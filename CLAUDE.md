@@ -113,7 +113,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Owner-role fallback for linking: `provision` JSON `tenant.clerkOrgId`, or `UPDATE tenants SET clerk_org_id = ...`.
 - Linking is done in the operator dashboard: an unlinked org presses "Link this business" (`modules/link-requests`, `/v1/onboarding/link-request`) and an operator approves it. See Operator below.
 - E2E lives in `apps/api/e2e/` (it starts the API, the host site and the dashboard). Tokens are signed with a throwaway RSA key; never create real Clerk users or orgs in tests.
-- `.github/workflows/deploy-dashboard.yml` deploys on push to `main` to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`. Legal links are build config: `VITE_PRIVACY_URL` (defaults to the landing site's `/privacy/`) and `VITE_TERMS_URL` (empty until a terms page exists), overridable with the repo variables `PULSE_PRIVACY_URL` / `PULSE_TERMS_URL`.
+- `.github/workflows/deploy-dashboard.yml` deploys on push to `main` to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`. Legal links are build config: `VITE_PRIVACY_URL` and `VITE_TERMS_URL` (default to the landing site's `/privacy/` and `/terms/`), overridable with the repo variables `PULSE_PRIVACY_URL` / `PULSE_TERMS_URL`.
 
 ## Operator (D28-D31)
 
@@ -159,7 +159,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 
 - `apps/api/src/modules/ai/`: `providers.ts` (one interface: `workers-ai` binding or `openai-compatible` fetch), `prompts.ts`, `routes.ts` (`GET /dashboard/ai`, `POST /dashboard/ai/draft`). Counter in `packages/db/src/ai.ts` (`ai_usage`), contract in `packages/shared/src/ai.ts`. SPA: `apps/dashboard/src/features/ai/AiDraft.tsx`, placed by other features beside the field a draft goes into; it renders nothing unless the plan has `ai` and a provider is on.
 - Built and switched off. Off is the default: `AI_PROVIDER` is `off` and there is no default model. `ai` is not in `LIVE_MODULES` and Pro is not `available`.
-- To switch on (a "Needs Alex" item: the provider needs an account, a key or payment): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-landing's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-landing.
+- To switch on (a "Needs Alex" item: the provider needs an account, a key or payment): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-landing's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-landing (its `tests/plans.spec.ts` compares its plans with the published `@rebirth-wd/shared`, D45).
 - A draft is a suggestion. Never send, publish or save one without the person pressing a button. Never store a prompt or a draft; only the daily count.
 - Count before calling the provider (`take`), give it back on failure (`giveBack`). Never return or log a provider's error text: it can echo the prompt.
 - Reply prompts carry the first name, the job and the message. Never add email, phone or the full name.
