@@ -1,8 +1,9 @@
 import { ENQUIRY_STATUSES, PulseApiError, type DashboardEnquiryDetail, type EnquiryStatus } from "@rebirth-wd/shared";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useApi, useAsync } from "../../lib/api";
+import { useApi, useAsync, useMe } from "../../lib/api";
 import { formatDateTime, formatMoney, formatRange, parseDollars, timeAgo } from "../../lib/format";
 import { useToast } from "../../lib/toast";
+import { enabled, leadPanels } from "../toggled";
 import { AiDraft } from "../ai/AiDraft";
 import { STATUS_LABEL, StatusBadge } from "./LeadCard";
 
@@ -108,6 +109,7 @@ function Body({ lead, onChanged }: { lead: DashboardEnquiryDetail; onChanged(): 
     if (await save(() => api.addNote(lead.id, note.trim()), "Note added")) setNote("");
   }
 
+  const panels = enabled(leadPanels, useMe().features);
   const j = lead.journey;
   const utm = j?.utm ? Object.entries(j.utm).map(([k, v]) => `${k}=${v}`).join(", ") : "";
   return (
@@ -126,6 +128,10 @@ function Body({ lead, onChanged }: { lead: DashboardEnquiryDetail; onChanged(): 
           Email {lead.email}
         </a>
       </div>
+
+      {panels.map((p) => (
+        <p.component key={p.feature} lead={lead} onChanged={onChanged} />
+      ))}
 
       <div className="ds-field">
         <label className="ds-label" htmlFor={statusId}>

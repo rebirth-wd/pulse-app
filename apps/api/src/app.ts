@@ -64,6 +64,15 @@ export function createQueue(modules: PulseModule[], deps: Deps = hyperdriveDeps)
       handlers.set(type, h as QueueHandler);
     }
   }
+  // Events fan out to every subscriber, in registry order.
+  const created = modules.flatMap((m) => (m.on?.["enquiry.created"] ? [m.on["enquiry.created"]] : []));
+  if (created.length) {
+    if (handlers.has("enquiry.created")) throw new Error("enquiry.created is an event: subscribe with `on`, not `queues`");
+    handlers.set("enquiry.created", async (job, env, d) => {
+      if (job.type !== "enquiry.created") return;
+      for (const h of created) await h(job, env, d);
+    });
+  }
   return async (batch, env) => {
     for (const msg of batch.messages) {
       const h = handlers.get(msg.body?.type);

@@ -1,0 +1,8 @@
+/* Attribution: the sources table. --ds-* tokens only. */
+.pulse-table-wrap { overflow-x: auto; border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-md); background: var(--ds-color-surface); }
+.pulse-table { inline-size: 100%; border-collapse: collapse; }
+.pulse-table th, .pulse-table td { padding: var(--ds-space-3) var(--ds-space-4); text-align: start; border-block-end: 1px solid var(--ds-color-border); }
+.pulse-table tbody tr:last-child > * { border-block-end: 0; }
+.pulse-table thead th { font-size: var(--ds-text-n1); color: var(--ds-color-text-muted); font-weight: 600; white-space: nowrap; }
+.pulse-table tbody th { font-weight: 600; }
+.pulse-table .pulse-num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }

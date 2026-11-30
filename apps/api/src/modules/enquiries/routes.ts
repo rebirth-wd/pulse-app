@@ -78,6 +78,21 @@ export const enquiries: PulseModule = {
       } catch (err) {
         console.error("enqueue failed; lead stored without alerts", row.id, err);
       }
+      // Phase 1 features listen for new enquiries (see `on` in PulseModule). Nothing is sent for a business with
+      // no feature switched on, so its flow is exactly what it was.
+      if (site.features.length) {
+        try {
+          await c.env.EMAIL_QUEUE.send({
+            type: "enquiry.created",
+            tenantId: site.tenantId,
+            enquiryId: row.id,
+            features: site.features,
+            trackingConsent: site.features.includes("consent-banner") ? input.visitorConsent?.tracking === true : null,
+          });
+        } catch (err) {
+          console.error("enqueue failed; lead stored without feature jobs", row.id, err);
+        }
+      }
 
       const estimate = row.estimateMin != null && row.estimateMax != null ? { min: row.estimateMin, max: row.estimateMax } : null;
       return c.json<EnquiryCreated>({ id: row.id, estimate }, 201, cors);

@@ -1,9 +1,12 @@
 import {
   createDashboardClient,
+  createFeatureClient,
   createOnboardingClient,
   createOperatorClient,
   type DashboardClient,
   type DashboardMe,
+  type FeatureClient,
+  type FeatureKey,
   type OnboardingClient,
   type OperatorClient,
 } from "@rebirth-wd/shared";
@@ -23,10 +26,13 @@ export const makeClient = (baseUrl: string, getToken: () => Promise<string | nul
 export interface ExtraClients {
   operator: OperatorClient;
   onboarding: OnboardingClient;
+  /** Phase 1 features: reply drafts, response clock, sources, and the operator's per-client toggles. */
+  features: FeatureClient;
 }
 export const makeExtraClients = (baseUrl: string, getToken: () => Promise<string | null>): ExtraClients => ({
   operator: createOperatorClient(baseUrl, getToken),
   onboarding: createOnboardingClient(baseUrl, getToken),
+  features: createFeatureClient(baseUrl, getToken),
 });
 export const ExtraClientsContext = createContext<ExtraClients | null>(null);
 export function useExtraClients(): ExtraClients {
@@ -43,6 +49,10 @@ export function useMe(): DashboardMe {
   return m;
 }
 
+/** Whether the operator switched `feature` on for the signed-in business. Off: nothing of it is rendered or fetched. */
+export function useFeature(feature: FeatureKey): boolean {
+  return useMe().features?.includes(feature) ?? false;
+}
 /** Fetches /me again, e.g. after a website was added. */
 export const ReloadMeContext = createContext<() => void>(() => {});
 export const useReloadMe = () => useContext(ReloadMeContext);

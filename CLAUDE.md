@@ -8,7 +8,7 @@ Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by nu
 
 Never stop to ask Alex, and never leave work waiting on a decision card. Make the call, pick the simplest reversible option, record it in [DECISIONS.md](./DECISIONS.md) and keep building. Anything that needs Alex's hands (accounts, real secrets, payment, domain verification, legal review) is built pluggable behind config and mocks and goes in a "Needs Alex" list in the final report. Budget is $0: never spend money or call a paid service live; build it switched off. When one option needs Alex and another doesn't, build the one that doesn't now.
 
-> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics, content, ai) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists.
+> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics, content, ai) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists. Phase 1 features (instant response, consent banner, attribution, SMS backend) are live and off for every tenant until the operator switches one on: see "Per-client features" below and `docs/PROTOTYPE-DECISIONS.md`.
 
 ## Pull requests
 
@@ -78,7 +78,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - A module never imports another module's internals. Share through `packages/shared` (types), `packages/db` (repositories) or `apps/api/src/lib/` (app infrastructure: DB client, email, origin checks, site loading, job shapes).
 - Each module owns its routes, Zod schemas, jobs and tests. Delete the folder and the registry line and the app still builds.
 - Cron: one `*/15 * * * *` trigger for the whole account (D10). Modules register jobs in `registry.ts`; never add a cron trigger.
-- Queues: email jobs only (D10). Never queue page views. Job shapes live in `src/lib/jobs.ts`; a module handles them through `queues` in its `PulseModule`.
+- Queues: email jobs, plus small background jobs caused by an enquiry or the cron (`enquiry.created`, `email.monthly_report`, `sms.send`; prototype decision P7 widens D10). Never queue page views. Job shapes live in `src/lib/jobs.ts`; a module handles them through `queues` in its `PulseModule`.
 - Email: `EMAIL_MODE` var. `sandbox` (now, D17) sends business mail only; `live` once a Pulse sending domain is verified in Resend; `off` in tests and E2E.
 - Per-module rules that outgrow this file go in `.claude/rules/<module>.md`. Never in a subdirectory CLAUDE.md (they do not load in cloud threads).
 
@@ -141,6 +141,18 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Count before calling the provider (`take`), give it back on failure (`giveBack`). Never return or log a provider's error text: it can echo the prompt.
 - Reply prompts carry the first name, the job and the message. Never add email, phone or the full name.
 - Tests never call a real model: API tests stub `fetch` or the binding; E2E points `AI_BASE_URL` at the stand-in in `e2e/serve.mjs`.
+
+## Per-client features (Phase 1 prototype, P1-P50 in docs/PROTOTYPE-DECISIONS.md)
+
+- Feature keys: `instant-response`, `consent-banner`, `attribution`, `sms` (`packages/shared/src/features.ts`). Every one is off for every tenant until the operator switches it on (operator console, "Features" on a business row). No plan includes a feature.
+- Stored in `entitlement_overrides` beside module overrides; written only by `pulse_op_set_feature` (audited). Read as `c.var.entitlements().features`, `site.features` and `DashboardMe.features`.
+- Off means nothing runs and nothing shows. API: guard `/dashboard/*` routes with `requireFeature("<key>")` (404 `feature_off`) and check `job.features` in queue subscribers. SPA: add entries to `apps/dashboard/src/features/toggled.ts`, never to `registry.ts`; use `useFeature`. A new feature needs both, plus an E2E check that off shows and fetches nothing.
+- Modules react to an enquiry through `on: { "enquiry.created" }` in their `PulseModule` (idempotent, the queue retries). The event is only sent for a tenant with at least one feature on.
+- Per-client Resend key: encrypted by `apps/api/src/lib/secrets.ts` (AES-256-GCM, secret `SETTINGS_ENCRYPTION_KEY`, tenant id as AAD). Never log it, never return it or its ciphertext, never put it in `operator_audit`. Send through `tenantSender()` in `lib/tenant-email.ts`.
+- AI (`lib/ai.ts`, OpenRouter by `fetch`): output is only ever stored as a `pending` draft. The one path that emails a draft is the `/send` route a signed-in person calls. Never add a job that sends AI text.
+- SMS (`lib/sms.ts`): provider-agnostic; unset `SMS_PROVIDER` means "Not configured" and the toggle is refused. Only the `mock` provider is tested.
+- Consent: `<pulse-consent>` in `packages/widget`. With the banner on, the widget stores nothing optional before a choice, and the API drops pages viewed unless tracking was allowed. The banner config is edge-cached for 5 minutes.
+- Tests: Resend, OpenRouter and SMS are a fake behind `fetch` in Vitest (`apps/api/src/test/features.ts`) and `e2e/mock-services.mjs` in E2E. `pnpm --filter @rebirth-wd/api demo` opens the stack for a person to click through (`docs/PROTOTYPE-TEST-GUIDE.md`).
 
 ## Tenancy (D2)
 

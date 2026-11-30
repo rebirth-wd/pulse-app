@@ -38,3 +38,14 @@ export function parseDollars(input: string): number | null | undefined {
   const n = Math.round(Number(m[1]) * (m[2] ? 1000 : 1));
   return Number.isSafeInteger(n) ? n : undefined;
 }
+
+/** A length of time in plain words: "under a minute", "12 min", "3 h 20 min", "2 days". */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return "under a minute";
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 48) return mins % 60 ? `${hours} h ${mins % 60} min` : `${hours} h`;
+  const days = Math.round(hours / 24);
+  return `${days} days`;
+}

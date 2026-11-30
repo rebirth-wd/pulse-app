@@ -1,9 +1,10 @@
 import { INBOX_VIEWS, InboxView, PulseApiError, type DashboardEnquiry, type EnquiryStatus } from "@rebirth-wd/shared";
 import { useEffect, useRef, useState } from "react";
-import { useApi, useAsync } from "../../lib/api";
+import { useApi, useAsync, useMe } from "../../lib/api";
 import { formatMoney } from "../../lib/format";
 import { useLocation, useSetParams } from "../../lib/router";
 import { useToast } from "../../lib/toast";
+import { enabled, todayTiles } from "../toggled";
 import { LeadCard, STATUS_LABEL } from "./LeadCard";
 import { LeadDetail } from "./LeadDetail";
 import { useShortcuts } from "./keys";
@@ -105,6 +106,7 @@ export function Inbox() {
   });
 
   const s = summary.data;
+  const tiles = enabled(todayTiles, useMe().features);
   return (
     <>
       <h1 className="ds-visually-hidden">Leads</h1>
@@ -125,6 +127,9 @@ export function Inbox() {
             <span className="ds-kpi__value">{s ? formatMoney(s.pipelineValue) : "–"}</span>
             <span className="ds-kpi__label">Open pipeline ({s ? s.openCount : 0} leads)</span>
           </div>
+          {tiles.map((t) => (
+            <t.component key={t.feature} />
+          ))}
         </div>
       </section>
 

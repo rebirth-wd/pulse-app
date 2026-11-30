@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
-import { DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl, HOST } from "./e2e/env";
+import { API, DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl, HOST, MOCK } from "./e2e/env";
 
 // Throwaway RSA pair standing in for Clerk's signing key (no Clerk calls, no real orgs). Generated once in the
 // runner; workers inherit it through the environment so specs can sign tokens the local API accepts.
@@ -19,13 +19,23 @@ const dashboardVars = [
   "AI_MODEL:e2e/model",
   `AI_BASE_URL:${HOST}/ai/v1`,
   "AI_API_KEY:e2e-ai-key",
+  // Phase 1 features. Resend and OpenRouter are the local stand-in (e2e/mock-services.mjs): nothing real is called.
+  // There is no platform RESEND_API_KEY, so mail goes out only for a business whose own key the operator saved.
+  "EMAIL_MODE:sandbox",
+  `RESEND_BASE_URL:${MOCK}/resend`,
+  "OPENROUTER_API_KEY:sk-or-e2e-mock",
+  `OPENROUTER_BASE_URL:${MOCK}/openrouter`,
+  `SETTINGS_ENCRYPTION_KEY:${Buffer.alloc(32, 7).toString("base64")}`,
+  "UNSUBSCRIBE_SECRET:e2e-unsubscribe-secret-not-a-real-one",
+  `PUBLIC_API_URL:${API}`,
 ]
   .map((v) => `--var ${v}`)
   .join(" ");
 
 /**
  * Full-stack E2E (D15): the real Worker under `wrangler dev` (Hyperdrive -> local Postgres as pulse_app,
- * local queue, widget CDN from static assets) and a host site on a second origin. Email stays off.
+ * local queue, widget CDN from static assets) and a host site on a second origin. Email and AI calls go to a
+ * local stand-in.
  */
 export default defineConfig({
   testDir: "e2e",
@@ -41,12 +51,13 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `node scripts/copy-widget.mjs && wrangler dev --port 8787 --ip 127.0.0.1 --var EMAIL_MODE:off ${dashboardVars}`,
+      command: `node scripts/copy-widget.mjs && wrangler dev --port 8787 --ip 127.0.0.1 ${dashboardVars}`,
       url: "http://127.0.0.1:8787/v1/health",
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: e2eDbUrl("app"), WRANGLER_SEND_METRICS: "false" },
     },
+    { command: "node e2e/mock-services.mjs", url: `${MOCK}/health`, reuseExistingServer: !process.env.CI },
     { command: "node e2e/serve.mjs", url: "http://127.0.0.1:4400/index.html", reuseExistingServer: !process.env.CI },
     {
       // The dashboard in E2E auth mode (auth/test.tsx): it only forwards tokens; the API verifies them.

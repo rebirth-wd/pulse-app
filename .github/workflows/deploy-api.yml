@@ -5,6 +5,9 @@ name: Deploy API
 # DATABASE_URL_MIGRATIONS (owner role, D2) and RESEND_API_KEY. Skips cleanly while any is missing.
 # Optional repo secret STRIPE_SECRET_KEY (a TEST-mode key, D34): when present, Stripe test mode is set up
 # (products, prices, portal, webhook) and the Worker gets its Stripe secrets. A live key is ignored here.
+# Optional repo secret OPENROUTER_API_KEY: AI reply drafts (Phase 1 features). Without it drafts use the template.
+# SETTINGS_ENCRYPTION_KEY (encrypts each client's Resend key at rest) is generated once here and lives only in
+# the Worker. If it is ever lost, saved client keys stop decrypting and are re-entered in the operator console.
 on:
   push:
     branches: [main]
@@ -24,6 +27,7 @@ jobs:
       DATABASE_URL_MIGRATIONS: ${{ secrets.DATABASE_URL_MIGRATIONS }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       # Optional (D37): each switches one website-analytics provider on.
       GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
       CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
@@ -94,7 +98,7 @@ jobs:
         working-directory: apps/api
         run: npx wrangler deploy
 
-      - name: Set secrets (RESEND_API_KEY and Stripe every deploy; UNSUBSCRIBE_SECRET once, it must stay stable)
+      - name: Set secrets (RESEND_API_KEY, OpenRouter and Stripe every deploy; UNSUBSCRIBE_SECRET and SETTINGS_ENCRYPTION_KEY once, they must stay stable)
         if: steps.gate.outputs.ok == 'true'
         working-directory: apps/api
         run: |
@@ -115,8 +119,10 @@ jobs:
             try { have = new Set(JSON.parse(process.argv[1]).map((s) => s.name)); } catch { console.log("::warning::could not read the secret list; leaving UNSUBSCRIBE_SECRET untouched"); }
             const out = {};
             if (process.env.RESEND_API_KEY) out.RESEND_API_KEY = process.env.RESEND_API_KEY;
+            if (process.env.OPENROUTER_API_KEY) out.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
             for (const k of ["GA4_SERVICE_ACCOUNT_JSON", "CF_ANALYTICS_API_TOKEN", "AI_API_KEY"]) if (process.env[k]) out[k] = process.env[k];
             if (have && !have.has("UNSUBSCRIBE_SECRET")) out.UNSUBSCRIBE_SECRET = require("crypto").randomBytes(32).toString("hex");
+            if (have && !have.has("SETTINGS_ENCRYPTION_KEY")) out.SETTINGS_ENCRYPTION_KEY = require("crypto").randomBytes(32).toString("base64");
             try {
               const s = JSON.parse(require("fs").readFileSync("stripe-sync.json", "utf8"));
               out.STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;

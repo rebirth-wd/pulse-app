@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import type { PgClient } from "@rebirth-wd/db";
-import type { Entitlements, ModuleKey } from "@rebirth-wd/shared";
-import type { Job } from "./lib/jobs";
+import type { Entitlements, FeatureKey, ModuleKey } from "@rebirth-wd/shared";
+import type { Job, JobType } from "./lib/jobs";
 import type { DashboardAuth } from "./lib/auth";
 import type { OrgRole } from "@rebirth-wd/shared";
 
@@ -40,6 +40,30 @@ export interface Bindings {
   STRIPE_WEBHOOK_SECRET?: string;
   /** Stripe Customer Portal configuration id (bpc_...) made by `stripe:sync`. Empty: Stripe's default configuration. */
   BILLING_PORTAL_CONFIGURATION?: string;
+  // ----- Phase 1 prototype -----
+  /** Secret: 32 random bytes, base64. Encrypts per-client secrets (their Resend API key) before they are stored. */
+  SETTINGS_ENCRYPTION_KEY?: string;
+  /** Local runs and E2E only: a mock Resend. Unset in production (https://api.resend.com). */
+  RESEND_BASE_URL?: string;
+  /** Secret: OpenRouter API key for AI reply drafts. Without it drafts use the built-in template. */
+  OPENROUTER_API_KEY?: string;
+  /** Local runs and E2E only: a mock OpenRouter. */
+  OPENROUTER_BASE_URL?: string;
+  /** OpenRouter model id used when a client has none set. Defaults to a free model. */
+  AI_MODEL_DEFAULT?: string;
+  /** AI-written drafts per business per day; above it drafts use the template. Default 50. */
+  AI_DRAFTS_PER_DAY?: string;
+  /** SMS provider id (see modules/sms/providers.ts). Unset = SMS is "not configured" and cannot be switched on. */
+  SMS_PROVIDER?: string;
+  /** Sender id or number SMS is sent from. */
+  SMS_FROM?: string;
+  /** Secrets: the SMS provider's credentials (account id / username, and key / token). */
+  SMS_ACCOUNT?: string;
+  SMS_API_KEY?: string;
+  /** Local runs and E2E only: a mock SMS provider. */
+  SMS_BASE_URL?: string;
+  /** Secret: shared token the SMS provider sends with inbound-message webhooks (STOP replies). */
+  SMS_WEBHOOK_SECRET?: string;
   /** Website analytics (D37). Secret: Cloudflare API token with Account > Account Analytics > Read. */
   CF_ANALYTICS_API_TOKEN?: string;
   /** The Cloudflare account whose Web Analytics sites can be connected. Public id, not a secret. */
@@ -82,8 +106,13 @@ export type Variables = {
   /** On /v1/dashboard/* routes: the tenant's plan and modules (D33). Loaded on first use, once per request. */
   entitlements(): Promise<TenantAccess>;
 };
-/** Entitlements plus whether a Stripe customer exists (never sent to the browser as an id). */
-export type TenantAccess = Entitlements & { hasCustomer: boolean };
+/**
+ * Entitlements plus whether a Stripe customer exists (never sent to the browser as an id) and the per-client
+ * features the operator switched on (off by default, never part of a plan).
+ */
+export type TenantAccess = Entitlements & { hasCustomer: boolean; features: FeatureKey[] };
+/** A subscriber to an event job. Receives the narrowed job. */
+export type EventHandler<T extends JobType> = (job: Extract<Job, { type: T }>, env: Bindings, deps: Deps) => Promise<void>;
 export type AppEnv = { Bindings: Bindings; Variables: Variables };
 export type App = Hono<AppEnv>;
 
@@ -112,4 +141,10 @@ export interface PulseModule {
   jobs?: CronJob[];
   /** Queue handlers keyed by job type (D10: email jobs only). */
   queues?: Partial<Record<Job["type"], QueueHandler>>;
+  /**
+   * Event subscribers. Unlike `queues` (one owner per job type), any number of modules may listen to an event,
+   * so a new feature reacts to a new enquiry without touching the enquiries module. Handlers run one after
+   * another; if one throws, the message is retried and all run again, so each must be idempotent.
+   */
+  on?: { "enquiry.created"?: EventHandler<"enquiry.created"> };
 }

@@ -6,7 +6,7 @@
  * so a row can never point at another tenant's row.
  */
 import { sql } from "drizzle-orm";
-import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -182,6 +182,12 @@ export const linkRequests = pgTable(
 export const PLAN_IDS = ["free", "leads", "site", "pro", "managed"] as const;
 export const SUBSCRIPTION_SOURCES = ["free", "stripe", "operator"] as const;
 export const MODULE_KEYS = ["analytics", "enquiries", "content", "ai"] as const;
+/**
+ * Per-client feature toggles (Phase 1 prototype). Stored in `entitlement_overrides` next to the plan-module
+ * overrides, but never part of a plan: a feature is on only when the operator granted it. Off by default.
+ */
+export const FEATURE_KEYS = ["instant-response", "consent-banner", "attribution", "sms"] as const;
+export const OVERRIDE_KEYS = [...MODULE_KEYS, ...FEATURE_KEYS] as const;
 
 /**
  * One row per tenant: its plan and, for Stripe-billed plans, the Stripe ids and status (D33, D34).
@@ -224,7 +230,7 @@ export const entitlementOverrides = pgTable(
     tenantId: uuid("tenant_id")
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
-    module: text("module", { enum: MODULE_KEYS }).notNull(),
+    module: text("module", { enum: OVERRIDE_KEYS }).notNull(),
     /** true adds the module, false removes it. */
     granted: boolean("granted").notNull(),
     reason: text("reason"),
@@ -232,7 +238,7 @@ export const entitlementOverrides = pgTable(
     byUserId: text("by_user_id"),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.tenantId, t.module] }), check("entitlement_overrides_module_check", sql`${t.module} in ('analytics','enquiries','content','ai')`)],
+  (t) => [primaryKey({ columns: [t.tenantId, t.module] }), check("entitlement_overrides_module_check", sql`${t.module} in ('analytics','enquiries','content','ai','instant-response','consent-banner','attribution','sms')`)],
 );
 
 /**
@@ -244,6 +250,170 @@ export const billingEvents = pgTable("billing_events", {
   type: text("type").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ---------- Phase 1 prototype: per-client settings and feature tables ----------
+
+/**
+ * Per-client settings the operator manages. `resend_key_enc` is the client's own Resend API key, AES-GCM
+ * encrypted in the Worker (SETTINGS_ENCRYPTION_KEY) before it reaches the database: Postgres only ever holds
+ * ciphertext. The app role can read its own tenant's row and never writes it; writes go through the audited
+ * SECURITY DEFINER `pulse_op_set_tenant_settings`.
+ */
+export const tenantSettings = pgTable("tenant_settings", {
+  tenantId: uuid("tenant_id")
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  /** `v1.<iv>.<ciphertext>` (base64url). Never logged, never returned by any API. */
+  resendKeyEnc: text("resend_key_enc"),
+  resendKeyUpdatedAt: timestamp("resend_key_updated_at", { withTimezone: true }),
+  /** Sender address on the client's verified Resend domain, e.g. hello@mail.example.com.au. */
+  fromEmail: text("from_email"),
+  /** OpenRouter model id for AI reply drafts. Null: the API's default. */
+  aiModel: text("ai_model"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const REPLY_DRAFT_STATUSES = ["pending", "sent", "discarded"] as const;
+
+/** Instant response: one suggested reply per enquiry, held until the owner approves it. Never sent automatically. */
+export const replyDrafts = pgTable(
+  "reply_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull(),
+    enquiryId: uuid("enquiry_id").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    status: text("status", { enum: REPLY_DRAFT_STATUSES }).notNull().default("pending"),
+    /** `ai`: written by the model. `template`: the built-in fallback (no AI key, cap reached or the model failed). */
+    source: text("source", { enum: ["ai", "template"] }).notNull(),
+    model: text("model"),
+    createdAt: createdAt(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** Clerk user id of whoever approved it. */
+    sentBy: text("sent_by"),
+  },
+  (t) => [
+    unique("reply_drafts_tenant_enquiry_key").on(t.tenantId, t.enquiryId),
+    foreignKey({ columns: [t.tenantId, t.enquiryId], foreignColumns: [enquiries.tenantId, enquiries.id], name: "reply_drafts_enquiry_fk" }).onDelete("cascade"),
+    check("reply_drafts_status_check", sql`${t.status} in ('pending','sent','discarded')`),
+    check("reply_drafts_source_check", sql`${t.source} in ('ai','template')`),
+    check("reply_drafts_body_len", sql`char_length(${t.body}) between 1 and 8000`),
+    index("reply_drafts_tenant_created_idx").on(t.tenantId, t.createdAt.desc()),
+  ],
+);
+
+/** Attribution: where an enquiry came from, worked out once from its journey when the feature is on. */
+export const enquiryAttribution = pgTable(
+  "enquiry_attribution",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    enquiryId: uuid("enquiry_id").notNull(),
+    /** Normalised source, e.g. google, facebook, direct, or a referring host. */
+    source: text("source").notNull(),
+    /** organic, cpc, social, email, referral, none or the visitor's own utm_medium. */
+    medium: text("medium").notNull(),
+    campaign: text("campaign"),
+    referrer: text("referrer"),
+    landingPage: text("landing_page"),
+    utm: jsonb("utm"),
+    /** Pages viewed before the enquiry. Only filled when the visitor allowed website tracking. */
+    pages: jsonb("pages"),
+    trackingConsent: boolean("tracking_consent").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.enquiryId] }),
+    foreignKey({ columns: [t.tenantId, t.enquiryId], foreignColumns: [enquiries.tenantId, enquiries.id], name: "enquiry_attribution_enquiry_fk" }).onDelete("cascade"),
+    index("enquiry_attribution_source_idx").on(t.tenantId, t.source),
+  ],
+);
+
+/** Monthly "what your site did for you" emails. One scheduled report per tenant and month; manual sends are logged too. */
+export const monthlyReports = pgTable(
+  "monthly_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    /** YYYY-MM (Australia/Brisbane). */
+    period: text("period").notNull(),
+    kind: text("kind", { enum: ["scheduled", "manual"] }).notNull(),
+    stats: jsonb("stats").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("monthly_reports_period_format", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("monthly_reports_kind_check", sql`${t.kind} in ('scheduled','manual')`),
+    uniqueIndex("monthly_reports_scheduled_key").on(t.tenantId, t.period).where(sql`${t.kind} = 'scheduled'`),
+  ],
+);
+
+/** Consent banner: one row per choice a visitor saves. No IP address, no user agent, no visitor id. */
+export const consentLog = pgTable(
+  "consent_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull(),
+    siteId: uuid("site_id").notNull(),
+    cookies: boolean("cookies").notNull(),
+    tracking: boolean("tracking").notNull(),
+    /** Which button: necessary ("Necessary only"), custom ("Save my choices") or all ("Accept both"). */
+    action: text("action", { enum: ["necessary", "custom", "all"] }).notNull(),
+    /** Version of the banner wording the visitor saw. */
+    bannerVersion: integer("banner_version").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.tenantId, t.siteId], foreignColumns: [sites.tenantId, sites.id], name: "consent_log_site_fk" }).onDelete("cascade"),
+    check("consent_log_action_check", sql`${t.action} in ('necessary','custom','all')`),
+    index("consent_log_tenant_created_idx").on(t.tenantId, t.createdAt.desc()),
+    index("consent_log_created_idx").on(t.createdAt),
+  ],
+);
+
+export const SMS_STATUSES = ["queued", "sent", "failed", "blocked"] as const;
+
+/** SMS message log. Every attempt is recorded, including the ones refused (opted out, not configured, feature off). */
+export const smsMessages = pgTable(
+  "sms_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    enquiryId: uuid("enquiry_id"),
+    /** E.164, e.g. +61400111222. */
+    toNumber: text("to_number").notNull(),
+    body: text("body").notNull(),
+    status: text("status", { enum: SMS_STATUSES }).notNull().default("queued"),
+    provider: text("provider"),
+    providerMessageId: text("provider_message_id"),
+    /** Why it was blocked or failed: opted_out, not_configured, feature_off, or the provider's error. */
+    error: text("error"),
+    createdAt: createdAt(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("sms_messages_status_check", sql`${t.status} in ('queued','sent','failed','blocked')`),
+    check("sms_messages_body_len", sql`char_length(${t.body}) between 1 and 1600`),
+    index("sms_messages_tenant_created_idx").on(t.tenantId, t.createdAt.desc()),
+  ],
+);
+
+/** Spam Act: numbers that replied STOP, per tenant. The send path refuses them. */
+export const smsOptOuts = pgTable(
+  "sms_opt_outs",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    phone: text("phone").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.phone] }), check("sms_opt_outs_e164", sql`${t.phone} ~ '^[+][1-9][0-9]{6,14}$'`)],
+);
 
 export const ANALYTICS_PROVIDERS = ["cloudflare", "ga4"] as const;
 
@@ -375,6 +545,13 @@ export const schema = {
   subscriptions,
   entitlementOverrides,
   billingEvents,
+  tenantSettings,
+  replyDrafts,
+  enquiryAttribution,
+  monthlyReports,
+  consentLog,
+  smsMessages,
+  smsOptOuts,
   analyticsSources,
   analyticsDaily,
 };

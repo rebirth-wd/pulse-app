@@ -10,15 +10,20 @@ export * from "./analytics";
 export * from "./content";
 export * from "./ai";
 export * from "./operator";
+export * from "./features";
 export {
   createPulseClient,
   createDashboardClient,
   createOperatorClient,
   createOnboardingClient,
+  createConsentClient,
+  createFeatureClient,
   fetchPublishedContent,
   PulseApiError,
   type PulseClient,
   type DashboardClient,
   type OperatorClient,
   type OnboardingClient,
+  type ConsentClient,
+  type FeatureClient,
 } from "./client";
