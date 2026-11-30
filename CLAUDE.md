@@ -81,6 +81,10 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 
 `.github/workflows/deploy-api.yml` deploys the API on every push to `main`: migrations (owner role), then queue `pulse-email`, Hyperdrive `pulse-db` (connects as `pulse_app`; the password is generated once by the workflow and lives only in Hyperdrive) and secret `UNSUBSCRIBE_SECRET` are created only if missing. `RESEND_API_KEY` is refreshed from the repo secret each deploy. Live at `https://rebirth-pulse-api.alexharris0079.workers.dev`. The `CLOUDFLARE_API_TOKEN` needs **Account > Hyperdrive > Edit** on top of the "Edit Cloudflare Workers" template; without it the Hyperdrive step fails with "Authentication error [code: 10000]".
 
+## Backups (D48)
+
+`.github/workflows/backup.yml` runs `scripts/backup.sh` nightly: an encrypted `pg_dump` kept 30 days as an artifact, skipped until the repo secret `BACKUP_PASSPHRASE` exists. Restore steps: `docs/BACKUPS.md`. A change to the dump or cipher options must be followed by a restore test (the steps are in that file).
+
 ## Releasing
 
 - `.github/workflows/release.yml` runs on every push to `main` and publishes each package whose `package.json` version is not on npm yet (`changeset publish`, with provenance). It skips cleanly when the `NPM_TOKEN` secret is missing. Cloud threads cannot dispatch or re-run workflows (GitHub returns 403), so a publish is triggered by merging a PR to `main`; Alex can also run it from the Actions tab.
@@ -100,6 +104,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Each module owns its routes, Zod schemas, jobs and tests. Delete the folder and the registry line and the app still builds.
 - Cron: one `*/15 * * * *` trigger for the whole account (D10). Modules register jobs in `registry.ts`; never add a cron trigger. A job gets the tick time as `now` and must return before opening the database unless the tick is its own (hourly or rarer): every look wakes Neon (D45).
 - Public write routes are rate limited before the database is opened: `withinLimit()` in `src/lib/rate-limit.ts` with a `ratelimits` binding in `wrangler.jsonc` (D46). E2E runs with `RATE_LIMIT: "off"`.
+- Errors: let them reach `app.onError`, the cron runner or the queue runner; those log and report to Sentry (`src/lib/report.ts`, D49). For a failure you catch on purpose but a person must still hear about, call `reportError`. Never put request data, a tenant's data or a vendor's reply in the tags.
 - Feature pause (D47): no new feature modules until one real client uses the enquiry tracker. Fix, verify and document what exists.
 - Queues: email jobs, plus small background jobs caused by an enquiry or the cron (`enquiry.created`, `email.monthly_report`, `sms.send`; prototype decision P7 widens D10). Never queue page views. Job shapes live in `src/lib/jobs.ts`; a module handles them through `queues` in its `PulseModule`.
 - Email: `EMAIL_MODE` var. `sandbox` (now, D17) sends business mail only; `live` once a Pulse sending domain is verified in Resend; `off` in tests and E2E.

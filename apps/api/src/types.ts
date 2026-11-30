@@ -18,6 +18,8 @@ export interface Bindings {
   /** HMAC key for unsubscribe links. Must stay stable: old links must keep working (Spam Act). */
   UNSUBSCRIBE_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** Secret: the Sentry project's DSN (D49). Unset = no error reports leave the Worker. */
+  SENTRY_DSN?: string;
   /** Flood protection on POST /v1/enquiries (D46): per website + visitor address, and per website in total. */
   ENQUIRY_VISITOR_LIMITER?: RateLimit;
   ENQUIRY_SITE_LIMITER?: RateLimit;

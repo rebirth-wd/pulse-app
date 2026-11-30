@@ -2,6 +2,7 @@ import { EnquiryCreate, fieldErrors, type EnquiryCreated, type ModuleLocked } fr
 import { loadSite } from "../../lib/site";
 import { corsHeaders, originAllowed } from "../../lib/origin";
 import { withinLimit } from "../../lib/rate-limit";
+import { reportError } from "../../lib/report";
 import { verifyTurnstile } from "../../lib/turnstile";
 import type { PulseModule } from "../../types";
 import { createEnquiry, UnknownProjectError } from "./service";
@@ -85,6 +86,8 @@ export const enquiries: PulseModule = {
         ]);
       } catch (err) {
         console.error("enqueue failed; lead stored without alerts", row.id, err);
+        // The business is not told about this lead, so a person must be (D49).
+        await reportError(c.env, err, { where: "enqueue", tags: { job: "email.business_alert" } });
       }
       // Phase 1 features listen for new enquiries (see `on` in PulseModule). Nothing is sent for a business with
       // no feature switched on, so its flow is exactly what it was.
