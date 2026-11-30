@@ -1,6 +1,6 @@
-# Phase 1 prototype: how to test it
+# Phase 1 features: how to test them
 
-Three ways, from least to most effort. Part A proves it works without you doing anything. Part B lets you click through it on your own computer with nothing real involved. Part C is the real thing on the demo tenant (Calder + Vale), which needs the PR merged first.
+The features are live and switched off for every business. To try them, go straight to **Part C**: you switch them on for the demo business (Calder + Vale) in the operator console. Parts A and B are the automated run and a local click-through with nothing real involved; you do not need them to test on live.
 
 Nothing in Parts A or B sends a real email, calls a real AI model or costs anything.
 
@@ -54,9 +54,9 @@ Steps:
 8. **Source and report.** The lead's **Source** section shows where it came from (add `?utm_source=google&utm_medium=cpc` to the demo page address before step 5 to see "Google ads"). Pages viewed appear only if you allowed Website tracking. The **Sources** page totals it. In the operator console, **Send the monthly report now**, then refresh the outbox.
 9. **Off again.** Switch a feature off in the operator console and reload the business dashboard: its screens are gone.
 
-## Part C: on the live demo tenant (after the PR is merged)
+## Part C: on the live demo business
 
-Merging deploys the API and dashboard and runs the two additive migrations. Every feature stays off for every business until you switch it on, so merging changes nothing a client can see.
+The live API and dashboard have the features, and the live database has the seven new tables. Every feature stays off for every business until you switch it on, so no client sees a change. To stop testing, switch the features off again: their screens and background work go away.
 
 Settings, all optional:
 
