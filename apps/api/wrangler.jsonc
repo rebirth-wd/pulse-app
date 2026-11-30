@@ -58,7 +58,8 @@
     "AI_BASE_URL": "",
     // "on" only when the chosen model reads images (switches photo descriptions on; openai-compatible only).
     "AI_VISION": "off",
-    // Phase 1 features. OpenRouter model for suggested replies when a client has none set. A free model: an
+    // Suggested replies (D50) use the provider above, unless the older OPENROUTER_API_KEY secret is set: then they
+    // go to OpenRouter and this is the model used when a client has none of its own. A free model: an
     // OpenRouter key with no credit works and nothing is billed. Check the id is still listed before relying on it.
     "AI_MODEL_DEFAULT": "meta-llama/llama-3.3-70b-instruct:free",
     // AI-written suggested replies per business per rolling 24 hours. Above it, the built-in wording is used.
@@ -70,6 +71,7 @@
   // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (only needed once BILLING_MODE is not "off"),
   // GA4_SERVICE_ACCOUNT_JSON and CF_ANALYTICS_API_TOKEN (D37, optional: each switches one analytics provider on),
   // AI_API_KEY (D39, only for AI_PROVIDER "openai-compatible").
+  // SENTRY_DSN (D49, optional: switches error reports on).
   // Phase 1 features: SETTINGS_ENCRYPTION_KEY (made once by the deploy workflow), OPENROUTER_API_KEY (optional),
   // and for SMS later SMS_ACCOUNT, SMS_API_KEY, SMS_WEBHOOK_SECRET.
 }

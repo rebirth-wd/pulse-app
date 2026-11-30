@@ -10,7 +10,7 @@ import { DASHBOARD_ORIGIN, TEST_CLERK_PK, testIssuer, type TokenOpts } from "../
 import { demoSite, harness, provisionSite, serverUrl, type Harness } from "../../test/harness";
 import type { Bindings } from "../../types";
 import { postPrompt, replyPrompt, tidy } from "./prompts";
-import { providerFor, textFrom } from "./providers";
+import { providerFor, textFrom } from "../../lib/ai";
 
 const BASE = "https://ai.example/api/v1";
 const ON: Partial<Bindings> = { AI_PROVIDER: "openai-compatible", AI_MODEL: "test/model", AI_BASE_URL: BASE, AI_API_KEY: "sk-test-never-real", AI_VISION: "off" };

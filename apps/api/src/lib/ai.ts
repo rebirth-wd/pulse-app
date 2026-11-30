@@ -1,57 +1,124 @@
 /**
- * Minimal chat-completion client for OpenRouter (OpenAI-compatible API). Plain fetch, no SDK. Used for text
- * that a person approves before it goes anywhere. Callers must handle AiUnavailable by falling back.
+ * AI providers (D39, D50): the one place the API calls a model. One interface, two ways to reach a model. Both
+ * are off until configured. Every caller treats the text as a draft a person approves; nothing here sends it.
  *
- * Cost: the default model is a free one, so an OpenRouter key with no credit works and nothing is billed.
- * A paid model is used only if the operator sets one for a client.
+ * - `workers-ai`: the Worker's own `AI` binding (Cloudflare Workers AI; has a free daily allowance).
+ * - `openai-compatible`: any service that speaks the Chat Completions format (OpenRouter, an AI gateway, ...),
+ *   reached with `fetch` and the secret `AI_API_KEY`.
  */
 import type { Bindings } from "../types";
 
-/** OpenRouter model id used when a client has none set. Override with the AI_MODEL_DEFAULT var. */
-export const FALLBACK_AI_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
-export const defaultAiModel = (env: Bindings) => env.AI_MODEL_DEFAULT?.trim() || FALLBACK_AI_MODEL;
-
-export class AiUnavailable extends Error {}
-
-export const aiConfigured = (env: Bindings) => !!env.OPENROUTER_API_KEY;
-
-export interface ChatRequest {
-  model: string;
+export interface AiRequest {
   system: string;
   user: string;
-  maxTokens?: number;
+  /** https address of an image to look at. Only sent to providers with `vision`. */
+  imageUrl?: string;
+  maxTokens: number;
+  /** A different model for this one call (a client's own choice). Default: the configured model. */
+  model?: string;
+  temperature?: number;
 }
 
-/** Returns the model's text. Throws AiUnavailable when there is no key, the call fails or the answer is empty. */
-export async function completeChat(env: Bindings, req: ChatRequest): Promise<string> {
-  if (!env.OPENROUTER_API_KEY) throw new AiUnavailable("OPENROUTER_API_KEY is not set");
-  const base = (env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1").replace(/\/+$/, "");
-  let res: Response;
-  try {
-    res = await fetch(`${base}/chat/completions`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-        "content-type": "application/json",
-        "x-title": "Rebirth Pulse",
-      },
-      body: JSON.stringify({
-        model: req.model,
-        messages: [
-          { role: "system", content: req.system },
-          { role: "user", content: req.user },
-        ],
-        max_tokens: req.maxTokens ?? 400,
-        temperature: 0.4,
-      }),
-      signal: AbortSignal.timeout(25_000),
-    });
-  } catch (e) {
-    throw new AiUnavailable(`model call failed: ${(e as Error).name}`);
+export interface AiProvider {
+  name: "workers-ai" | "openai-compatible";
+  /** True when the configured model reads images. */
+  vision: boolean;
+  /** Returns the model's text. Throws `AiFailed` for anything else; never a vendor message. */
+  complete(req: AiRequest): Promise<string>;
+}
+
+/** The provider did not give a usable answer. Carries no vendor text (it may echo the prompt). */
+export class AiFailed extends Error {
+  constructor(readonly reason: "http" | "empty" | "timeout" | "network") {
+    super(`ai_failed:${reason}`);
   }
-  if (!res.ok) throw new AiUnavailable(`model call returned ${res.status}`);
-  const body = (await res.json().catch(() => null)) as { choices?: Array<{ message?: { content?: unknown } }> } | null;
-  const text = body?.choices?.[0]?.message?.content;
-  if (typeof text !== "string" || !text.trim()) throw new AiUnavailable("model returned no text");
+}
+
+const TIMEOUT_MS = 25_000;
+
+/** Both response shapes in use: Workers AI's `{ response }` and Chat Completions' `{ choices: [{ message }] }`. */
+export function textFrom(body: unknown): string {
+  const b = body as { response?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
+  const text = typeof b?.response === "string" ? b.response : b?.choices?.[0]?.message?.content;
+  if (typeof text !== "string" || !text.trim()) throw new AiFailed("empty");
   return text.trim();
 }
+
+const messages = (req: AiRequest, vision: boolean) => [
+  { role: "system", content: req.system },
+  {
+    role: "user",
+    content: req.imageUrl && vision ? [{ type: "text", text: req.user }, { type: "image_url", image_url: { url: req.imageUrl } }] : req.user,
+  },
+];
+
+function workersAi(ai: Ai, model: string): AiProvider {
+  return {
+    name: "workers-ai",
+    // Image input differs per Workers AI model; text only until one is chosen and checked.
+    vision: false,
+    async complete(req) {
+      let out: unknown;
+      try {
+        out = await (ai as unknown as { run(model: string, input: unknown): Promise<unknown> }).run(req.model ?? model, { messages: messages(req, false), max_tokens: req.maxTokens, ...(req.temperature === undefined ? {} : { temperature: req.temperature }) });
+      } catch {
+        throw new AiFailed("http");
+      }
+      return textFrom(out);
+    },
+  };
+}
+
+function openAiCompatible(baseUrl: string, key: string, model: string, vision: boolean, extraHeaders: Record<string, string> = {}): AiProvider {
+  const url = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  return {
+    name: "openai-compatible",
+    vision,
+    async complete(req) {
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { authorization: `Bearer ${key}`, "content-type": "application/json", ...extraHeaders },
+          body: JSON.stringify({ model: req.model ?? model, messages: messages(req, vision), max_tokens: req.maxTokens, ...(req.temperature === undefined ? {} : { temperature: req.temperature }) }),
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+      } catch (e) {
+        throw new AiFailed(e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network");
+      }
+      if (!res.ok) throw new AiFailed("http");
+      return textFrom(await res.json().catch(() => null));
+    },
+  };
+}
+
+/** The configured provider, or undefined when AI is off (the default) or half-configured. */
+export function providerFor(env: Bindings): AiProvider | undefined {
+  const model = env.AI_MODEL?.trim();
+  if (!model) return undefined;
+  if (env.AI_PROVIDER === "workers-ai") return env.AI ? workersAi(env.AI, model) : undefined;
+  if (env.AI_PROVIDER === "openai-compatible") {
+    const base = env.AI_BASE_URL?.trim();
+    if (!base || !env.AI_API_KEY) return undefined;
+    return openAiCompatible(base, env.AI_API_KEY, model, env.AI_VISION === "on");
+  }
+  return undefined;
+}
+
+/** OpenRouter model id for suggested replies when only the legacy OpenRouter key is set. Override with AI_MODEL_DEFAULT. */
+export const FALLBACK_AI_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
+
+/**
+ * The provider for suggested first replies (instant response), D50. One set of settings (AI_PROVIDER, AI_MODEL,
+ * ...) serves every AI feature: with nothing else set, suggested replies use the configured provider above.
+ * The older secret OPENROUTER_API_KEY, where it is set, still decides for suggested replies only: OpenRouter with
+ * AI_MODEL_DEFAULT (a free model unless changed). It never switches on the dashboard's AI drafts (D39).
+ */
+export function replyProvider(env: Bindings): AiProvider | undefined {
+  if (!env.OPENROUTER_API_KEY) return providerFor(env);
+  const base = env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1";
+  return openAiCompatible(base, env.OPENROUTER_API_KEY, env.AI_MODEL_DEFAULT?.trim() || FALLBACK_AI_MODEL, false, { "x-title": "Rebirth Pulse" });
+}
+
+/** The model a suggested reply uses when a client has none of its own. Shown in the operator console. */
+export const defaultAiModel = (env: Bindings): string => (!env.OPENROUTER_API_KEY && providerFor(env) ? env.AI_MODEL!.trim() : env.AI_MODEL_DEFAULT?.trim() || FALLBACK_AI_MODEL);

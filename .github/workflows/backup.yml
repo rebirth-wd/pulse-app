@@ -1,0 +1,55 @@
+name: Database backup
+# Nightly encrypted dump of the live database (D48), kept 30 days as a workflow artifact. Neon Free only keeps
+# six hours of history, so this is the way back from a mistake found the next day.
+# Off until the repo secret BACKUP_PASSPHRASE exists (32+ characters): without it the run skips cleanly.
+# The repository is public, so the dump is encrypted before it is written; the passphrase is the only way in.
+# Restore steps: docs/BACKUPS.md.
+on:
+  schedule:
+    - cron: "17 15 * * *" # 01:17 in Queensland, every night
+  workflow_dispatch:
+concurrency:
+  group: backup
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL_MIGRATIONS: ${{ secrets.DATABASE_URL_MIGRATIONS }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check secrets
+        id: gate
+        run: |
+          missing=""
+          for n in DATABASE_URL_MIGRATIONS BACKUP_PASSPHRASE; do
+            [ -n "${!n}" ] || missing="$missing $n"
+          done
+          if [ -n "$missing" ]; then echo "::notice::Skipping backup, missing secrets:$missing"; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ok == 'true'
+      - name: Install the PostgreSQL 17 client (pg_dump must match the server)
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+      - name: Dump, encrypt and check
+        if: steps.gate.outputs.ok == 'true'
+        id: dump
+        env:
+          PG_BIN: /usr/lib/postgresql/17/bin
+        run: |
+          file="pulse-$(date -u +%Y-%m-%d).dump.enc"
+          scripts/backup.sh "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          name: ${{ steps.dump.outputs.file }}
+          path: ${{ steps.dump.outputs.file }}
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0

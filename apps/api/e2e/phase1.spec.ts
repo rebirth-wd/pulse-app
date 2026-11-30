@@ -262,6 +262,8 @@ test("an enquiry gets a suggested reply that is held until the owner approves it
   await biz.goto(`${DASHBOARD}/?lead=${lead}`);
   const reply = biz.locator('section[data-feature="instant-response"]');
   await expect(reply.getByText("Suggested by AI from the enquiry.")).toBeVisible();
+  // One reply writer at a time (D50): the plan's "Draft a reply with AI" button steps aside for this panel.
+  await expect(biz.getByRole("button", { name: "Draft a reply with AI" })).toHaveCount(0);
   await expect(reply.getByText("Nothing is sent until you press Send.")).toBeVisible();
   await expect(reply.getByTestId("lead-clock")).toContainText("for a first reply");
   await expect(reply.getByLabel("Subject")).toHaveValue(`Your kitchen enquiry with ${TENANT}`);

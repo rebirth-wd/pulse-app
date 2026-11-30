@@ -216,17 +216,20 @@ function Body({ lead, onChanged }: { lead: DashboardEnquiryDetail; onChanged(): 
         {lead.message ? <p className="pulse-message">{lead.message}</p> : null}
       </section>
 
-      <AiDraft
-        label="Draft a reply with AI"
-        useLabel="Copy draft"
-        build={() => ({ kind: "reply", enquiryId: lead.id })}
-        onUse={(t) => void navigator.clipboard.writeText(t).then(() => toast("Draft copied"), () => toast("Couldn't copy. Select the text and copy it yourself."))}
-        extra={(t) => (
-          <a className="ds-button ds-button--soft" href={`mailto:${lead.email}?body=${encodeURIComponent(t)}`}>
-            Open in email
-          </a>
-        )}
-      />
+      {/* One reply writer at a time (D50): with instant response on, its panel below already holds a suggested reply. */}
+      {panels.some((p) => p.feature === "instant-response") ? null : (
+        <AiDraft
+          label="Draft a reply with AI"
+          useLabel="Copy draft"
+          build={() => ({ kind: "reply", enquiryId: lead.id })}
+          onUse={(t) => void navigator.clipboard.writeText(t).then(() => toast("Draft copied"), () => toast("Couldn't copy. Select the text and copy it yourself."))}
+          extra={(t) => (
+            <a className="ds-button ds-button--soft" href={`mailto:${lead.email}?body=${encodeURIComponent(t)}`}>
+              Open in email
+            </a>
+          )}
+        />
+      )}
 
       {j ? (
         <section aria-labelledby={`${statusId}-journey`}>

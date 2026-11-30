@@ -8,7 +8,7 @@ Sources of truth: [DECISIONS.md](./DECISIONS.md) (approved decisions, cite by nu
 
 Never stop to ask Alex, and never leave work waiting on a decision card. Make the call, pick the simplest reversible option, record it in [DECISIONS.md](./DECISIONS.md) and keep building. Anything that needs Alex's hands (accounts, real secrets, payment, domain verification, legal review) is built pluggable behind config and mocks and goes in a "Needs Alex" list in the final report. Budget is $0: never spend money or call a paid service live; build it switched off. When one option needs Alex and another doesn't, build the one that doesn't now.
 
-> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics, content, ai) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists. Phase 1 features (instant response, consent banner, attribution, SMS backend) are live and off for every tenant until the operator switches one on: see "Per-client features" below and `docs/PROTOTYPE-DECISIONS.md`.
+> Status: Phase 6 built, plus plans and billing (D32-D36, D40-D42). `packages/db` (schema, RLS, repositories), `packages/shared` (v1 contract incl. dashboard and plans), `packages/widget` (`<pulse-enquiry>`), `apps/api` (widget config, enquiries, email queue, unsubscribe, follow-up cron, widget CDN, dashboard inbox + account modules, operator, billing, signup, analytics, content, ai) and `apps/dashboard` (Clerk sign-in, lead inbox, lead detail, form settings, Plan page, operator dashboard at `/operator`) are real. Billing is switched off (`BILLING_MODE: "off"`) until a Stripe account exists. Phase 1 features (instant response, consent banner, attribution, SMS backend) are live and off for every tenant until the operator switches one on: see `.claude/rules/per-client-features.md` and P1-P50 in DECISIONS.md.
 
 ## Pull requests
 
@@ -79,7 +79,11 @@ Node 22.12+ (CI uses 24). TypeScript is pinned `~6.0`: typescript-eslint does no
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 service), build, the Playwright E2E and `changeset status` on every PR. A PR without a changeset fails CI.
 
-`.github/workflows/deploy-api.yml` deploys the API on every push to `main`: migrations (owner role), then queue `pulse-email`, Hyperdrive `pulse-db` (connects as `pulse_app`; the password is generated once by the workflow and lives only in Hyperdrive) and secret `UNSUBSCRIBE_SECRET` are created only if missing. `RESEND_API_KEY` is refreshed from the repo secret each deploy. Live at `https://rebirth-pulse-api.alexharris0079.workers.dev`. The `CLOUDFLARE_API_TOKEN` needs **Account > Hyperdrive > Edit** on top of the "Edit Cloudflare Workers" template; without it the Hyperdrive step fails with "Authentication error [code: 10000]".
+`.github/workflows/deploy-api.yml` and `deploy-dashboard.yml` run once the CI workflow has passed on `main` (D51), not straight from the push, so going live takes about six minutes after a merge. `deploy-api.yml` deploys the API: migrations (owner role), then queue `pulse-email`, Hyperdrive `pulse-db` (connects as `pulse_app`; the password is generated once by the workflow and lives only in Hyperdrive) and secret `UNSUBSCRIBE_SECRET` are created only if missing. `RESEND_API_KEY` is refreshed from the repo secret each deploy. Live at `https://rebirth-pulse-api.alexharris0079.workers.dev`. The `CLOUDFLARE_API_TOKEN` needs **Account > Hyperdrive > Edit** on top of the "Edit Cloudflare Workers" template; without it the Hyperdrive step fails with "Authentication error [code: 10000]".
+
+## Backups (D48)
+
+`.github/workflows/backup.yml` runs `scripts/backup.sh` nightly: an encrypted `pg_dump` kept 30 days as an artifact, skipped until the repo secret `BACKUP_PASSPHRASE` exists. Restore steps: `docs/BACKUPS.md`. A change to the dump or cipher options must be followed by a restore test (the steps are in that file).
 
 ## Releasing
 
@@ -87,11 +91,19 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - To release: add changesets in feature PRs, then a PR that runs `pnpm changeset version` (bumps versions and CHANGELOGs). Merging it publishes.
 - Published: `@rebirth-wd/design-system`, `@rebirth-wd/shared`, `@rebirth-wd/pulse-widget`. The widget's CDN build is copied into `apps/api/public/widget/{v1,<version>}/` at build time.
 
-## Design system (packages/design-system)
+## Module rules
 
-- `src/tokens.ts` is the single source of truth. `pnpm build` generates `dist/tokens.css` (`--ds-*` variables), `dist/tailwind.css` (Tailwind v4 `@theme inline`), `dist/components.css`, `dist/styles.css`.
-- Theme layers: `:root` / `[data-theme="site"]` = client brand (clients override in `@layer ds.brand`), `[data-theme="pulse"]` = Rebirth Pulse brand.
-- Tests check every colour pair against WCAG contrast, that tokens match `design/proposals/b-subtropic/tokens.json`, and that components use only defined tokens, no raw colours, and drop all motion under reduced motion. Changing a token value or renaming a class is a breaking change.
+Rules for one module live in `.claude/rules/<name>.md`. Each loads by itself when a thread opens a file it covers (the `paths` list at its top). Read the file before changing that module, and keep its rules there, not here.
+
+| File | Covers |
+|---|---|
+| `.claude/rules/design-system.md` | Design system: tokens, theme layers, what counts as a breaking change |
+| `.claude/rules/operator.md` | Operator console: who is an operator, cross-tenant access, suspend |
+| `.claude/rules/billing.md` | Plans, module gating, Stripe (test mode), self-serve signup and add-your-website |
+| `.claude/rules/analytics.md` | Website analytics: providers, stored days, error codes |
+| `.claude/rules/content.md` | Site content: kinds, public reads, uploads, Markdown bodies |
+| `.claude/rules/ai.md` | AI: the one model client, how to switch it on, what a draft may and may not do |
+| `.claude/rules/per-client-features.md` | Per-client features (instant response, consent banner, attribution, SMS): toggles, off means off, per-client Resend key |
 
 ## Feature modules
 
@@ -100,10 +112,11 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - Each module owns its routes, Zod schemas, jobs and tests. Delete the folder and the registry line and the app still builds.
 - Cron: one `*/15 * * * *` trigger for the whole account (D10). Modules register jobs in `registry.ts`; never add a cron trigger. A job gets the tick time as `now` and must return before opening the database unless the tick is its own (hourly or rarer): every look wakes Neon (D45).
 - Public write routes are rate limited before the database is opened: `withinLimit()` in `src/lib/rate-limit.ts` with a `ratelimits` binding in `wrangler.jsonc` (D46). E2E runs with `RATE_LIMIT: "off"`.
+- Errors: let them reach `app.onError`, the cron runner or the queue runner; those log and report to Sentry (`src/lib/report.ts`, D49). For a failure you catch on purpose but a person must still hear about, call `reportError`. Never put request data, a tenant's data or a vendor's reply in the tags.
 - Feature pause (D47): no new feature modules until one real client uses the enquiry tracker. Fix, verify and document what exists.
 - Queues: email jobs, plus small background jobs caused by an enquiry or the cron (`enquiry.created`, `email.monthly_report`, `sms.send`; prototype decision P7 widens D10). Never queue page views. Job shapes live in `src/lib/jobs.ts`; a module handles them through `queues` in its `PulseModule`.
 - Email: `EMAIL_MODE` var. `sandbox` (now, D17) sends business mail only; `live` once a Pulse sending domain is verified in Resend; `off` in tests and E2E.
-- Per-module rules that outgrow this file go in `.claude/rules/<module>.md`. Never in a subdirectory CLAUDE.md (they do not load in cloud threads).
+- Per-module rules go in `.claude/rules/<module>.md` with a `paths` list (see "Module rules"). Never in a subdirectory CLAUDE.md (they do not load in cloud threads).
 
 ## Dashboard (D7, D25-D27)
 
@@ -111,71 +124,9 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - API vars: `CLERK_PUBLISHABLE_KEY` (public), `DASHBOARD_ORIGINS` (CORS + token `azp`), optional `CLERK_JWT_KEY`. No Clerk secret in the Worker.
 - SPA features: `apps/dashboard/src/features/<name>/` plus one entry in `src/features/registry.ts`. Auth only through `src/auth/context.ts` (Clerk in production, `auth/test.tsx` in E2E builds only).
 - Owner-role fallback for linking: `provision` JSON `tenant.clerkOrgId`, or `UPDATE tenants SET clerk_org_id = ...`.
-- Linking is done in the operator dashboard: an unlinked org presses "Link this business" (`modules/link-requests`, `/v1/onboarding/link-request`) and an operator approves it. See Operator below.
+- Linking is done in the operator dashboard: an unlinked org presses "Link this business" (`modules/link-requests`, `/v1/onboarding/link-request`) and an operator approves it. See `.claude/rules/operator.md`.
 - E2E lives in `apps/api/e2e/` (it starts the API, the host site and the dashboard). Tokens are signed with a throwaway RSA key; never create real Clerk users or orgs in tests.
-- `.github/workflows/deploy-dashboard.yml` deploys on push to `main` to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`. Legal links are build config: `VITE_PRIVACY_URL` and `VITE_TERMS_URL` (default to the landing site's `/privacy/` and `/terms/`), overridable with the repo variables `PULSE_PRIVACY_URL` / `PULSE_TERMS_URL`.
-
-## Operator (D28-D31)
-
-- Operators are the Clerk user ids in the API var `OPERATOR_USER_IDS` (public ids, comma-separated, in `wrangler.jsonc`). No operator table, no Clerk secret.
-- `sessionAuth(mode)` in `apps/api/src/lib/auth.ts` is mounted once per prefix by `createApp`: `tenant` on `/v1/dashboard/*` (`c.var.auth`; returns `org_not_linked` or `tenant_suspended`), `org` on `/v1/onboarding/*` (`c.var.session`, a signed-in org that need not be linked), `operator` on `/v1/operator/*`. Modules never verify tokens themselves.
-- Cross-tenant access goes only through the SECURITY DEFINER `pulse_op_*` functions (migration `0005`, wrapped in `packages/db/src/operator.ts`). No BYPASSRLS. Every operator change writes `operator_audit` in the same transaction. Operator reads never return lead contact details (name, email, phone, message).
-- Suspending a tenant blocks its dashboard only. The widget keeps taking enquiries and alerts keep sending (D30, a reversible default).
-- SPA: `apps/dashboard/src/features/operator/` (routed by `App.tsx` before the business shell) and `features/link/LinkBusiness.tsx`. The bell polls every 2 minutes while the tab is visible; do not add faster polling (each call wakes Neon).
-- E2E: `apps/api/e2e/operator.spec.ts`. The operator id there is `E2E_OPERATOR` in `e2e/env.ts`.
-
-## Plans and billing (D32-D36, D40)
-
-- Plan catalogue: `packages/shared/src/plans.ts` (`PLANS`, `LIVE_MODULES`). The same plan-to-modules map lives in SQL (`pulse_plan_modules()`, migration `0007`); an API test fails if they differ, so change both in one PR. Prices are not in code: var `BILLING_PRICES_AUD` and Stripe Prices by lookup key.
-- Gating: an API module sets `requires: "<module>"` in its `PulseModule` and its `/dashboard/*` routes answer 402 `module_locked` when the tenant's plan lacks it. A SPA feature sets `requires` in `features/registry.ts`. Never check a plan id in a module; read `c.var.entitlements()` or use `requireModule`.
-- When a module ships: add it to `LIVE_MODULES`, set `available: true` on the plan that adds it, and run `stripe:sync` so its Price exists.
-- Every tenant has one `subscriptions` row (trigger). Only SECURITY DEFINER functions write it: `pulse_billing_set_customer`, `pulse_billing_apply` (webhook), `pulse_self_provision` (Start free). The app role has no write grant on it.
-- Stripe: `apps/api/src/modules/billing/` uses plain `fetch` (no stripe-node). `BILLING_MODE` `off | test | live` must match the key's mode or billing stays off. The webhook handles only `customer.subscription.created/updated/deleted`.
-- `pnpm --filter @rebirth-wd/api stripe:sync` sets up Stripe **test mode** (products, prices, portal configuration, webhook endpoint; `--gst` adds the GST tax rate). It refuses live keys. The deploy workflow runs it when the repo secret `STRIPE_SECRET_KEY` is a test key and sets the Worker secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `BILLING_PORTAL_CONFIGURATION`.
-- Tests: Stripe is always a local fake behind `fetch`; webhook bodies are signed with a throwaway secret. Never call api.stripe.com from a test, and never create live-mode resources or a charge from a thread.
-- Operator plan control (D41): `pulse_op_plans` / `pulse_op_set_plan` / `pulse_op_set_module` (migration `0008`), UI in `features/operator/PlanEditor.tsx`. A plan cannot be set by hand while Stripe bills the tenant.
-- Migrations from several threads: append your journal entry after main's last one with a newer `when` (drizzle skips older ones silently). `packages/db/src/journal.test.ts` enforces the order.
-- Sign-up plan step: the marketing site (rebirth-wd/pulse-landing) links to `/sign-up?plan=<id>`; `lib/plan-choice.ts` keeps the choice for the tab and `features/link/ChoosePlan.tsx` preselects it. Every account starts as a Free tenant; a paid choice then goes to Checkout, or to `/billing?wanted=<id>` while billing is off. `apps/api/src/lib/plans.ts` holds the catalogue and `billingMode` for both the billing and signup modules.
-- Self-serve tenants (`Start free`) start with no site and no site key. With the enquiry tracker, an org admin adds one in the dashboard (D42): `modules/sites` (`POST /v1/dashboard/sites`) calls `pulse_tenant_add_site` (migration `0009`, `packages/db/src/sites.ts`); the SPA shows `features/site-setup/AddWebsite.tsx` for any feature with `needsSite` in `features/registry.ts` while `me.sites` is empty. The embed snippet lives in `apps/dashboard/src/lib/embed.ts`. Linking to a Rebirth-built tenant still goes through the operator.
-
-## Analytics (D37)
-
-- `apps/api/src/modules/analytics/`: `providers/` (one file per analytics service, all behind `AnalyticsProviderClient.fetchDay`), `service.ts` (`syncSource`, `daysToSync`), `jobs.ts` (cron), `routes.ts`. A new provider is one file plus a line in `providerFor`/`providerStatus`, the `ANALYTICS_PROVIDERS` lists in `packages/shared` and `packages/db`, and the provider check constraint.
-- A provider is on only when its credentials exist: secret `GA4_SERVICE_ACCOUNT_JSON` (whole service-account key file), or secret `CF_ANALYTICS_API_TOKEN` (Account Analytics: Read) plus var `CF_ANALYTICS_ACCOUNT_ID`. The deploy workflow copies the two secrets from repo secrets of the same names when present.
-- Stored days form one unbroken range per source (`oldest_synced_date`..`last_synced_date`). Keep it that way: the report marks days outside it as "not collected", never as zero.
-- Only codes from `AnalyticsErrorCode` are stored in `last_error`; never a vendor message. The cron skips a failed source for 6 hours (`pulse_analytics_due`).
-- Tests never call Google or Cloudflare: API tests stub `fetch`; E2E seeds `analytics_daily` and runs with no provider configured.
-- Pulse never tracks visitors itself (D9). Do not add a beacon or per-visitor rows.
-
-## Site content (D38)
-
-- `apps/api/src/modules/content/` (`routes.ts`, `images.ts`), `packages/db/src/content.ts`, contract in `packages/shared/src/content.ts`, SPA in `apps/dashboard/src/features/content/`. A new kind of content is a value in `CONTENT_KINDS` (shared and db), the kind check constraint, and labels in the SPA.
-- Rules that span fields live in `contentProblems()` (shared) and are checked on the item as it would be after a change. Do not duplicate them in the SPA.
-- Public reads (`GET /v1/content`, `/v1/content/media/:file`) return published rows only, never ids or drafts, and are cached 5 minutes per site key and kind. Websites read them at build time or through a cache, never per page view (D9).
-- Uploads exist only when the R2 binding `CONTENT_BUCKET` is configured in `wrangler.jsonc`; without it the API answers `uploads_off` and the editor shows the address field only. The file type comes from the bytes (`sniffImage`); never accept SVG.
-- Bodies are Markdown text. Pulse never turns them into HTML; the website's renderer must escape raw HTML.
-
-## AI drafts (D39)
-
-- `apps/api/src/modules/ai/`: `providers.ts` (one interface: `workers-ai` binding or `openai-compatible` fetch), `prompts.ts`, `routes.ts` (`GET /dashboard/ai`, `POST /dashboard/ai/draft`). Counter in `packages/db/src/ai.ts` (`ai_usage`), contract in `packages/shared/src/ai.ts`. SPA: `apps/dashboard/src/features/ai/AiDraft.tsx`, placed by other features beside the field a draft goes into; it renders nothing unless the plan has `ai` and a provider is on.
-- Built and switched off. Off is the default: `AI_PROVIDER` is `off` and there is no default model. `ai` is not in `LIVE_MODULES` and Pro is not `available`.
-- To switch on (a "Needs Alex" item: the provider needs an account, a key or payment): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-landing's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-landing (its `tests/plans.spec.ts` compares its plans with the published `@rebirth-wd/shared`, D53).
-- A draft is a suggestion. Never send, publish or save one without the person pressing a button. Never store a prompt or a draft; only the daily count.
-- Count before calling the provider (`take`), give it back on failure (`giveBack`). Never return or log a provider's error text: it can echo the prompt.
-- Reply prompts carry the first name, the job and the message. Never add email, phone or the full name.
-- Tests never call a real model: API tests stub `fetch` or the binding; E2E points `AI_BASE_URL` at the stand-in in `e2e/serve.mjs`.
-
-## Per-client features (Phase 1 prototype, P1-P50 in docs/PROTOTYPE-DECISIONS.md)
-
-- Feature keys: `instant-response`, `consent-banner`, `attribution`, `sms` (`packages/shared/src/features.ts`). Every one is off for every tenant until the operator switches it on (operator console, "Features" on a business row). No plan includes a feature.
-- Stored in `entitlement_overrides` beside module overrides; written only by `pulse_op_set_feature` (audited). Read as `c.var.entitlements().features`, `site.features` and `DashboardMe.features`.
-- Off means nothing runs and nothing shows. API: guard `/dashboard/*` routes with `requireFeature("<key>")` (404 `feature_off`) and check `job.features` in queue subscribers. SPA: add entries to `apps/dashboard/src/features/toggled.ts`, never to `registry.ts`; use `useFeature`. A new feature needs both, plus an E2E check that off shows and fetches nothing.
-- Modules react to an enquiry through `on: { "enquiry.created" }` in their `PulseModule` (idempotent, the queue retries). The event is only sent for a tenant with at least one feature on.
-- Per-client Resend key: encrypted by `apps/api/src/lib/secrets.ts` (AES-256-GCM, secret `SETTINGS_ENCRYPTION_KEY`, tenant id as AAD). Never log it, never return it or its ciphertext, never put it in `operator_audit`. Send through `tenantSender()` in `lib/tenant-email.ts`.
-- AI (`lib/ai.ts`, OpenRouter by `fetch`): output is only ever stored as a `pending` draft. The one path that emails a draft is the `/send` route a signed-in person calls. Never add a job that sends AI text.
-- SMS (`lib/sms.ts`): provider-agnostic; unset `SMS_PROVIDER` means "Not configured" and the toggle is refused. Only the `mock` provider is tested.
-- Consent: `<pulse-consent>` in `packages/widget`. With the banner on, the widget stores nothing optional before a choice, and the API drops pages viewed unless tracking was allowed. The banner config is edge-cached for 5 minutes.
-- Tests: Resend, OpenRouter and SMS are a fake behind `fetch` in Vitest (`apps/api/src/test/features.ts`) and `e2e/mock-services.mjs` in E2E. `pnpm --filter @rebirth-wd/api demo` opens the stack for a person to click through (`docs/PROTOTYPE-TEST-GUIDE.md`).
+- `.github/workflows/deploy-dashboard.yml` deploys (after CI passes on `main`, D51) to `https://rebirth-pulse-dashboard.alexharris0079.workers.dev`. Legal links are build config: `VITE_PRIVACY_URL` and `VITE_TERMS_URL` (default to the landing site's `/privacy/` and `/terms/`), overridable with the repo variables `PULSE_PRIVACY_URL` / `PULSE_TERMS_URL`.
 
 ## Tenancy (D2)
 

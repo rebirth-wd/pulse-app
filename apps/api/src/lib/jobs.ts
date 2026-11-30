@@ -1,6 +1,6 @@
 /**
  * Queue message shapes. D10 said "email jobs only"; the Phase 1 prototype widens that to slow work that must
- * not run inside a request (see docs/PROTOTYPE-DECISIONS.md): one `enquiry.created` event per enquiry when the
+ * not run inside a request (see P7 in DECISIONS.md): one `enquiry.created` event per enquiry when the
  * business has any feature on, the monthly report email and SMS sends. Still never page views.
  * Producers and the consuming module agree on these; nothing else is shared between modules.
  */
