@@ -7,7 +7,8 @@ import { EnquiryAttributionState, EnquiryCreated, MonthlyReportQueued, SourcesRe
 import { brisbane, currentPeriod, duration, periodLabel, periodRange, previousPeriod } from "../../lib/time";
 import { serverUrl } from "../../test/harness";
 import { featureFetch, kit, OPERATOR, type Kit, type Tenant } from "../../test/features";
-import { isReportWindow } from "./jobs";
+import type { Bindings } from "../../types";
+import { isReportWindow, queueMonthlyReports } from "./jobs";
 import { classify, monthlyReport, sourceLabel } from "./service";
 
 describe("classify", () => {
@@ -36,6 +37,18 @@ describe("classify", () => {
 });
 
 describe("report timing (Brisbane, UTC+10)", () => {
+  it("looks for due reports only on the first tick of an hour inside the window (D45)", async () => {
+    const run = async (iso: string) => {
+      const connect = vi.fn(() => Promise.reject(new Error("opened")));
+      const outcome = await queueMonthlyReports.run({} as Bindings, {} as ExecutionContext, { connect }, new Date(iso)).then(() => "returned", () => "opened");
+      return { outcome, calls: connect.mock.calls.length };
+    };
+    expect(await run("2026-11-30T22:00:00Z")).toEqual({ outcome: "opened", calls: 1 }); // 8:00 am on the 1st
+    for (const quiet of ["2026-11-30T22:15:00Z", "2026-11-30T22:30:00Z", "2026-11-30T22:45:00Z", "2026-11-30T21:00:00Z"]) {
+      expect(await run(quiet)).toEqual({ outcome: "returned", calls: 0 });
+    }
+  });
+
   it("works out months and the send window", () => {
     expect(brisbane(new Date("2026-11-30T14:30:00Z"))).toEqual({ year: 2026, month: 12, day: 1, hour: 0, minute: 30 });
     expect(previousPeriod(new Date("2026-11-30T23:00:00Z"))).toBe("2026-11");
@@ -182,7 +195,10 @@ describe.skipIf(!serverUrl)("attribution (real Postgres, Resend mocked)", () => 
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-30T21:45:00Z") }); // 7:45 am on 1 December
     await k.cron();
     expect(k.h.queue).toEqual([]);
-    vi.setSystemTime(new Date("2026-11-30T22:15:00Z")); // 8:15 am
+    vi.setSystemTime(new Date("2026-11-30T22:15:00Z")); // 8:15 am: in the window, but not the hourly look (D45)
+    await k.cron();
+    expect(k.h.queue).toEqual([]);
+    vi.setSystemTime(new Date("2026-11-30T23:00:00Z")); // 9:00 am
     await k.cron();
     expect(k.h.queue).toEqual([{ type: "email.monthly_report", tenantId: A.tenantId, period: "2026-11", kind: "scheduled" }]);
     const job = k.h.queue[0]!;
