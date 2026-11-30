@@ -1,6 +1,7 @@
 import { EnquiryCreate, fieldErrors, type EnquiryCreated, type ModuleLocked } from "@rebirth-wd/shared";
 import { loadSite } from "../../lib/site";
 import { corsHeaders, originAllowed } from "../../lib/origin";
+import { withinLimit } from "../../lib/rate-limit";
 import { verifyTurnstile } from "../../lib/turnstile";
 import type { PulseModule } from "../../types";
 import { createEnquiry, UnknownProjectError } from "./service";
@@ -40,6 +41,13 @@ export const enquiries: PulseModule = {
         return c.json({ error: "validation", fields }, 422, origin ? corsHeaders(origin) : {});
       }
       const input = parsed.data;
+      // Flood protection (D46), before the database is opened: a script can fake the Origin header, and every
+      // stored enquiry queues two emails. Checked per website + visitor first, then per website in total.
+      const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+      if (!(await withinLimit(c.env, c.env.ENQUIRY_VISITOR_LIMITER, `${input.siteKey}:${ip}`)) || !(await withinLimit(c.env, c.env.ENQUIRY_SITE_LIMITER, input.siteKey))) {
+        // No site has been loaded, so the Origin is unchecked. Echoing it exposes nothing: the body has no data.
+        return c.json({ error: "rate_limited" }, 429, { ...(origin ? corsHeaders(origin) : {}), "retry-after": "60" });
+      }
       const client = await c.var.db();
       const site = await loadSite(client, input.siteKey);
       if (!site) return c.json({ error: "unknown_site" }, 404);

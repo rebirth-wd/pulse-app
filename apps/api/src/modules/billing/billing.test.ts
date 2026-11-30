@@ -255,7 +255,7 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
           [t.tenantId, t.siteId, old],
         );
       await setPlan(A.tenantId, "free");
-      await createScheduled(modules, h.deps)({} as ScheduledController, h.env, {} as ExecutionContext);
+      await createScheduled(modules, h.deps)({ scheduledTime: Math.floor(Date.now() / 3600_000) * 3600_000 } as ScheduledController, h.env, {} as ExecutionContext);
       expect(h.queue.map((j) => [j.type, j.tenantId])).toEqual([["email.overdue_digest", B.tenantId]]);
     });
   });

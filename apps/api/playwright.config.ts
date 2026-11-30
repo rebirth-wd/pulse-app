@@ -28,6 +28,8 @@ const dashboardVars = [
   `SETTINGS_ENCRYPTION_KEY:${Buffer.alloc(32, 7).toString("base64")}`,
   "UNSUBSCRIBE_SECRET:e2e-unsubscribe-secret-not-a-real-one",
   `PUBLIC_API_URL:${API}`,
+  // The specs send many enquiries from one address within a minute; the limiters (D46) are covered in flow.test.ts.
+  "RATE_LIMIT:off",
 ]
   .map((v) => `--var ${v}`)
   .join(" ");

@@ -4,6 +4,16 @@ Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEA
 
 **How decisions are made (Alex, 2026-11-30).** Threads never stop to ask Alex and never leave work waiting on a decision card. The thread makes the call, picks the simplest reversible option, records it here with the reason and keeps building. Anything that needs Alex's hands (accounts, real secrets, payment, domain verification, legal review) is built pluggable behind config and mocks, switched off, and listed under "Needs Alex" in the thread's final report. Budget stays $0: never spend money or call a paid service live. When one option needs Alex and another doesn't, the one that doesn't is built now. Entries below that say "default" are reversible defaults of this kind, not open questions.
 
+## 2026-12-01 · Review fixes
+
+From the code review of 2026-11-30 (verdict: patch, do not restart). Made by the review thread as reversible defaults.
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D45 | Cron and the database | A cron job that opens the database must not do so on every 15-minute tick. Jobs get the tick's time (`now`) and return before connecting unless the tick is theirs. The overdue-lead check runs on the first tick of each hour. Narrows D10: still one `*/15` trigger. | Measured on Neon: the project was awake 13.9 of its first 44 hours with almost no traffic and used 3.5 CU-hours, about 57 a month projected against 100 free. Each look keeps the compute up for at least 5 minutes. A digest that is up to an hour later costs nothing. |
+| D46 | Enquiry flood protection | `POST /v1/enquiries` is limited by Cloudflare's rate limiting binding before the database is opened: 5 a minute per website and visitor address, 30 a minute per website in total. Over the limit the answer is 429 `rate_limited`, and the widget offers the site's own form (D6). A limiter that fails lets the request through. Counts are approximate and per Cloudflare location, so this bounds a flood; Turnstile (D24) stays the stronger, per-site option. | The Origin check stops browsers on other sites, not scripts, and site keys are public. Every stored enquiry queues two emails against Resend's 100 a day and the queue's 10k operations a day. |
+| D47 | Feature pause | No new feature modules until one real client is using the enquiry tracker end to end (widget on their site, alerts arriving, leads worked in the dashboard). Until then threads fix, verify and document what exists. Alex can lift this at any time. | About half of the 21 API modules are built switched off and have only run against stand-ins. Each one is more to keep up to date, and none has been proven against the real service. |
+
 ## 2026-12-01 · Repository names
 
 Renamed by Alex on GitHub; recorded by the thread that updated the docs.

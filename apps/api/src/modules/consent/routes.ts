@@ -30,8 +30,7 @@ const cacheKey = (key: string) => new Request(`https://pulse-cache.internal/cons
 /** Deletes consent-log rows past retention. Once a day (the 3 am Brisbane tick); one statement. */
 export const purgeOldConsent: CronJob = {
   name: "consent.purge",
-  async run(env, _ctx, deps) {
-    const now = new Date();
+  async run(env, _ctx, deps, now) {
     const t = brisbane(now);
     if (t.hour !== 3 || t.minute >= 15) return;
     const cutoff = new Date(now);
