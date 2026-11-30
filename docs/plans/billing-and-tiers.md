@@ -100,7 +100,7 @@ Stripe account: Alex creates it (AU, ABN, bank account, identity check). This is
 ### Worker config
 
 - Secrets `STRIPE_SECRET_KEY` (a **restricted key**: Checkout Sessions, Billing Portal, Customers, Subscriptions read) and `STRIPE_WEBHOOK_SECRET`. The deploy workflow refreshes them from GitHub secrets, like `RESEND_API_KEY`.
-- Var `BILLING_MODE`: `off` (tests, E2E, and until Alex has a Stripe account), `test`, `live`. It mirrors `EMAIL_MODE`.
+- Var `BILLING_MODE`: `off` (tests, E2E, and while no Stripe account exists: a "Needs Alex" item), `test`, `live`. It mirrors `EMAIL_MODE`.
 - No stripe-node by default: about 4 REST calls, form-encoded. VERIFY its bundle size if we ever want it.
 
 ### Why not Clerk Billing
@@ -190,9 +190,9 @@ The rule from D9 stands: **page views never hit our Worker or Neon.** We pull da
 **Consumer law (ACL).**
 - Self-serve cancel in the portal, cancel at period end.
 - Show the renewal price and interval before Checkout.
-- Terms of Service checked against the unfair contract terms rules for small business contracts (penalties since Nov 2023). Alex approves the terms: a step only Alex can do.
+- Terms of Service checked against the unfair contract terms rules for small business contracts (penalties since Nov 2023). Legal review of the terms is a "Needs Alex" item; until then the terms page ships as a labelled draft.
 
-## 10. Build order (after approval; each step is one PR with tests)
+## 10. Build order (each step is one PR with tests)
 
 1. **Entitlements, no Stripe.** Plan catalogue, `subscriptions` and `entitlement_overrides` tables, the extended tenant-context function, `requires` on modules and SPA features, widget fallback on a locked tenant, an operator "comp plan" action. Tenant #1 = Managed (all modules). Tests: tenant A/B isolation for each new repository, a locked module returns 402, the widget falls back.
 2. **Self-serve free signup.** `pulse_self_provision`, a Start free screen, rate limit, consent wording.
@@ -206,7 +206,7 @@ The rule from D9 stands: **page views never hit our Worker or Neon.** We pull da
 - E2E runs with `BILLING_MODE=off` plus seeded `subscriptions` rows.
 - One manual end-to-end in Stripe **test mode** (card `4242 4242 4242 4242`) once Alex's Stripe account exists. Never a live charge from tests.
 
-## 11. Proposed decisions (for DECISIONS.md once approved)
+## 11. Decisions as first proposed (the final wording is in DECISIONS.md)
 
 | # | Area | Proposed decision | Why (short) |
 |---|---|---|---|
@@ -220,7 +220,7 @@ The rule from D9 stands: **page views never hit our Worker or Neon.** We pull da
 | D39 | AI | Workers AI, Free-plan models, drafts only, per-tenant daily caps metered in the DB. | Inside the 10k Neurons a day, with a clear paid trigger. |
 | D40 | Tax | No Stripe Tax. One fixed GST 10% inclusive Tax Rate if Alex registers. ABN collected at Checkout. Prices shown GST-inclusive. | Saves 0.5% per transaction. Meets AU tax-invoice rules. |
 
-## 12. Open questions for Alex
+## 12. Questions settled with reversible defaults (D32-D36, D40)
 
 1. **Tiers and prices:** Option A, B or C (§2)? Names are open too.
 2. **Seat limits:** allow a restricted Clerk secret in the Worker to enforce seats (changes D25), or keep soft enforcement?
