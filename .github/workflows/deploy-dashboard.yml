@@ -21,7 +21,7 @@ jobs:
       VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
       VITE_API_BASE_URL: https://rebirth-pulse-api.alexharris0079.workers.dev
       # Legal links on the signup and plan screens. Default to the landing site's privacy and terms pages
-      # (rebirth-wd/pulse-landing; the terms page carries a "Draft" notice until legal review, D48); override with the
+      # (rebirth-wd/pulse-landing; the terms page carries a "Draft" notice until legal review, D53); override with the
       # repository variables PULSE_PRIVACY_URL / PULSE_TERMS_URL (Settings > Variables), e.g. after a custom domain.
       VITE_PRIVACY_URL: ${{ vars.PULSE_PRIVACY_URL || 'https://rebirth-pulse-site.alexharris0079.workers.dev/privacy/' }}
       VITE_TERMS_URL: ${{ vars.PULSE_TERMS_URL || 'https://rebirth-pulse-site.alexharris0079.workers.dev/terms/' }}
