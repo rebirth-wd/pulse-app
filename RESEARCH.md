@@ -1,6 +1,6 @@
 # Rebirth Pulse: Phase 1 Research
 
-Status: draft for approval · Researched 2026-11-28 from current vendor docs (links inline) · Demo niche: premium kitchen and bathroom renovation, Brisbane.
+Status: approved, decisions recorded in [DECISIONS.md](./DECISIONS.md) · Researched 2026-11-28 from current vendor docs (links inline) · Demo niche: premium kitchen and bathroom renovation, Brisbane.
 
 Budget rule: $0. Anything paid is marked **PAID**. Anything not confirmed in docs is marked **VERIFY** with the phase where we test it.
 
@@ -199,7 +199,7 @@ Pulse dashboard triage target: open the app, see the **New** leads sorted by age
 
 **Email compliance (affects templates):** the Spam Act requires a working, free, no-login unsubscribe that is honoured within 5 working days and keeps working for at least 30 days. [ACMA fact sheet](https://acma.gov.au/sites/default/files/2024-05/Fact%20sheet%20-%20email%20and%20SMS%20unsubscribe%20rules.pdf) Every lead-facing email gets a signed one-click unsubscribe link handled by the API.
 
-## 9. Decisions to approve
+## 9. Recommended decisions (approved, see DECISIONS.md)
 
 | # | Decision | Recommended pick |
 |---|---|---|
