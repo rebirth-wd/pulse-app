@@ -109,18 +109,16 @@ export function providerFor(env: Bindings): AiProvider | undefined {
 export const FALLBACK_AI_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
 
 /**
- * The provider for suggested first replies (instant response), D50. The configured provider above when there is
- * one, so a single set of settings (AI_PROVIDER, AI_MODEL, ...) serves every AI feature. Otherwise the older
- * shortcut: the secret OPENROUTER_API_KEY alone means OpenRouter with AI_MODEL_DEFAULT (a free model unless
- * changed). The shortcut does not switch on the dashboard's AI drafts (D39), which need AI_PROVIDER.
+ * The provider for suggested first replies (instant response), D50. One set of settings (AI_PROVIDER, AI_MODEL,
+ * ...) serves every AI feature: with nothing else set, suggested replies use the configured provider above.
+ * The older secret OPENROUTER_API_KEY, where it is set, still decides for suggested replies only: OpenRouter with
+ * AI_MODEL_DEFAULT (a free model unless changed). It never switches on the dashboard's AI drafts (D39).
  */
 export function replyProvider(env: Bindings): AiProvider | undefined {
-  const configured = providerFor(env);
-  if (configured) return configured;
-  if (!env.OPENROUTER_API_KEY) return undefined;
+  if (!env.OPENROUTER_API_KEY) return providerFor(env);
   const base = env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1";
   return openAiCompatible(base, env.OPENROUTER_API_KEY, env.AI_MODEL_DEFAULT?.trim() || FALLBACK_AI_MODEL, false, { "x-title": "Rebirth Pulse" });
 }
 
 /** The model a suggested reply uses when a client has none of its own. Shown in the operator console. */
-export const defaultAiModel = (env: Bindings): string => (providerFor(env) ? env.AI_MODEL!.trim() : env.AI_MODEL_DEFAULT?.trim() || FALLBACK_AI_MODEL);
+export const defaultAiModel = (env: Bindings): string => (!env.OPENROUTER_API_KEY && providerFor(env) ? env.AI_MODEL!.trim() : env.AI_MODEL_DEFAULT?.trim() || FALLBACK_AI_MODEL);

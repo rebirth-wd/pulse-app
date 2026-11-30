@@ -58,8 +58,8 @@
     "AI_BASE_URL": "",
     // "on" only when the chosen model reads images (switches photo descriptions on; openai-compatible only).
     "AI_VISION": "off",
-    // Suggested replies (D50) use the provider above when one is configured. With only the older OPENROUTER_API_KEY
-    // secret set, this is the OpenRouter model used when a client has none of its own. A free model: an
+    // Suggested replies (D50) use the provider above, unless the older OPENROUTER_API_KEY secret is set: then they
+    // go to OpenRouter and this is the model used when a client has none of its own. A free model: an
     // OpenRouter key with no credit works and nothing is billed. Check the id is still listed before relying on it.
     "AI_MODEL_DEFAULT": "meta-llama/llama-3.3-70b-instruct:free",
     // AI-written suggested replies per business per rolling 24 hours. Above it, the built-in wording is used.

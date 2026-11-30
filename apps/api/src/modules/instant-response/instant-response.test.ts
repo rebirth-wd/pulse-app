@@ -125,13 +125,18 @@ describe.skipIf(!serverUrl)("instant response (real Postgres, AI and Resend mock
     expect(f.to("openrouter")).toHaveLength(1);
     expect(f.to("openrouter")[0]).toMatchObject({ auth: "Bearer sk-platform", body: { model: "platform/model", max_tokens: 400, temperature: 0.4 } });
     expect((await state(id)).draft).toMatchObject({ status: "pending", source: "ai", body: AI_TEXT });
-    // It wins over the older shortcut when both are set, and a client's own model still overrides the default.
-    k.h.env.OPENROUTER_API_KEY = "sk-or-legacy";
+    expect((await (await k.op(`/tenants/${A.tenantId}/features`)).json()) as { settings: { aiModelDefault?: string } }).toMatchObject({ settings: { aiModelDefault: "platform/model" } });
+    // A client's own model still overrides the default.
     await k.h.owner.query("INSERT INTO tenant_settings (tenant_id, ai_model) VALUES ($1, 'vendor/client-model')", [A.tenantId]);
     await enquire({ email: "second@lead.example" });
     await k.drain();
     expect(f.to("openrouter")[1]).toMatchObject({ auth: "Bearer sk-platform", body: { model: "vendor/client-model" } });
-    expect((await (await k.op(`/tenants/${A.tenantId}/features`)).json()) as { settings: { aiModelDefault?: string } }).toMatchObject({ settings: { aiModelDefault: "platform/model" } });
+    // Where the older OpenRouter key is set as well, it still decides for suggested replies.
+    k.h.env.OPENROUTER_API_KEY = "sk-or-legacy";
+    await k.h.owner.query("DELETE FROM tenant_settings");
+    await enquire({ email: "third@lead.example" });
+    await k.drain();
+    expect(f.to("openrouter")[2]).toMatchObject({ auth: "Bearer sk-or-legacy", body: { model: FALLBACK_AI_MODEL } });
   });
 
   it("falls back to the template when the model fails, returns a link, or the daily cap is reached", async () => {

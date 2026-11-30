@@ -11,7 +11,7 @@ paths:
 
 # AI drafts (D39)
 
-- `apps/api/src/lib/ai.ts` is the one place the API calls a model (D50): one interface, `workers-ai` binding or `openai-compatible` fetch. `providerFor(env)` is the configured provider; `replyProvider(env)` is what suggested replies use (the configured provider, else the older `OPENROUTER_API_KEY` shortcut). Never add a second client.
+- `apps/api/src/lib/ai.ts` is the one place the API calls a model (D50): one interface, `workers-ai` binding or `openai-compatible` fetch. `providerFor(env)` is the configured provider; `replyProvider(env)` is what suggested replies use (the older `OPENROUTER_API_KEY` where it is set, else the configured provider). Never add a second client.
 - `apps/api/src/modules/ai/`: `prompts.ts`, `routes.ts` (`GET /dashboard/ai`, `POST /dashboard/ai/draft`). Counter in `packages/db/src/ai.ts` (`ai_usage`), contract in `packages/shared/src/ai.ts`. SPA: `apps/dashboard/src/features/ai/AiDraft.tsx`, placed by other features beside the field a draft goes into; it renders nothing unless the plan has `ai` and a provider is on.
 - Built and switched off. Off is the default: `AI_PROVIDER` is `off` and there is no default model. `ai` is not in `LIVE_MODULES` and Pro is not `available`.
 - To switch on (a "Needs Alex" item: the provider needs an account, a key or payment): set `AI_PROVIDER` and `AI_MODEL` in `wrangler.jsonc`, plus either the `ai` binding (`workers-ai`) or `AI_BASE_URL` and the repo secret `AI_API_KEY` (`openai-compatible`); name the provider in pulse-landing's privacy policy; then add `ai` to `LIVE_MODULES`, set Pro `available: true`, run `stripe:sync`, and flip the flags in pulse-landing (its `tests/plans.spec.ts` compares its plans with the published `@rebirth-wd/shared`, D53).
