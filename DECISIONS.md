@@ -4,6 +4,15 @@ Log of approved decisions. Newest first. Evidence lives in [RESEARCH.md](./RESEA
 
 **How decisions are made (Alex, 2026-11-30).** Threads never stop to ask Alex and never leave work waiting on a decision card. The thread makes the call, picks the simplest reversible option, records it here with the reason and keeps building. Anything that needs Alex's hands (accounts, real secrets, payment, domain verification, legal review) is built pluggable behind config and mocks, switched off, and listed under "Needs Alex" in the thread's final report. Budget stays $0: never spend money or call a paid service live. When one option needs Alex and another doesn't, the one that doesn't is built now. Entries below that say "default" are reversible defaults of this kind, not open questions.
 
+## 2026-12-01 · Demo site review
+
+From the review of pulse-site as a client template (verdict: patch, do not restart). Made by the review thread as reversible defaults.
+
+| # | Area | Decision | Why (short) |
+|---|---|---|---|
+| D54 | Client template | pulse-site is content-only for any trade or city. Trade lists live in `src/content/options.ts`, trade wording in `src/content/pages.ts`, city, time zone and schema.org type in `src/site.config.ts`; pages, components, the Worker and tests name no trade, city or business. Tests read what to expect from the content (`tests/content.ts`). A client starts with `npm run new-client` and the README checklist. `site.config.ts` `pulseConsentBanner` leaves `<pulse-consent>` out unless the banner is on for that business in Pulse (the demo keeps it on). The demo Worker keeps the name `rebirth-dummy` so its address does not change. | The "edit four files" promise only held for another Brisbane renovator, and a clone's tests went red on the first content edit. A trial plumber clone now passes every check with content edits only. Without the setting every visitor of every client site called the Pulse API about a banner that is off (shared 100k requests a day). |
+| D55 | Sharing template code | Deferred. Client sites are separate copies of pulse-site for now. When the second or third client site exists, move the layout, components and tests into one shared place (one repo with a content folder per client, or a published package) so a template fix reaches every client. | Worth one to two days only once there is more than one copy to keep in step; before that it is cost with no benefit. |
+
 ## 2026-12-01 · Review fixes
 
 From the code review of 2026-11-30 (verdict: patch, do not restart). Made by the review thread as reversible defaults.
