@@ -98,7 +98,9 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, test (with a Postgres 17 s
 - A feature is a folder under `apps/api/src/modules/<name>/` plus one line in `registry.ts`. Nothing else.
 - A module never imports another module's internals. Share through `packages/shared` (types), `packages/db` (repositories) or `apps/api/src/lib/` (app infrastructure: DB client, email, origin checks, site loading, job shapes).
 - Each module owns its routes, Zod schemas, jobs and tests. Delete the folder and the registry line and the app still builds.
-- Cron: one `*/15 * * * *` trigger for the whole account (D10). Modules register jobs in `registry.ts`; never add a cron trigger.
+- Cron: one `*/15 * * * *` trigger for the whole account (D10). Modules register jobs in `registry.ts`; never add a cron trigger. A job gets the tick time as `now` and must return before opening the database unless the tick is its own (hourly or rarer): every look wakes Neon (D45).
+- Public write routes are rate limited before the database is opened: `withinLimit()` in `src/lib/rate-limit.ts` with a `ratelimits` binding in `wrangler.jsonc` (D46). E2E runs with `RATE_LIMIT: "off"`.
+- Feature pause (D47): no new feature modules until one real client uses the enquiry tracker. Fix, verify and document what exists.
 - Queues: email jobs, plus small background jobs caused by an enquiry or the cron (`enquiry.created`, `email.monthly_report`, `sms.send`; prototype decision P7 widens D10). Never queue page views. Job shapes live in `src/lib/jobs.ts`; a module handles them through `queues` in its `PulseModule`.
 - Email: `EMAIL_MODE` var. `sandbox` (now, D17) sends business mail only; `live` once a Pulse sending domain is verified in Resend; `off` in tests and E2E.
 - Per-module rules that outgrow this file go in `.claude/rules/<module>.md`. Never in a subdirectory CLAUDE.md (they do not load in cloud threads).

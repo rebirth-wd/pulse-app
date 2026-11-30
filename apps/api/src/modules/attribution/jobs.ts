@@ -18,8 +18,7 @@ export const isReportWindow = (now: Date) => {
  */
 export const queueMonthlyReports: CronJob = {
   name: "attribution.monthly-report",
-  async run(env, _ctx, deps) {
-    const now = new Date();
+  async run(env, _ctx, deps, now) {
     if (!isReportWindow(now)) return;
     const period = previousPeriod(now);
     const ids = await withClient(deps, env, (c) => tenantsDueReport(c, period, MAX_REPORTS_PER_RUN));

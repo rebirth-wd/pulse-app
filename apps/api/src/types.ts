@@ -18,6 +18,11 @@ export interface Bindings {
   /** HMAC key for unsubscribe links. Must stay stable: old links must keep working (Spam Act). */
   UNSUBSCRIBE_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** Flood protection on POST /v1/enquiries (D46): per website + visitor address, and per website in total. */
+  ENQUIRY_VISITOR_LIMITER?: RateLimit;
+  ENQUIRY_SITE_LIMITER?: RateLimit;
+  /** "off" switches the limiters off (E2E, which sends many enquiries from one address). Unset in production. */
+  RATE_LIMIT?: "off";
   /** Public origin of this API, used in links inside emails. */
   PUBLIC_API_URL?: string;
   /** Clerk instance publishable key (public). The token issuer and JWKS URL are derived from it. */
@@ -119,7 +124,8 @@ export type App = Hono<AppEnv>;
 export interface CronJob {
   name: string;
   /** Runs on every 15-minute cron tick. Keep under the 10 ms CPU budget: enqueue, don't process. */
-  run(env: Bindings, ctx: ExecutionContext, deps: Deps): Promise<void>;
+  /** `now` is the tick's scheduled time: use it (not `new Date()`) to decide whether this tick is yours. */
+  run(env: Bindings, ctx: ExecutionContext, deps: Deps, now: Date): Promise<void>;
 }
 
 /** Handles queue messages whose `type` matches. Throwing retries the message. */

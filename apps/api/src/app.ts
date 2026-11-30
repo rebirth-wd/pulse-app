@@ -48,8 +48,9 @@ export function createApp(modules: PulseModule[], deps: Deps = hyperdriveDeps) {
 
 export function createScheduled(modules: PulseModule[], deps: Deps = hyperdriveDeps): ExportedHandlerScheduledHandler<Bindings> {
   const jobs = modules.flatMap((m) => m.jobs ?? []);
-  return async (_event, env, ctx) => {
-    const results = await Promise.allSettled(jobs.map((j) => j.run(env, ctx, deps)));
+  return async (event, env, ctx) => {
+    const now = new Date(event?.scheduledTime ?? Date.now());
+    const results = await Promise.allSettled(jobs.map((j) => j.run(env, ctx, deps, now)));
     results.forEach((r, i) => {
       if (r.status === "rejected") console.error(`cron job ${jobs[i]?.name} failed`, r.reason);
     });

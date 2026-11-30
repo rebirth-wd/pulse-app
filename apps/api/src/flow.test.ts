@@ -154,6 +154,52 @@ describe.skipIf(!serverUrl)("Pulse API v1 (real Postgres, mocked Resend/Turnstil
       expect(f.calls[0]?.body).toMatchObject({ secret: h.env.TURNSTILE_SECRET_KEY, response: "bad" });
     });
 
+    describe("flood protection (D46)", () => {
+      const limiter = (blocked: (key: string) => boolean) => {
+        const keys: string[] = [];
+        const binding = { limit: async ({ key }: { key: string }) => (keys.push(key), { success: !blocked(key) }) } as unknown as RateLimit;
+        return { keys, binding };
+      };
+      const postFrom = (env: Harness["env"], ip: string, a: ReturnType<typeof createApp> = app) =>
+        a.request("/v1/enquiries", { method: "POST", body: JSON.stringify(body()), headers: { "content-type": "text/plain", origin: ORIGIN, "cf-connecting-ip": ip } }, env);
+
+      it("answers 429 before the database is opened when one visitor sends too many", async () => {
+        const perVisitor = limiter(() => true);
+        const connect = vi.fn(h.deps.connect);
+        const res = await postFrom({ ...h.env, ENQUIRY_VISITOR_LIMITER: perVisitor.binding }, "203.0.113.9", createApp(modules, { connect }));
+        expect(res.status).toBe(429);
+        expect(await res.json()).toEqual({ error: "rate_limited" });
+        expect(res.headers.get("retry-after")).toBe("60");
+        // The widget must be able to read the answer, so it can offer the site's own form (D6).
+        expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+        expect(perVisitor.keys).toEqual(["pk_demo_site_001:203.0.113.9"]);
+        expect(connect).not.toHaveBeenCalled();
+        expect(h.queue).toHaveLength(0);
+      });
+
+      it("answers 429 when one website gets too many in total, whoever sends them", async () => {
+        const perSite = limiter(() => true);
+        const res = await postFrom({ ...h.env, ENQUIRY_SITE_LIMITER: perSite.binding }, "203.0.113.10");
+        expect(res.status).toBe(429);
+        expect(perSite.keys).toEqual(["pk_demo_site_001"]);
+        const { rows } = await h.owner.query("SELECT count(*)::int AS n FROM enquiries");
+        expect(rows[0].n).toBe(0);
+      });
+
+      it("lets enquiries through under the limits, when a limiter fails, and when RATE_LIMIT is off", async () => {
+        const ok = limiter(() => false);
+        expect((await postFrom({ ...h.env, ENQUIRY_VISITOR_LIMITER: ok.binding, ENQUIRY_SITE_LIMITER: ok.binding }, "203.0.113.11")).status).toBe(201);
+        expect(ok.keys).toEqual(["pk_demo_site_001:203.0.113.11", "pk_demo_site_001"]);
+        const broken = { limit: async () => Promise.reject(new Error("limiter down")) } as unknown as RateLimit;
+        const err = vi.spyOn(console, "error").mockImplementation(() => {});
+        expect((await postFrom({ ...h.env, ENQUIRY_VISITOR_LIMITER: broken, ENQUIRY_SITE_LIMITER: broken }, "203.0.113.12")).status).toBe(201);
+        err.mockRestore();
+        const all = limiter(() => true);
+        expect((await postFrom({ ...h.env, RATE_LIMIT: "off", ENQUIRY_VISITOR_LIMITER: all.binding, ENQUIRY_SITE_LIMITER: all.binding }, "203.0.113.13")).status).toBe(201);
+        expect(all.keys).toEqual([]);
+      });
+    });
+
     it("a site key only ever writes into its own tenant", async () => {
       const other = await provisionSite(h.owner, demoSite("pk_other_site_01", { allowedOrigins: ["https://other.example"] }));
       expect((await post(body({ siteKey: "pk_other_site_01" }), "https://other.example")).status).toBe(201);
@@ -257,7 +303,20 @@ describe.skipIf(!serverUrl)("Pulse API v1 (real Postgres, mocked Resend/Turnstil
       await post(body({ name: "Fresh Lead" }));
       await h.owner.query("UPDATE enquiries SET created_at = now() - interval '25 hours' WHERE name = 'Old Lead'");
       h.queue.length = 0;
-      const tick = () => createScheduled(modules, h.deps)({} as ScheduledController, h.env, {} as ExecutionContext);
+      // Tick times are relative to the real clock, because the leads' ages are set in the database.
+      const hour = Math.floor(Date.now() / 3600_000) * 3600_000;
+      const at = (scheduledTime: number) => {
+        const connect = vi.fn(h.deps.connect);
+        return { connect, run: () => createScheduled(modules, { connect })({ scheduledTime } as ScheduledController, h.env, {} as ExecutionContext) };
+      };
+      // Only the first tick of each hour looks: the other three must not open (and so wake) the database.
+      for (const minutes of [15, 30, 45]) {
+        const quiet = at(hour + minutes * 60_000);
+        await quiet.run();
+        expect(quiet.connect).not.toHaveBeenCalled();
+      }
+      expect(h.queue).toHaveLength(0);
+      const tick = at(hour).run;
       await tick();
       expect(h.queue).toHaveLength(1);
       expect(h.queue[0]).toMatchObject({ type: "email.overdue_digest", tenantId: site.tenantId });
