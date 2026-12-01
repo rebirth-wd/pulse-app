@@ -38,6 +38,7 @@ export {
   type OperatorLeadRow,
   type AuditRow,
   type NewTenantInput,
+  type PlanFeaturesRow,
 } from "./operator";
 export {
   tenantEntitlements,
@@ -51,6 +52,7 @@ export {
   type ModuleKeyValue,
   type PlanIdValue,
   type SubscriptionSourceValue,
+  planModules,
 } from "./billing";
 export {
   tenantFeatures,

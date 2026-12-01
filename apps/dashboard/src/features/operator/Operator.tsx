@@ -4,9 +4,11 @@ import { useAuthAdapter } from "../../auth/context";
 import { useAsync, useExtraClients } from "../../lib/api";
 import { CopyCode } from "../../lib/CopyCode";
 import { formatDateTime, timeAgo } from "../../lib/format";
-import { navigate } from "../../lib/router";
+import { useLocation } from "../../lib/router";
 import { useToast } from "../../lib/toast";
-import { Bell, useNotifications } from "./Bell";
+import { useNotifications } from "./Bell";
+import { OperatorBar } from "./OperatorBar";
+import { describePlanChanges, PlanFeaturesPage } from "./PlanFeatures";
 import { FeaturesPanel } from "../tenant-features/FeaturesPanel";
 import { PlanEditor, planSummary } from "./PlanEditor";
 import { ProblemReports } from "../support/ProblemReports";
@@ -23,12 +25,6 @@ const ERRORS: Record<string, string> = {
 const errorText = (e: unknown) =>
   e instanceof PulseApiError ? (ERRORS[e.code] ?? (e.status === 422 ? "Check the highlighted fields." : "Something went wrong. Try again.")) : "Couldn't reach Pulse. Check your connection.";
 
-const Logo = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-    <path d="M2 12h4l3-7 4 14 3-7h6" />
-  </svg>
-);
-
 /**
  * Operator (super-admin) dashboard at /operator (D28-D31): every business, "Link this business" requests,
  * link / suspend / unlink, onboarding and the audit trail. The API decides who is an operator.
@@ -37,6 +33,7 @@ export function OperatorApp() {
   const auth = useAuthAdapter();
   const { operator } = useExtraClients();
   const me = useAsync(() => operator.me(), []);
+  const { path } = useLocation();
   if (me.loading && !me.data) return <p className="ds-empty" role="status">Loading…</p>;
   if (!me.data)
     return (
@@ -48,7 +45,7 @@ export function OperatorApp() {
         </div>
       </main>
     );
-  return <OperatorHome AccountControls={auth.AccountControls} />;
+  return path === "/operator/plans" ? <PlanFeaturesPage AccountControls={auth.AccountControls} /> : <OperatorHome AccountControls={auth.AccountControls} />;
 }
 
 function OperatorHome({ AccountControls }: { AccountControls: ComponentType }) {
@@ -71,37 +68,7 @@ function OperatorHome({ AccountControls }: { AccountControls: ComponentType }) {
 
   return (
     <>
-      <a className="ds-skip-link" href="#main">
-        Skip to content
-      </a>
-      <header className="ds-app-bar">
-        <a
-          className="ds-app-bar__brand"
-          href="/operator"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate("/operator");
-          }}
-        >
-          <Logo />
-          Rebirth Pulse
-        </a>
-        <span className="ds-app-bar__tenant">Operator</span>
-        <div className="ds-app-bar__actions">
-          <Bell data={bell.data} onOpenRequests={() => requestsRef.current?.focus()} />
-          <a
-            className="ds-action"
-            href="/"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate("/");
-            }}
-          >
-            Client view
-          </a>
-          <AccountControls />
-        </div>
-      </header>
+      <OperatorBar current="/operator" notifications={bell.data} onOpenRequests={() => requestsRef.current?.focus()} AccountControls={AccountControls} />
       <main id="main" className="ds-container pulse-main" tabIndex={-1}>
         <h1 className="ds-visually-hidden">Operator</h1>
         <div className="ds-kpis">
@@ -171,7 +138,7 @@ function OperatorHome({ AccountControls }: { AccountControls: ComponentType }) {
           <h2 id="audit-h" className="ds-heading">
             Activity
           </h2>
-          {audit.data?.items.length === 0 ? <p>Nothing yet. Every link, unlink, suspend and new business is recorded here.</p> : null}
+          {audit.data?.items.length === 0 ? <p>Nothing yet. Every link, unlink, suspend, new business and plan change is recorded here.</p> : null}
           <ul className="pulse-notes">
             {audit.data?.items.slice(0, 30).map((a) => (
               <li key={a.id}>
@@ -210,6 +177,10 @@ export function describeAudit(action: string, detail: Record<string, unknown>, t
       const what = MODULE_LABELS[detail.module as ModuleKey] ?? String(detail.module ?? "a feature");
       return detail.mode === "grant" ? `Switched ${what} on for ${tenant}` : detail.mode === "revoke" ? `Switched ${what} off for ${tenant}` : `${what} follows the plan again for ${tenant}`;
     }
+    case "set_plan_features":
+      return `Changed what plans include: ${describePlanChanges(detail.changes)}`;
+    case "reset_plan_features":
+      return `Put plan features back to the defaults: ${describePlanChanges(detail.changes)}`;
     case "feature_on":
     case "feature_off":
       return `Switched ${FEATURE_LABELS[detail.feature as FeatureKey] ?? String(detail.feature ?? "a feature")} ${action === "feature_on" ? "on" : "off"} for ${tenant}`;

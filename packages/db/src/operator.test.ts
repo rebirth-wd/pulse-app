@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { provisionSite } from "./admin";
 import { connect, type PgClient } from "./client";
+import { planModules, tenantEntitlements } from "./billing";
 import { OperatorError, operatorRepo, orgAccess, requestLink } from "./operator";
 import { inTenant } from "./repositories";
 import { resetTestDatabase, testDatabaseUrl } from "./testing";
@@ -237,6 +238,128 @@ describe.skipIf(!serverUrl)("operator functions (real Postgres, app role)", () =
     it("the app role still cannot write plans or overrides directly", async () => {
       await expect(app.query("UPDATE subscriptions SET plan = 'pro'")).rejects.toThrow(/permission denied/);
       await expect(app.query("INSERT INTO entitlement_overrides (tenant_id, module, granted) VALUES ($1, 'ai', true)", [A.tenantId])).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  describe("plan features (D62)", () => {
+    const DEFAULTS = {
+      free: ["analytics"],
+      leads: ["analytics", "enquiries"],
+      site: ["analytics", "enquiries", "content"],
+      pro: ["analytics", "enquiries", "content", "ai"],
+      managed: ["analytics", "enquiries", "content", "ai"],
+    };
+    const mapNow = async () => Object.fromEntries((await operatorRepo(app, OP).planFeatures()).map((r) => [r.plan, r.modules]));
+    const modulesOf = async (tenantId: string) => (await tenantEntitlements(app, tenantId))!.modules;
+
+    beforeEach(async () => {
+      await owner.query("UPDATE plan_features SET modules = pulse_plan_default_modules(plan_id), updated_by = NULL");
+      await owner.query("DELETE FROM entitlement_overrides");
+    });
+    afterAll(async () => {
+      await owner?.query("UPDATE plan_features SET modules = pulse_plan_default_modules(plan_id), updated_by = NULL");
+    });
+
+    it("is seeded with the map that was in code, so nothing changes until the operator edits it", async () => {
+      const op = operatorRepo(app, OP);
+      const rows = await op.planFeatures();
+      expect(rows.map((r) => r.plan)).toEqual(["free", "leads", "site", "pro", "managed"]);
+      expect(Object.fromEntries(rows.map((r) => [r.plan, r.modules]))).toEqual(DEFAULTS);
+      expect(Object.fromEntries(rows.map((r) => [r.plan, r.defaults]))).toEqual(DEFAULTS);
+      expect(await planModules(app)).toEqual(DEFAULTS);
+      // Both tenants are provisioned as managed.
+      expect(rows.find((r) => r.plan === "managed")!.businesses).toBe(2);
+      expect(rows.find((r) => r.plan === "free")!.businesses).toBe(0);
+      expect((await owner.query("SELECT count(*)::int AS n FROM plan_features")).rows[0].n).toBe(5);
+    });
+
+    it("a saved map changes what every business on that plan may use, straight away, and is audited once", async () => {
+      const op = operatorRepo(app, OP);
+      await op.setPlan(A.tenantId, "free");
+      await owner.query("DELETE FROM operator_audit");
+      expect(await modulesOf(A.tenantId)).toEqual(["analytics"]);
+
+      // Sent out of order and with a repeat: stored once each, in the one order.
+      expect(await op.setPlanFeatures({ free: ["enquiries", "analytics", "enquiries"], managed: ["analytics", "enquiries", "content"] })).toBe(2);
+      expect(await modulesOf(A.tenantId)).toEqual(["analytics", "enquiries"]);
+      expect(await modulesOf(B.tenantId)).toEqual(["analytics", "enquiries", "content"]);
+      expect(await mapNow()).toEqual({ ...DEFAULTS, free: ["analytics", "enquiries"], managed: ["analytics", "enquiries", "content"] });
+      expect((await planModules(app)).free).toEqual(["analytics", "enquiries"]);
+      // The public site-key look-up and the follow-up cron read the same map.
+      expect((await app.query("SELECT modules FROM pulse_site_for_key('pk_op_tenant_a1')")).rows[0].modules).toEqual(["analytics", "enquiries"]);
+
+      const audit = await op.audit();
+      expect(audit).toHaveLength(1);
+      expect(audit[0]).toMatchObject({
+        actor: OP,
+        action: "set_plan_features",
+        tenantId: null,
+        detail: {
+          changes: [
+            { plan: "free", from: ["analytics"], to: ["analytics", "enquiries"] },
+            { plan: "managed", from: DEFAULTS.managed, to: ["analytics", "enquiries", "content"] },
+          ],
+        },
+      });
+      const { rows } = await owner.query("SELECT updated_by FROM plan_features WHERE plan_id = 'free'");
+      expect(rows[0].updated_by).toBe(OP);
+    });
+
+    it("saving what is already there changes nothing and writes no audit row", async () => {
+      const op = operatorRepo(app, OP);
+      expect(await op.setPlanFeatures(DEFAULTS)).toBe(0);
+      expect(await op.setPlanFeatures({})).toBe(0);
+      expect(await op.audit()).toEqual([]);
+    });
+
+    it("a plan can be emptied, and a per-business override still wins either way", async () => {
+      const op = operatorRepo(app, OP);
+      await op.setPlanFeatures({ managed: [] });
+      expect(await modulesOf(A.tenantId)).toEqual([]);
+      await op.setModule(A.tenantId, "ai", "grant");
+      expect(await modulesOf(A.tenantId)).toEqual(["ai"]);
+      expect(await modulesOf(B.tenantId)).toEqual([]);
+      await op.setPlanFeatures({ managed: ["analytics", "enquiries", "content", "ai"] });
+      await op.setModule(A.tenantId, "content", "revoke");
+      expect(await modulesOf(A.tenantId)).toEqual(["analytics", "enquiries", "ai"]);
+      expect(await modulesOf(B.tenantId)).toEqual(DEFAULTS.managed);
+    });
+
+    it("reset puts every plan back to its default, audited with what changed", async () => {
+      const op = operatorRepo(app, OP);
+      await op.setPlanFeatures({ free: [], leads: ["analytics", "enquiries", "ai"] });
+      await owner.query("DELETE FROM operator_audit");
+      expect(await op.resetPlanFeatures()).toBe(2);
+      expect(await mapNow()).toEqual(DEFAULTS);
+      expect(await op.audit()).toMatchObject([
+        { action: "reset_plan_features", tenantId: null, detail: { changes: [{ plan: "free", from: [], to: ["analytics"] }, { plan: "leads", from: ["analytics", "enquiries", "ai"], to: DEFAULTS.leads }] } },
+      ]);
+      expect(await op.resetPlanFeatures()).toBe(0);
+      expect(await op.audit()).toHaveLength(1);
+    });
+
+    it("a plan without a row falls back to its default", async () => {
+      await owner.query("DELETE FROM plan_features WHERE plan_id = 'leads'");
+      expect((await mapNow()).leads).toEqual(DEFAULTS.leads);
+      await owner.query("INSERT INTO plan_features (plan_id, modules) VALUES ('leads', pulse_plan_default_modules('leads'))");
+    });
+
+    it("bad input is refused and nothing is written", async () => {
+      const op = operatorRepo(app, OP);
+      await expect(op.setPlanFeatures({ platinum: ["analytics"] })).rejects.toEqual(new OperatorError("unknown_plan"));
+      await expect(op.setPlanFeatures({ free: ["analytics"], leads: ["billing"] })).rejects.toEqual(new OperatorError("unknown_module"));
+      await expect(app.query("SELECT pulse_op_set_plan_features($1, $2::jsonb)", [OP, JSON.stringify({ free: "analytics" })])).rejects.toThrow(/unknown_module/);
+      await expect(app.query("SELECT pulse_op_set_plan_features($1, $2::jsonb)", [OP, JSON.stringify(["free"])])).rejects.toThrow(/unknown_plan/);
+      expect(await mapNow()).toEqual(DEFAULTS);
+      expect(await op.audit()).toEqual([]);
+    });
+
+    it("the app role cannot read or write the table, or call the internal function", async () => {
+      await expect(app.query("SELECT * FROM plan_features")).rejects.toThrow(/permission denied/);
+      await expect(app.query("UPDATE plan_features SET modules = '{ai}'")).rejects.toThrow(/permission denied/);
+      await expect(app.query("SELECT pulse_plan_features_apply('x', '{}'::jsonb, 'set_plan_features')")).rejects.toThrow(/permission denied/);
+      const forced = await owner.query("SELECT 1 FROM pg_class WHERE relname = 'plan_features' AND relrowsecurity AND relforcerowsecurity");
+      expect(forced.rowCount).toBe(1);
     });
   });
 });

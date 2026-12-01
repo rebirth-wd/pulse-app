@@ -117,6 +117,19 @@ export interface OperatorPlanRow {
   revoked: string[];
 }
 
+/** One plan in the operator's plans-by-features grid (D62). */
+export interface PlanFeaturesRow {
+  plan: string;
+  /** What the plan includes now. */
+  modules: string[];
+  /** What it included before anyone edited it. */
+  defaults: string[];
+  /** Businesses on this plan. */
+  businesses: number;
+  updatedBy: string | null;
+  updatedAt: Date | null;
+}
+
 /** Operator repository. `actor` is the verified operator's Clerk user id; it is written to every audit row. */
 export function operatorRepo(client: PgClient, actor: string) {
   return {
@@ -191,6 +204,28 @@ export function operatorRepo(client: PgClient, actor: string) {
     /** Adds or removes one module on top of the plan, or clears the override. */
     async setModule(tenantId: string, module: string, mode: "grant" | "revoke" | "clear"): Promise<void> {
       await run(client.query("SELECT pulse_op_set_module($1, $2, $3, $4)", [actor, tenantId, module, mode]));
+    },
+    /** Every plan with the modules it includes now, its defaults and how many businesses are on it (D62). */
+    async planFeatures(): Promise<PlanFeaturesRow[]> {
+      const { rows } = await client.query<Record<string, unknown>>("SELECT * FROM pulse_op_plan_features()");
+      return rows.map((r) => ({
+        plan: r.plan_id as string,
+        modules: r.modules as string[],
+        defaults: r.default_modules as string[],
+        businesses: Number(r.businesses),
+        updatedBy: (r.updated_by as string | null) ?? null,
+        updatedAt: (r.updated_at as Date | null) ?? null,
+      }));
+    },
+    /** Sets the modules of the plans given; plans left out stay as they are. Returns how many plans changed. */
+    async setPlanFeatures(changes: Record<string, readonly string[]>): Promise<number> {
+      const { rows } = await run(client.query<{ n: number }>("SELECT pulse_op_set_plan_features($1, $2::jsonb) AS n", [actor, JSON.stringify(changes)]));
+      return Number(rows[0]!.n);
+    },
+    /** Puts every plan back to its default modules. Returns how many plans changed. */
+    async resetPlanFeatures(): Promise<number> {
+      const { rows } = await run(client.query<{ n: number }>("SELECT pulse_op_reset_plan_features($1) AS n", [actor]));
+      return Number(rows[0]!.n);
     },
     async link(tenantId: string, orgId: string): Promise<void> {
       await run(client.query("SELECT pulse_op_link($1, $2, $3)", [actor, tenantId, orgId]));

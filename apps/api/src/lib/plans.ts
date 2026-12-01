@@ -2,8 +2,18 @@
  * The plan catalogue with prices, and the mode billing really runs in. App infrastructure: the billing module
  * (plan page, Checkout) and the signup module (plan step before a tenant exists) both read it.
  */
-import { PAID_PLAN_IDS, PLANS, type BillingMode, type BillingPlan, type PaidPlanId } from "@rebirth-wd/shared";
+import { PAID_PLAN_IDS, PLANS, planSummary, sortModules, type BillingMode, type BillingPlan, type ModuleKey, type PaidPlanId, type PlanId } from "@rebirth-wd/shared";
 import type { Bindings } from "../types";
+
+/** Edge-cache key and lifetime (seconds) of the public `GET /v1/plans`. The operator's save drops the key. */
+export const PLANS_CACHE_KEY = "https://pulse-cache.internal/plans/v1";
+export const PLANS_TTL = 300;
+
+/** Forgets the cached public plans in this data centre after the operator changes them. Other data centres catch up within PLANS_TTL. */
+export async function dropPlansCache(): Promise<void> {
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : undefined;
+  await cache?.delete(PLANS_CACHE_KEY);
+}
 
 /** "leads:29,site:59,pro:99" -> whole AUD per month. Unknown plans and bad numbers are dropped. */
 export function parsePrices(raw: string | undefined): Partial<Record<PaidPlanId, number>> {
@@ -16,12 +26,17 @@ export function parsePrices(raw: string | undefined): Partial<Record<PaidPlanId,
   return out;
 }
 
-/** Free and the paid plans for the plan picker, cheapest first. */
-export function planCatalogue(env: Bindings): BillingPlan[] {
+/**
+ * Free and the paid plans for the plan picker, cheapest first. `modules` is what each plan includes right now
+ * (D62, `planModules()` from the database); without it the defaults in PLANS are used. Once a plan's modules
+ * differ from its default, its one-line summary is built from them.
+ */
+export function planCatalogue(env: Bindings, modules?: Partial<Record<PlanId, readonly ModuleKey[]>>): BillingPlan[] {
   const prices = parsePrices(env.BILLING_PRICES_AUD);
   return (["free", ...PAID_PLAN_IDS] as const).map((id) => {
     const p = PLANS[id];
-    return { id, name: p.name, summary: p.summary, modules: [...p.modules], seats: p.seats, sites: p.sites, priceAud: id === "free" ? 0 : (prices[id] ?? null), available: p.available };
+    const included = sortModules(modules?.[id] ?? p.modules);
+    return { id, name: p.name, summary: planSummary(id, included), modules: included, seats: p.seats, sites: p.sites, priceAud: id === "free" ? 0 : (prices[id] ?? null), available: p.available };
   });
 }
 

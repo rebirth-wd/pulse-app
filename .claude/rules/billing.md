@@ -13,12 +13,16 @@ paths:
   - "apps/dashboard/src/features/site-setup/**"
   - "apps/dashboard/src/features/link/**"
   - "apps/dashboard/src/features/operator/PlanEditor.tsx"
+  - "apps/dashboard/src/features/operator/PlanFeatures.tsx"
+  - "apps/api/e2e/plan-features.spec.ts"
   - "apps/api/e2e/billing.spec.ts"
 ---
 
 # Plans and billing (D32-D36, D40)
 
-- Plan catalogue: `packages/shared/src/plans.ts` (`PLANS`, `LIVE_MODULES`). The same plan-to-modules map lives in SQL (`pulse_plan_modules()`, migration `0007`); an API test fails if they differ, so change both in one PR. Prices are not in code: var `BILLING_PRICES_AUD` and Stripe Prices by lookup key.
+- Plan catalogue: `packages/shared/src/plans.ts` (`PLANS`, `LIVE_MODULES`). Prices are not in code: var `BILLING_PRICES_AUD` and Stripe Prices by lookup key.
+- Which modules a plan includes is data (D62): table `plan_features`, read by `pulse_plan_modules()` (migration `0022`) and edited by the operator at `/operator/plans`. `PLANS[id].modules` is only the default; `pulse_plan_default_modules()` is the same default in SQL and an API test fails if they differ, so change both in one PR. Never read `PLANS[id].modules` to decide what a tenant or a plan has now: use `c.var.entitlements()` for a tenant and `planModules(db)` / `planCatalogue(env, modules)` for the plan list. `seats`, `sites`, `aiPerDay`, `lookupKey` and `available` are still code.
+- The app role has no grant on `plan_features`. Writes go only through `pulse_op_set_plan_features` and `pulse_op_reset_plan_features`, which write one `operator_audit` row per save that changed something. Public read: `GET /v1/plans` (billing module, edge-cached 5 minutes, no tenant data); pulse-landing builds its plan cards from it.
 - Gating: an API module sets `requires: "<module>"` in its `PulseModule` and its `/dashboard/*` routes answer 402 `module_locked` when the tenant's plan lacks it. A SPA feature sets `requires` in `features/registry.ts`. Never check a plan id in a module; read `c.var.entitlements()` or use `requireModule`.
 - When a module ships: add it to `LIVE_MODULES`, set `available: true` on the plan that adds it, and run `stripe:sync` so its Price exists.
 - Every tenant has one `subscriptions` row (trigger). Only SECURITY DEFINER functions write it: `pulse_billing_set_customer`, `pulse_billing_apply` (webhook), `pulse_self_provision` (Start free). The app role has no write grant on it.

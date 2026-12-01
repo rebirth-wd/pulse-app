@@ -3,7 +3,7 @@
  * pulse_app. Clerk is the local RSA stand-in (src/test/clerk.ts): no network, no real users or orgs.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { DashboardMe, LinkState, OperatorNotifications, OperatorOverview, TenantCreated } from "@rebirth-wd/shared";
+import { BillingOverview, DashboardMe, LinkState, OperatorNotifications, OperatorOverview, PlanFeatures, PLANS, PublicPlans, TenantCreated } from "@rebirth-wd/shared";
 import { createApp } from "./app";
 import { makeSiteKey } from "./lib/starter";
 import { modules } from "./registry";
@@ -260,6 +260,124 @@ describe.skipIf(!serverUrl)("operator API (real Postgres, local Clerk stand-in)"
       expect((await req(`/operator/tenants/${A.tenantId}/modules/ai`, { method: "PUT", body: { mode: "grant" }, tok: asA })).status).toBe(403);
       expect((await req(`/operator/tenants/${A.tenantId}/plan`, { method: "PUT", body: { plan: "pro" }, token: null })).status).toBe(401);
       expect(await planOf(A.tenantId)).toMatchObject({ plan: "managed", granted: [], revoked: [] });
+      expect(((await (await op("/audit")).json()) as { items: unknown[] }).items).toEqual([]);
+    });
+  });
+
+  describe("plan features (D62)", () => {
+    const asA: TokenOpts = { org: "org_test_a", role: "admin" };
+    const grid = async () => PlanFeatures.parse(await (await op("/plan-features")).json());
+    const publicPlans = async () => PublicPlans.parse(await (await app.request("/v1/plans", {}, h.env)).json());
+    const restore = () => h.owner.query("UPDATE plan_features SET modules = pulse_plan_default_modules(plan_id), updated_by = NULL");
+    beforeEach(async () => {
+      await restore();
+      Object.assign(h.env, { BILLING_PRICES_AUD: "leads:29,site:59,pro:99" });
+    });
+    afterAll(async () => {
+      if (h) await restore();
+    });
+
+    it("starts as the map that was in code: every plan, its modules, defaults and how many businesses are on it", async () => {
+      const g = await grid();
+      expect(g.plans.map((p) => [p.plan, p.modules, p.businesses])).toEqual([
+        ["free", [...PLANS.free.modules], 0],
+        ["leads", [...PLANS.leads.modules], 0],
+        ["site", [...PLANS.site.modules], 0],
+        ["pro", [...PLANS.pro.modules], 0],
+        ["managed", [...PLANS.managed.modules], 2],
+      ]);
+      for (const p of g.plans) expect(p.defaults, p.plan).toEqual(p.modules);
+    });
+
+    it("a save changes gating for every business on the plan, the plan page, the sign-up plan step and the public list", async () => {
+      await op(`/tenants/${A.tenantId}/plan`, { method: "PUT", body: { plan: "free" } });
+      expect((await req("/dashboard/enquiries", { tok: asA })).status).toBe(402);
+
+      const res = await op("/plan-features", { method: "PUT", body: { plans: [{ plan: "free", modules: ["enquiries", "analytics"] }, { plan: "leads", modules: ["analytics"] }] } });
+      expect(res.status).toBe(200);
+      const saved = PlanFeatures.parse(await res.json());
+      expect(saved.plans.find((p) => p.plan === "free")).toEqual({ plan: "free", modules: ["analytics", "enquiries"], defaults: ["analytics"], businesses: 1 });
+      expect(saved.plans.find((p) => p.plan === "site")!.modules).toEqual([...PLANS.site.modules]); // left out: unchanged
+
+      // Gating follows at once: the Free business now has the enquiry tracker.
+      expect((await req("/dashboard/enquiries", { tok: asA })).status).toBe(200);
+      const me = DashboardMe.parse(await (await req("/dashboard/me", { tok: asA })).json());
+      expect(me.entitlements.modules).toEqual(["analytics", "enquiries"]);
+
+      // The plan page lists what each plan includes now, with a line that matches.
+      const billing = BillingOverview.parse(await (await req("/dashboard/billing", { tok: asA })).json());
+      expect(billing.plans.map((p) => [p.id, p.modules])).toEqual([
+        ["free", ["analytics", "enquiries"]],
+        ["leads", ["analytics"]],
+        ["site", [...PLANS.site.modules]],
+        ["pro", [...PLANS.pro.modules]],
+      ]);
+      expect(billing.plans[0]!.summary).toBe("Website analytics and enquiry tracker.");
+      expect(billing.plans[1]!.summary).toBe("Website analytics.");
+      expect(billing.plans[2]!.summary).toBe(PLANS.site.summary); // untouched plans keep their own line
+      // Prices are not part of this.
+      expect(billing.plans.map((p) => p.priceAud)).toEqual([0, 29, 59, 99]);
+
+      const onboarding = (await (await req("/onboarding/plans", { tok: { sub: "user_new", org: "org_brand_new", role: "admin" } })).json()) as BillingOverview;
+      expect(onboarding.plans[0]!.modules).toEqual(["analytics", "enquiries"]);
+
+      const pub = await publicPlans();
+      expect(pub.plans.map((p) => [p.id, p.modules])).toEqual(billing.plans.map((p) => [p.id, p.modules]));
+      expect(pub.liveModules).toEqual(["analytics", "enquiries", "content"]);
+
+      const audit = ((await (await op("/audit")).json()) as { items: Array<{ action: string; actor: string; tenantId: string | null; detail: unknown }> }).items;
+      expect(audit[0]).toMatchObject({
+        action: "set_plan_features",
+        actor: OPERATOR,
+        tenantId: null,
+        detail: { changes: [{ plan: "free", from: ["analytics"], to: ["analytics", "enquiries"] }, { plan: "leads", from: ["analytics", "enquiries"], to: ["analytics"] }] },
+      });
+    });
+
+    it("a business's own override still wins over the plan", async () => {
+      // Both businesses are Managed. Take content out of Managed, but keep it for B by hand.
+      await op(`/tenants/${B.tenantId}/modules/content`, { method: "PUT", body: { mode: "grant" } });
+      await op(`/tenants/${A.tenantId}/modules/analytics`, { method: "PUT", body: { mode: "revoke" } });
+      await op("/plan-features", { method: "PUT", body: { plans: [{ plan: "managed", modules: ["analytics", "enquiries"] }] } });
+      const o = OperatorOverview.parse(await (await op("/overview")).json());
+      expect(o.tenants.find((t) => t.id === A.tenantId)!.billing.modules).toEqual(["enquiries"]);
+      expect(o.tenants.find((t) => t.id === B.tenantId)!.billing.modules).toEqual(["analytics", "enquiries", "content"]);
+    });
+
+    it("reset goes back to the defaults and is audited", async () => {
+      await op("/plan-features", { method: "PUT", body: { plans: [{ plan: "managed", modules: [] }] } });
+      expect((await req("/dashboard/enquiries", { tok: asA })).status).toBe(402);
+      const res = await op("/plan-features/reset", { method: "POST", body: {} });
+      expect(res.status).toBe(200);
+      const g = PlanFeatures.parse(await res.json());
+      for (const p of g.plans) expect(p.modules, p.plan).toEqual(p.defaults);
+      expect((await req("/dashboard/enquiries", { tok: asA })).status).toBe(200);
+      const audit = ((await (await op("/audit")).json()) as { items: Array<{ action: string }> }).items;
+      expect(audit.map((a) => a.action)).toEqual(["reset_plan_features", "set_plan_features"]);
+    });
+
+    it("the public list needs no sign-in, carries no tenant data and may be cached", async () => {
+      const res = await app.request("/v1/plans", {}, h.env);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(Object.keys(body).sort()).toEqual(["gst", "liveModules", "plans"]);
+      expect(PublicPlans.parse(body).plans.map((p) => p.id)).toEqual(["free", "leads", "site", "pro"]);
+    });
+
+    it("refuses bad input and anyone who is not an operator, and writes nothing", async () => {
+      const put = (body: unknown) => op("/plan-features", { method: "PUT", body });
+      expect((await put({})).status).toBe(422);
+      expect((await put({ plans: [] })).status).toBe(422);
+      expect((await put({ plans: [{ plan: "platinum", modules: [] }] })).status).toBe(422);
+      expect((await put({ plans: [{ plan: "free", modules: ["billing"] }] })).status).toBe(422);
+      expect((await put({ plans: [{ plan: "free", modules: [] }, { plan: "free", modules: ["ai"] }] })).status).toBe(422);
+      expect((await req("/operator/plan-features", { tok: asA })).status).toBe(403);
+      expect((await req("/operator/plan-features", { method: "PUT", body: { plans: [{ plan: "free", modules: ["ai"] }] }, tok: asA })).status).toBe(403);
+      expect((await req("/operator/plan-features/reset", { method: "POST", body: {}, tok: asA })).status).toBe(403);
+      expect((await req("/operator/plan-features", { method: "PUT", body: { plans: [{ plan: "free", modules: ["ai"] }] }, token: null })).status).toBe(401);
+      const g = await grid();
+      for (const p of g.plans) expect(p.modules, p.plan).toEqual(p.defaults);
       expect(((await (await op("/audit")).json()) as { items: unknown[] }).items).toEqual([]);
     });
   });

@@ -1,4 +1,4 @@
-import { OperatorError, selfProvision } from "@rebirth-wd/db";
+import { OperatorError, planModules, selfProvision } from "@rebirth-wd/db";
 import { StartFreeRequest, type LinkState, type OnboardingPlans } from "@rebirth-wd/shared";
 import { billingMode, planCatalogue } from "../../lib/plans";
 import type { PulseModule } from "../../types";
@@ -12,8 +12,12 @@ export const signup: PulseModule = {
   name: "signup",
   routes(app) {
     // The plan step shown before a tenant exists: the same catalogue and prices as the plan page.
-    app.get("/onboarding/plans", (c) =>
-      c.json<OnboardingPlans>({ mode: billingMode(c.env), plans: planCatalogue(c.env), gst: Boolean(c.env.BILLING_GST_TAX_RATE_ID?.trim()) }),
+    app.get("/onboarding/plans", async (c) =>
+      c.json<OnboardingPlans>({
+        mode: billingMode(c.env),
+        plans: planCatalogue(c.env, await planModules(await c.var.db())),
+        gst: Boolean(c.env.BILLING_GST_TAX_RATE_ID?.trim()),
+      }),
     );
 
     app.post("/onboarding/start-free", async (c) => {

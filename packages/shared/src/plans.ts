@@ -3,8 +3,11 @@
  * Prices are not here: they live in the API's `BILLING_PRICES_AUD` var and in Stripe Prices (found by lookup key),
  * so a price change needs no package release.
  *
- * The database enforces the same plan -> modules map (`pulse_plan_modules()` in migration 0007); an API test
- * fails if the two ever differ.
+ * Which modules a plan includes is data, not code (D62): the operator edits it in /operator/plans and the
+ * database (`pulse_plan_modules()`) is what gating reads. `PLANS[id].modules` below is only the default each plan
+ * starts from and goes back to on "Reset to defaults"; an API test fails if it differs from the database's
+ * defaults (`pulse_plan_default_modules()`). For what a plan includes right now, ask the API: the plan page's
+ * `plans`, or the public `GET /v1/plans`.
  */
 import { z } from "zod";
 
@@ -27,6 +30,7 @@ export interface PlanDefinition {
   name: string;
   /** One line for the plan card. */
   summary: string;
+  /** The default: what the plan includes until the operator changes it (D62). Not what gating reads. */
   modules: readonly ModuleKey[];
   /** Soft limits (D36): shown in the dashboard, not enforced by Clerk. */
   seats: number;
@@ -101,9 +105,31 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
  */
 export const LIVE_MODULES: readonly ModuleKey[] = ["analytics", "enquiries", "content"];
 
-/** The cheapest paid plan that includes `module`. */
+/** The cheapest paid plan whose default modules include `module`. Prefer `cheapestPlanIn` with the API's live plans. */
 export function cheapestPlanWith(module: ModuleKey): PaidPlanId | undefined {
   return PAID_PLAN_IDS.find((id) => PLANS[id].modules.includes(module));
+}
+
+/** `modules` in the one order every list uses, without repeats. */
+export function sortModules(modules: readonly ModuleKey[]): ModuleKey[] {
+  return MODULE_KEYS.filter((m) => modules.includes(m));
+}
+
+const sameModules = (a: readonly ModuleKey[], b: readonly ModuleKey[]) => sortModules(a).join() === sortModules(b).join();
+
+/** "Website analytics" -> "website analytics", but "AI drafts" stays as it is. */
+const midSentence = (label: string) => (/^[A-Z][a-z]/.test(label) ? label[0]!.toLowerCase() + label.slice(1) : label);
+
+/**
+ * One line for a plan card. The hand-written summary while the plan includes its default modules; once the
+ * operator has changed them (D62) the line is built from the modules, so it never promises the wrong thing.
+ */
+export function planSummary(id: PlanId, modules: readonly ModuleKey[]): string {
+  if (id === "managed" || sameModules(modules, PLANS[id].modules)) return PLANS[id].summary;
+  const labels = sortModules(modules).map((m, i) => (i === 0 ? MODULE_LABELS[m] : midSentence(MODULE_LABELS[m])));
+  if (labels.length === 0) return "No features are included yet.";
+  if (labels.length === 1) return `${labels[0]}.`;
+  return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}.`;
 }
 
 export function planForLookupKey(lookupKey: string | null | undefined): PaidPlanId | undefined {
@@ -153,6 +179,24 @@ export const BillingPlan = z.object({
   available: z.boolean(),
 });
 export type BillingPlan = z.infer<typeof BillingPlan>;
+
+/** The cheapest plan a business can buy that includes `module`, from the API's live plans (cheapest first). */
+export function cheapestPlanIn(plans: readonly BillingPlan[], module: ModuleKey): BillingPlan | undefined {
+  return plans.find((p) => p.id !== "free" && p.modules.includes(module));
+}
+
+/**
+ * GET /v1/plans: public, no sign-in, cached for a few minutes. What each plan includes right now (D62), for pages
+ * that list plans outside the dashboard (the marketing site reads it when it builds). No tenant data.
+ */
+export const PublicPlans = z.object({
+  /** Free and the paid plans, cheapest first. */
+  plans: z.array(BillingPlan),
+  gst: z.boolean(),
+  /** Modules that are built. The rest are shown as "coming soon". */
+  liveModules: z.array(ModuleKey),
+});
+export type PublicPlans = z.infer<typeof PublicPlans>;
 
 /** GET /v1/dashboard/billing */
 export const BillingOverview = z.object({

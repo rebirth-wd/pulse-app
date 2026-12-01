@@ -251,6 +251,27 @@ export const billingEvents = pgTable("billing_events", {
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Which modules each plan includes (D62). One row per plan the operator has saved; a plan with no row uses the
+ * defaults in `pulse_plan_default_modules()` (the same map as PLANS in @rebirth-wd/shared). Not tenant-owned:
+ * RLS on with no policy and no grants. Read through `pulse_plan_modules()`, written only by the audited
+ * `pulse_op_set_plan_features` and `pulse_op_reset_plan_features` (migration 0022).
+ */
+export const planFeatures = pgTable(
+  "plan_features",
+  {
+    planId: text("plan_id", { enum: PLAN_IDS }).primaryKey(),
+    modules: text("modules").array().notNull(),
+    /** Clerk user id of the operator who saved it. Null for the seeded rows. */
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("plan_features_plan_check", sql`${t.planId} in ('free','leads','site','pro','managed')`),
+    check("plan_features_modules_check", sql`${t.modules} <@ ARRAY['analytics','enquiries','content','ai']`),
+  ],
+);
+
 // ---------- Phase 1 prototype: per-client settings and feature tables ----------
 
 /**
@@ -545,6 +566,7 @@ export const schema = {
   subscriptions,
   entitlementOverrides,
   billingEvents,
+  planFeatures,
   tenantSettings,
   replyDrafts,
   enquiryAttribution,

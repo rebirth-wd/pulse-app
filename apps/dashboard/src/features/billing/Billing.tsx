@@ -92,7 +92,8 @@ export function Billing() {
         <h2 id="current-plan" className="pulse-billing__name">
           {current.name}
         </h2>
-        <p>{current.summary}</p>
+        {/* The line for what the plan includes now (D62); Managed is not in the list and keeps its own. */}
+        <p>{o.plans.find((p) => p.id === e.plan)?.summary ?? current.summary}</p>
         <StatusNote o={o} />
         <ul className="pulse-billing__modules">
           {e.modules.map((m) => (
