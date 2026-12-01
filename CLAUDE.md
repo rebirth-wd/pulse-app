@@ -47,7 +47,7 @@ Finish everything that does not depend on it, and put the rest under "Needs Alex
 - `apps/api/src/modules/support/`: `POST /dashboard/support/reports` (any signed-in member of a linked business; tenant and user from the token), `GET /operator/problem-reports`, `POST /operator/problem-reports/:id/resolve`. Contract in `packages/shared/src/support.ts`, wrappers in `packages/db/src/support.ts`.
 - The app role has no grant on `problem_reports`. Only the SECURITY DEFINER functions in migration `0019` touch it; `pulse_report_problem` caps a business at 10 reports in 24 hours.
 - SPA: `features/support/ReportProblem.tsx` (button in the app bar, every plan) and `ProblemReports.tsx` (operator console). Not in `features/registry.ts`: it is not a page and no plan gates it.
-- Nothing is emailed. When a contact email exists, add the alert as a queue job; do not send from the request.
+- A stored report is then emailed to `SUPPORT_EMAIL` by the `email.problem_report` queue job (D59); empty var = no email. Never send from the request.
 
 ## Layout
 
@@ -129,7 +129,7 @@ Rules for one module live in `.claude/rules/<name>.md`. Each loads by itself whe
 - Errors: let them reach `app.onError`, the cron runner or the queue runner; those log and report to Sentry (`src/lib/report.ts`, D49). For a failure you catch on purpose but a person must still hear about, call `reportError`. Never put request data, a tenant's data or a vendor's reply in the tags.
 - Feature pause (D47): no new feature modules until one real client uses the enquiry tracker. Fix, verify and document what exists.
 - Queues: email jobs, plus small background jobs caused by an enquiry or the cron (`enquiry.created`, `email.monthly_report`, `sms.send`; prototype decision P7 widens D10). Never queue page views. Job shapes live in `src/lib/jobs.ts`; a module handles them through `queues` in its `PulseModule`.
-- Email: `EMAIL_MODE` var. `sandbox` (now, D17) sends business mail only; `live` once a Pulse sending domain is verified in Resend; `off` in tests and E2E.
+- Email: `EMAIL_MODE` var. `live` (now, D59): everything sends from `no-reply@rebirthwebdesign.com.au`, verified in Resend. `sandbox` sends business mail only (D17); `off` in tests and E2E. Pulse's own contact address is `info@rebirthwebdesign.com.au` (`SUPPORT_EMAIL` in the API, `VITE_SUPPORT_EMAIL` in the dashboard build).
 - Per-module rules go in `.claude/rules/<module>.md` with a `paths` list (see "Module rules"). Never in a subdirectory CLAUDE.md (they do not load in cloud threads).
 
 ## Dashboard (D7, D25-D27)

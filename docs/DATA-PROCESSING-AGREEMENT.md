@@ -9,7 +9,7 @@ privacy policy. If these terms and the terms of service disagree about personal 
 
 ## 1. Who is who
 
-- **We, us, Pulse:** Rebirth Web Design, Bundaberg, Queensland. ABN **[FILL]**. Contact: **[FILL: contact email]**.
+- **We, us, Pulse:** Rebirth Web Design, Bundaberg, Queensland. ABN **[FILL]**. Contact: info@rebirthwebdesign.com.au.
 - **You, the business:** the business that holds the Pulse account.
 - **Your customers:** people who send an enquiry through your website, or whose details you put into Pulse.
 - **Customer information:** personal information about your customers that Pulse holds for you.

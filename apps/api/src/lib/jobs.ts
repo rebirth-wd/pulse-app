@@ -17,6 +17,8 @@ export type Job =
   | { type: "enquiry.created"; tenantId: string; enquiryId: string; features: FeatureKey[]; trackingConsent: boolean | null }
   /** `scheduled`: last calendar month, once. `manual`: the operator's "send now", this month so far. */
   | { type: "email.monthly_report"; tenantId: string; period: string; kind: "scheduled" | "manual" }
-  | { type: "sms.send"; tenantId: string; messageId: string };
+  | { type: "sms.send"; tenantId: string; messageId: string }
+  /** A business sent a problem report (D57, D59). Tells the Pulse support address; sent only when SUPPORT_EMAIL is set. */
+  | { type: "email.problem_report"; tenantId: string; page: string; message: string };
 
 export type JobType = Job["type"];

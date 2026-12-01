@@ -4,6 +4,8 @@ import { useExtraClients } from "../../lib/api";
 import { useLocation } from "../../lib/router";
 import { useToast } from "../../lib/toast";
 
+const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL;
+
 /**
  * "Report a problem" (D57): a button in the app bar that opens a short form. The report goes to the operator
  * console with the page the person was on. A support channel for every signed-in business, on every plan.
@@ -72,6 +74,11 @@ export function ReportProblem() {
             <p id={`${fieldId}-hint`} className="ds-hint">
               Say what you were doing and what happened. We see which page you were on. Please don't include your customers' details.
             </p>
+            {SUPPORT_EMAIL ? (
+              <p className="ds-hint">
+                Prefer email? Write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+              </p>
+            ) : null}
             {error ? (
               <p id={`${fieldId}-error`} className="ds-error" role="alert">
                 {error}
