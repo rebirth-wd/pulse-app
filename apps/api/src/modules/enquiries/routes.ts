@@ -1,11 +1,11 @@
-import { EnquiryCreate, fieldErrors, type EnquiryCreated, type ModuleLocked } from "@rebirth-wd/shared";
+import { EnquiryCreate, fieldErrors, MIN_FILL_MS, type EnquiryCreated, type ModuleLocked } from "@rebirth-wd/shared";
 import { loadSite } from "../../lib/site";
 import { corsHeaders, originAllowed } from "../../lib/origin";
 import { withinLimit } from "../../lib/rate-limit";
 import { reportError } from "../../lib/report";
 import { verifyTurnstile } from "../../lib/turnstile";
 import type { PulseModule } from "../../types";
-import { createEnquiry, UnknownProjectError } from "./service";
+import { createEnquiry, createSalesPitch, MissingAnswersError, UnknownProjectError } from "./service";
 
 const MAX_BODY = 64 * 1024;
 
@@ -57,8 +57,9 @@ export const enquiries: PulseModule = {
       // Plan without the enquiry tracker (D33). The widget then offers the site's own form (D6).
       if (!site.modules.includes("enquiries")) return c.json<ModuleLocked>({ error: "module_locked", module: "enquiries" }, 402, cors);
 
-      // Honeypot: look successful to the bot, store nothing.
-      if (input.company_website) return c.json<EnquiryCreated>({ id: crypto.randomUUID(), estimate: null }, 201, cors);
+      // Honeypot, or sent faster than a person can fill it in (D63): look successful to the bot, store nothing.
+      // A sender that gives no time (the site's own no-JavaScript form) is not judged on it.
+      if (input.company_website || (input.elapsedMs !== undefined && input.elapsedMs < MIN_FILL_MS)) return c.json<EnquiryCreated>({ id: crypto.randomUUID(), estimate: null }, 201, cors);
 
       if (site.config.turnstileSiteKey) {
         const secret = c.env.TURNSTILE_SECRET_KEY;
@@ -70,10 +71,22 @@ export const enquiries: PulseModule = {
         if (!ok) return c.json({ error: "challenge_failed" }, 403, cors);
       }
 
+      // A sales pitch is stored and nothing else happens: no alert, no reply to the sender, no feature jobs.
+      if (input.kind === "sales") {
+        try {
+          const pitch = await createSalesPitch(client, site, input);
+          return c.json<EnquiryCreated>({ id: pitch.id, estimate: null }, 201, cors);
+        } catch (err) {
+          if (err instanceof MissingAnswersError) return c.json({ error: "validation", fields: err.fields }, 422, cors);
+          throw err;
+        }
+      }
+
       let row;
       try {
         row = await createEnquiry(client, site, input);
       } catch (err) {
+        if (err instanceof MissingAnswersError) return c.json({ error: "validation", fields: err.fields }, 422, cors);
         if (err instanceof UnknownProjectError) return c.json({ error: "validation", fields: { project: "Choose the type of project." } }, 422, cors);
         throw err;
       }

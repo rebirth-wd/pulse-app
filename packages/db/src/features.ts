@@ -3,7 +3,7 @@
  * reports, the consent log and SMS. Tenant-owned data is only reached through `inTenant()` (these are spread
  * into `tenantRepos`); every query also filters `tenant_id` explicitly (D2).
  */
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import type { Db, PgClient } from "./client";
 import { OperatorError } from "./operator";
 import type { FEATURE_KEYS, REPLY_DRAFT_STATUSES, SMS_STATUSES } from "./schema";
@@ -64,7 +64,7 @@ export function featureRepos(db: Db, tenantId: string) {
         oldest: sql<Date | null>`min(${enquiries.createdAt}) filter (where ${enquiries.status} = 'new')`,
       })
       .from(enquiries)
-      .where(and(eq(enquiries.tenantId, tenantId), gte(enquiries.createdAt, from), lt(enquiries.createdAt, to)));
+      .where(and(eq(enquiries.tenantId, tenantId), ne(enquiries.status, "sales"), gte(enquiries.createdAt, from), lt(enquiries.createdAt, to)));
     const avg = num(row?.avg);
     const median = num(row?.median);
     return {
@@ -90,7 +90,7 @@ export function featureRepos(db: Db, tenantId: string) {
       })
       .from(enquiries)
       .leftJoin(enquiryAttribution, and(eq(enquiryAttribution.tenantId, enquiries.tenantId), eq(enquiryAttribution.enquiryId, enquiries.id)))
-      .where(and(eq(enquiries.tenantId, tenantId), gte(enquiries.createdAt, from), lt(enquiries.createdAt, to)))
+      .where(and(eq(enquiries.tenantId, tenantId), ne(enquiries.status, "sales"), gte(enquiries.createdAt, from), lt(enquiries.createdAt, to)))
       .groupBy(src, med)
       .orderBy(sql`count(*) desc`, src);
     return rows.map((r) => ({ source: r.source, medium: r.medium, enquiries: r.enquiries, won: r.won, wonValue: Number(r.wonValue) }));
@@ -183,7 +183,7 @@ export function featureRepos(db: Db, tenantId: string) {
             wonValue: sql<string>`coalesce(sum(${enquiries.value}) filter (where ${enquiries.status} = 'won'), 0)`,
           })
           .from(enquiries)
-          .where(and(eq(enquiries.tenantId, tenantId), gte(enquiries.createdAt, from), lt(enquiries.createdAt, to)));
+          .where(and(eq(enquiries.tenantId, tenantId), ne(enquiries.status, "sales"), gte(enquiries.createdAt, from), lt(enquiries.createdAt, to)));
         return {
           enquiries: row?.total ?? 0,
           won: row?.won ?? 0,

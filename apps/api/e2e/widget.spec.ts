@@ -36,6 +36,12 @@ async function targetsAtLeast24px(scope: Locator) {
   expect(small).toEqual([]);
 }
 
+/**
+ * Playwright fills the form in about a second. The API treats anything sent under 3 seconds after the form
+ * appeared as a script and stores nothing (D63), so a test that expects a stored enquiry waits as a person would.
+ */
+const takeAPersonsTime = (page: Page) => page.waitForTimeout(3200);
+
 test.beforeEach(async ({ page }) => {
   await db("DELETE FROM enquiries");
   await page.goto("/blank.html"); // same origin, no widget script: start each test with empty storage
@@ -83,6 +89,7 @@ test("upgrades the fallback form, then a keyboard-only visitor gets a price rang
   await widget(page).getByLabel(/Phone/).fill("0400 000 000");
   await widget(page).getByRole("checkbox").check();
   await expect(widget(page).getByRole("link", { name: "Read our privacy policy" })).toHaveAttribute("href", `${HOST}/privacy/`);
+  await takeAPersonsTime(page);
   await widget(page).getByRole("button", { name: "Send my enquiry" }).click();
 
   await expect(heading(page)).toHaveText("Thanks, we have your enquiry");
@@ -96,6 +103,80 @@ test("upgrades the fallback form, then a keyboard-only visitor gets a price rang
   expect(rows[0]).toMatchObject({ project: "bathroom", budget: "$30k to $50k", timing: null, suburb: "Paddington", name: "Sam Lead" });
   expect(rows[0]!.consent_text).toMatch(/^I agree to Calder \+ Vale/);
   expect(rows[0]!.journey.pages.map((p) => p.path)).toEqual(["/about.html", "/index.html"]);
+});
+
+test("someone selling to the business takes the sales door: it is filed as a sales pitch, not a lead (D63)", async ({ page }) => {
+  await page.goto("/about.html");
+  await page.goto("/index.html");
+  await expect(heading(page)).toHaveText("What's the project?");
+  const door = widget(page).getByRole("button", { name: "Not a customer? I'm offering a product or service" });
+  // Keyboard: the door is the last stop of the first question.
+  await door.focus();
+  await page.keyboard.press("Enter");
+  await expect(heading(page)).toHaveText("What are you offering?");
+  await expect(heading(page)).toBeFocused();
+  await expect(widget(page).getByText("2 of 2")).toBeVisible();
+  await expect(widget(page).getByLabel(/Phone/)).toHaveCount(0);
+  await expect(widget(page).locator(".estimate")).toHaveCount(0);
+  await expect(widget(page).getByText(/Sales messages go to a separate list/)).toBeVisible();
+  await axe(page);
+  await targetsAtLeast24px(widget(page));
+
+  await widget(page).getByLabel(/Your name/).fill("Wes Webdesign");
+  await widget(page).getByLabel(/Email/).fill("wes@agency.example");
+  await widget(page).getByRole("checkbox").check();
+  await widget(page).getByRole("button", { name: "Send my message" }).click();
+  await expect(widget(page).getByText("Tell us what you are offering.")).toBeVisible();
+  await expect(widget(page).getByLabel(/Your message/)).toBeFocused();
+  await axe(page);
+  await widget(page).getByLabel(/Your message/).fill("We can redesign your website for half the price.");
+  await takeAPersonsTime(page);
+  await widget(page).getByRole("button", { name: "Send my message" }).click();
+  await expect(heading(page)).toHaveText("Thanks, your message is filed");
+  await expect(widget(page).getByText(/sales list, apart from customer enquiries/)).toBeVisible();
+  await axe(page);
+
+  const rows = await db("SELECT status, project, project_label, budget, name, message, journey, business_notified_at, lead_confirmed_at FROM enquiries");
+  expect(rows).toEqual([
+    {
+      status: "sales",
+      project: "sales-pitch",
+      project_label: "Sales pitch",
+      budget: null,
+      name: "Wes Webdesign",
+      message: "We can redesign your website for half the price.",
+      journey: { page: "/index.html", pages: [] },
+      business_notified_at: null,
+      lead_confirmed_at: null,
+    },
+  ]);
+});
+
+test("a form filled in faster than a person can is thanked and thrown away (D63)", async ({ page }) => {
+  await page.goto("/index.html");
+  await expect(heading(page)).toHaveText("What's the project?");
+  // The widget itself, driven at machine speed: it says thanks, and nothing is stored.
+  await widget(page).getByRole("button", { name: "Kitchen" }).click();
+  await widget(page).getByRole("button", { name: "Skip this question" }).click();
+  await widget(page).getByRole("button", { name: "Skip this question" }).click();
+  await widget(page).getByRole("button", { name: "Next" }).click();
+  await widget(page).getByLabel(/Your name/).fill("Quick Script");
+  await widget(page).getByLabel(/Email/).fill("quick@spam.example");
+  await widget(page).getByRole("checkbox").check();
+  await widget(page).getByRole("button", { name: "Send my enquiry" }).click();
+  await expect(heading(page)).toHaveText("Thanks, we have your enquiry");
+  expect(await db("SELECT 1 FROM enquiries")).toHaveLength(0);
+  // What a script does: post the widget's own request the instant the form appears.
+  const sent = await page.evaluate(async (api) => {
+    const res = await fetch(`${api}/v1/enquiries`, {
+      method: "POST",
+      headers: { "content-type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ siteKey: document.querySelector("pulse-enquiry")!.getAttribute("site-key"), project: "kitchen", name: "Bot", email: "bot@spam.example", consent: true, elapsedMs: 400 }),
+    });
+    return res.status;
+  }, API);
+  expect(sent).toBe(201);
+  expect(await db("SELECT 1 FROM enquiries")).toHaveLength(0);
 });
 
 test("answers survive a reload and the ?project= link preselects a project", async ({ page }) => {

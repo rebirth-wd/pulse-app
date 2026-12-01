@@ -194,6 +194,75 @@ test("views filter by status and the URL is shareable", async ({ page }) => {
   await expect(page.getByText("No wins yet. They're coming.")).toBeVisible();
 });
 
+test("sales pitches have their own view, stay out of the leads and tiles, and can be moved either way (D63)", async ({ page }) => {
+  const { site } = await ids();
+  await db(
+    `INSERT INTO enquiries (tenant_id, site_id, status, project, project_label, name, email, message, consent_text, consented_at, created_at)
+     VALUES ($1,$2,'sales','sales-pitch','Sales pitch','Wes Webdesign','wes@agency.example','We can redesign your website.','I agree.',now(),now() - interval '40 hours')`,
+    [site.tenant_id, site.site_id],
+  );
+  await signIn(page);
+  await page.goto(DASHBOARD);
+  // Not a lead: not in To do, not "new", not "waiting over 24 h" although it is 40 hours old.
+  await expect(page.locator(".ds-lead")).toHaveCount(3);
+  await expect(page.getByText("Wes Webdesign")).toHaveCount(0);
+  await expect(page.locator(".ds-kpi").nth(0)).toContainText("2New leads");
+  await expect(page.locator(".ds-kpi").nth(1)).toContainText("1Waiting over 24 h");
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await expect(page.locator(".ds-lead")).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Sales pitches", exact: true }).click();
+  await expect(page).toHaveURL(/view=sales/);
+  await expect(page.locator(".ds-lead")).toHaveCount(1);
+  await expect(page.getByRole("list", { name: "Sales pitches" })).toBeVisible();
+  await expect(card(page, "Wes Webdesign").locator(".ds-badge")).toHaveText("Sales pitch");
+  await expect(card(page, "Wes Webdesign").locator(".ds-lead__meta").first()).toHaveText("Sales pitch");
+  await expect(card(page, "Wes Webdesign").getByText("Waiting over 24 h")).toHaveCount(0);
+  await axe(page);
+  await noSideScroll(page);
+
+  // He was a customer after all: back to the leads as New.
+  await card(page, "Wes Webdesign").getByRole("button", { name: "It's a customer Wes Webdesign" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Wes Webdesign marked as new" })).toBeVisible();
+  await expect(page.getByText("No sales pitches. People selling to you land here, not in your leads.")).toBeVisible();
+
+  // And a lead that turns out to be a pitch goes the other way, without counting as a reply.
+  await page.getByRole("button", { name: "To do", exact: true }).click();
+  await expect(page.locator(".ds-lead")).toHaveCount(4);
+  await card(page, "Priya Patel").getByRole("button", { name: "Sales pitch Priya Patel" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Priya Patel moved to sales pitches" })).toBeVisible();
+  await expect(page.locator(".ds-lead")).toHaveCount(3);
+  expect(await db("SELECT status, contacted_at FROM enquiries WHERE id = $1", [leads.priya])).toEqual([{ status: "sales", contacted_at: null }]);
+});
+
+test("settings: an admin makes questions compulsory and can shut the sales door (D63)", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${DASHBOARD}/settings`);
+  const group = page.getByRole("group", { name: "Questions a customer must answer" });
+  await expect(group.getByRole("checkbox")).toHaveCount(4);
+  await expect(group.getByRole("checkbox", { name: "Budget" })).not.toBeChecked();
+  const door = page.getByRole("checkbox", { name: "Give people who are selling to you their own door" });
+  await expect(door).toBeChecked(); // on unless the business shuts it
+  await group.getByRole("checkbox", { name: "Budget" }).check();
+  await group.getByRole("checkbox", { name: "Phone number" }).check();
+  await door.uncheck();
+  await axe(page);
+  await noSideScroll(page);
+  await page.getByRole("button", { name: "Save form" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Form saved" })).toBeVisible();
+  const saved = async () =>
+    (await db<{ form_config: { required?: string[]; salesGate?: boolean } }>("SELECT form_config FROM sites WHERE id = (SELECT site_id FROM site_keys WHERE key = $1)", [SITE_KEY]))[0]!.form_config;
+  expect(await saved()).toMatchObject({ required: ["budget", "phone"], salesGate: false });
+  // Put it back for the widget suite.
+  await page.reload();
+  await group.getByRole("checkbox", { name: "Budget" }).uncheck();
+  await group.getByRole("checkbox", { name: "Phone number" }).uncheck();
+  await door.check();
+  await page.getByRole("button", { name: "Save form" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Form saved" })).toBeVisible();
+  expect(await saved()).toMatchObject({ required: [], salesGate: true });
+});
+
 test("lead detail: journey and consent, set a value, add a note, close back to the list", async ({ page }) => {
   await signIn(page);
   await page.goto(DASHBOARD);

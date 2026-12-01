@@ -7,12 +7,16 @@ export const STATUS_LABEL: Record<EnquiryStatus, string> = {
   quoted: "Quoted",
   won: "Won",
   lost: "Lost",
+  sales: "Sales pitch",
 };
+
+/** A sales pitch is shown as quietly as a lost lead: it reuses that badge, so the design system is unchanged. */
+const BADGE: Partial<Record<EnquiryStatus, string>> = { sales: "lost" };
 
 export function StatusBadge({ lead }: { lead: Pick<DashboardEnquiry, "status" | "overdue"> }) {
   return (
     <>
-      <span className={`ds-badge ds-badge--${lead.status}`}>{STATUS_LABEL[lead.status]}</span>
+      <span className={`ds-badge ds-badge--${BADGE[lead.status] ?? lead.status}`}>{STATUS_LABEL[lead.status]}</span>
       {lead.overdue ? <span className="ds-badge ds-badge--overdue">Waiting over 24 h</span> : null}
     </>
   );
@@ -65,9 +69,17 @@ export function LeadCard({ lead, selected, busy, onSelect, onOpen, onStatus }: P
             Email<span className="ds-visually-hidden"> {lead.name}</span>
           </a>
         )}
-        {action("contacted", "Contacted", "C")}
-        {action("quoted", "Quoted", "Q")}
-        {action("won", "Won", "W")}
+        {lead.status === "sales" ? (
+          // Someone who came through the sales door but is a customer after all.
+          action("new", "It's a customer", "N")
+        ) : (
+          <>
+            {action("contacted", "Contacted", "C")}
+            {action("quoted", "Quoted", "Q")}
+            {action("won", "Won", "W")}
+            {action("sales", "Sales pitch", "S")}
+          </>
+        )}
       </div>
     </li>
   );

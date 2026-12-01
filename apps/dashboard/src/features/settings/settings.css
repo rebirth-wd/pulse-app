@@ -49,3 +49,4 @@
 
 .pulse-chips { display: grid; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
 .pulse-chips li { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); align-items: center; justify-content: space-between; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-color-surface-alt); }
+.pulse-settings__checks { display: grid; gap: var(--ds-space-3); }

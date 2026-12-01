@@ -17,7 +17,7 @@ import { withTenant } from "./with-tenant";
 export type TenantRow = typeof tenants.$inferSelect;
 export type SiteRow = typeof sites.$inferSelect;
 export type EnquiryRow = typeof enquiries.$inferSelect;
-export type NewEnquiry = Omit<typeof enquiries.$inferInsert, "id" | "tenantId" | "status" | "createdAt">;
+export type NewEnquiry = Omit<typeof enquiries.$inferInsert, "id" | "tenantId" | "createdAt">;
 export type EnquiryNoteRow = typeof enquiryNotes.$inferSelect;
 export type EnquiryStatusValue = (typeof ENQUIRY_STATUSES)[number];
 export type SiteWithKeys = SiteRow & { keys: string[] };
@@ -143,7 +143,8 @@ export function tenantRepos(db: Db, tenantId: string) {
         const set: Record<string, unknown> = {};
         if (patch.status) {
           set.status = patch.status;
-          if (patch.status !== "new") set.contactedAt = sql`coalesce(${enquiries.contactedAt}, now())`;
+          // A sales pitch was not answered: marking one must not count as a reply.
+          if (patch.status !== "new" && patch.status !== "sales") set.contactedAt = sql`coalesce(${enquiries.contactedAt}, now())`;
         }
         if (patch.value !== undefined) set.value = patch.value;
         if (Object.keys(set).length === 0) return this.get(id);
