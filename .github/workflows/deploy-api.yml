@@ -138,12 +138,24 @@ jobs:
           # Stripe, test mode only (D34). The webhook signing secret is shown once, when the endpoint is made,
           # so the endpoint is re-made whenever the Worker does not hold that secret. Never fails the deploy.
           rm -f stripe-sync.json
+          # A key pasted with spaces, a line break or quotes around it still counts: only the key itself is used.
+          key="$(printf '%s' "${STRIPE_SECRET_KEY:-}" | tr -d '[:space:]"'"'"'')"
+          if [ -n "$key" ]; then echo "::add-mask::$key"; fi
+          export STRIPE_SECRET_KEY="$key"
           if [[ "${STRIPE_SECRET_KEY:-}" =~ ^(sk|rk)_test_ ]]; then
             flags=""
             echo "$existing" | grep -q '"STRIPE_WEBHOOK_SECRET"' || flags="--recreate-webhook"
             node scripts/stripe-sync.mjs --out stripe-sync.json $flags || { rm -f stripe-sync.json; echo "::warning::Stripe sync failed; Stripe secrets left as they were"; }
           elif [ -n "${STRIPE_SECRET_KEY:-}" ]; then
-            echo "::notice::STRIPE_SECRET_KEY is not a test-mode key. Stripe setup skipped: live mode is set up by hand."
+            # Says which kind of value it is, never any of the value itself.
+            case "$STRIPE_SECRET_KEY" in
+              sk_live_*|rk_live_*) kind="a LIVE secret key" ;;
+              pk_test_*|pk_live_*) kind="a publishable key (starts pk_); the Secret key (starts sk_test_) is needed" ;;
+              whsec_*) kind="a webhook signing secret (starts whsec_); the Secret key (starts sk_test_) is needed" ;;
+              *) kind="not a Stripe key this workflow knows (${#STRIPE_SECRET_KEY} characters)" ;;
+            esac
+            echo "::warning::STRIPE_SECRET_KEY is $kind. Stripe setup skipped: only a test-mode key (sk_test_ or rk_test_) is used here; live mode is set up by hand."
+            unset STRIPE_SECRET_KEY
           fi
           node -e '
             let have = null;
