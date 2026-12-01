@@ -92,6 +92,13 @@ export interface Bindings {
   AI_VISION?: "on" | "off";
   /** Optional spend brake: the most drafts any one business may make per day, below its plan's allowance. */
   AI_MAX_PER_DAY?: string;
+  // ----- On-call approve link (D59) -----
+  /** `owner/name` of the repository whose on-call workflow the approve link starts. */
+  ONCALL_REPO?: string;
+  /** Secret: a fine-grained GitHub token for that repository only (Actions: read and write). Unset = the link page explains how to approve on GitHub. */
+  ONCALL_GITHUB_TOKEN?: string;
+  /** Bounds guessing at approve links: per visitor address. */
+  ONCALL_LIMITER?: RateLimit;
 }
 
 /** Per-request services, swappable in tests. */
