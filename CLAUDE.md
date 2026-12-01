@@ -41,6 +41,7 @@ Finish everything that does not depend on it, and put the rest under "Needs Alex
 - `.github/workflows/uptime.yml` runs `scripts/uptime.sh` every 30 minutes and opens an issue when a live address is down. Add a line there for every new live address; never add one that opens the database.
 - `docs/RUNBOOKS.md`: outage, rollback, data breach, privacy request, secrets, security reports. Keep its secrets table in step when a workflow gains a secret.
 - `SECURITY.md` and `apps/dashboard/public/.well-known/security.txt` tell researchers where to report.
+- On-call agent (D60): `.github/workflows/oncall.yml` runs `apps/oncall` when the uptime check, a release, the backup, the security checks or CI fail on `main`. It alerts on an issue labelled `oncall` and runs a fix (roll back, re-run or re-release the API or dashboard) only after the owner replies `approve` or uses the emailed link (`apps/api/src/modules/oncall`). How it behaves and its switches: `docs/ONCALL.md`. Rules: `.claude/rules/oncall.md`. A new scheduled or release workflow that should raise an alert is added to both `oncall.yml` and `WATCHED` in `apps/oncall/src/config.ts`.
 
 ## Report a problem (D57)
 
@@ -57,6 +58,7 @@ apps/
     src/modules/<name>/   routes.ts  service.ts  schema.ts  jobs.ts  *.test.ts
     src/registry.ts       the only place modules register routes, queue handlers and cron jobs
   dashboard/    Vite + React SPA, Clerk, Workers static assets
+  oncall/       internal: the on-call agent, run by GitHub Actions (never deployed to a Worker)
 packages/
   shared/         @rebirth-wd/shared (published): types, Zod schemas, API client. The API contract.
   widget/         @rebirth-wd/pulse-widget (published + CDN build served by the API Worker)
@@ -117,6 +119,7 @@ Rules for one module live in `.claude/rules/<name>.md`. Each loads by itself whe
 | `.claude/rules/analytics.md` | Website analytics: providers, stored days, error codes |
 | `.claude/rules/content.md` | Site content: kinds, public reads, uploads, Markdown bodies |
 | `.claude/rules/ai.md` | AI: the one model client, how to switch it on, what a draft may and may not do |
+| `.claude/rules/oncall.md` | On-call agent: what it may run, who may approve, the public-repository rules |
 | `.claude/rules/per-client-features.md` | Per-client features (instant response, consent banner, attribution, SMS): toggles, off means off, per-client Resend key |
 
 ## Feature modules

@@ -1,0 +1,83 @@
+name: On-call
+# The on-call agent (D60, docs/ONCALL.md). Wakes when a watched workflow fails on main, works out what is wrong
+# from the runbooks' rules, alerts the owner on a GitHub issue (and by email), and runs a fix only after the
+# owner approves it: by replying "approve" on the issue, or with the link in the alert email.
+# It runs here, not in a Worker, so it still works when the API is down, and costs nothing.
+#
+# Switches (Settings > Secrets and variables > Actions > Variables), all optional:
+#   ONCALL_MODE            on (default) | alert (never runs anything) | off
+#   ONCALL_AI              on = Claude writes the assessment. Also needs the secret ANTHROPIC_API_KEY. Costs money.
+#   ONCALL_AI_MAX_PER_MONTH  most model calls in a calendar month (default 100, about 30 US cents at the very most)
+#   ONCALL_EMAIL_TO / ONCALL_EMAIL_FROM  where alert emails go and come from
+#   ONCALL_APPROVERS       GitHub logins who may approve (default: the repository owner)
+on:
+  workflow_run:
+    # Issues opened by another workflow do not start workflows, so the agent listens to the runs themselves.
+    workflows: [Uptime, Deploy API, Deploy dashboard, Database backup, Security, CI]
+    types: [completed]
+    branches: [main]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      event:
+        description: "drill = a harmless test alert. approve is sent by the emailed link."
+        type: choice
+        options: [drill, approve]
+        default: drill
+      comment_id:
+        description: "approve only: id of the alert comment"
+        required: false
+      option:
+        description: "approve only: option number"
+        required: false
+concurrency:
+  # One at a time per incident, never cancelled half-way through a fix.
+  group: oncall-${{ github.event.issue.number || github.event.workflow_run.name || inputs.comment_id || 'manual' }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+  issues: write # the alert, the log of what was done
+  actions: write # re-run a failed release, start a release
+jobs:
+  agent:
+    # Cheap filter, so a comment on any other issue or pull request starts nothing. The agent checks again itself.
+    if: >-
+      vars.ONCALL_MODE != 'off' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'success') && github.event.workflow_run.event != 'pull_request') ||
+        (github.event_name == 'issue_comment' && !github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'oncall') && github.event.comment.user.type != 'Bot')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Always the code on main, whatever started the run. Nothing from a comment or a run is ever executed.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The model's client library is the only package the agent uses, and only when the model is on.
+      - uses: pnpm/action-setup@v4
+        if: vars.ONCALL_AI == 'on'
+      - name: Install the model client
+        if: vars.ONCALL_AI == 'on'
+        run: pnpm install --filter @rebirth-wd/oncall --prod --frozen-lockfile --ignore-scripts
+      - name: On-call agent
+        run: node apps/oncall/src/cli.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ONCALL_MODE: ${{ vars.ONCALL_MODE }}
+          ONCALL_NOTIFY: ${{ vars.ONCALL_NOTIFY }}
+          ONCALL_APPROVERS: ${{ vars.ONCALL_APPROVERS }}
+          ONCALL_APPROVAL_HOURS: ${{ vars.ONCALL_APPROVAL_HOURS }}
+          ONCALL_AI: ${{ vars.ONCALL_AI }}
+          ONCALL_AI_MODEL: ${{ vars.ONCALL_AI_MODEL }}
+          ONCALL_AI_MAX_PER_MONTH: ${{ vars.ONCALL_AI_MAX_PER_MONTH }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ONCALL_EMAIL_TO: ${{ vars.ONCALL_EMAIL_TO || 'info@rebirthwebdesign.com.au' }}
+          ONCALL_EMAIL_FROM: ${{ vars.ONCALL_EMAIL_FROM || 'Pulse on-call <no-reply@rebirthwebdesign.com.au>' }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

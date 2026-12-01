@@ -18,6 +18,7 @@ import { sms } from "./modules/sms/routes";
 import { support } from "./modules/support/routes";
 import { tenantFeaturesModule } from "./modules/tenant-features/routes";
 import { notifications } from "./modules/notifications/routes";
+import { oncall } from "./modules/oncall/routes";
 import { unsubscribe } from "./modules/unsubscribe/routes";
 import { widgetConfig } from "./modules/widget-config/routes";
 import type { PulseModule } from "./types";
@@ -28,4 +29,6 @@ export const modules: PulseModule[] = [health, widgetConfig, enquiries, notifica
   tenantFeaturesModule, instantResponse, attribution, consent, sms,
   // D57: "Report a problem". A support channel, open to every signed-in business.
   support,
+  // D60: the page behind the approve link in an on-call alert email. The agent itself runs in GitHub Actions.
+  oncall,
 ];
