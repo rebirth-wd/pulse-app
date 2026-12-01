@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_PRIVACY_URL?: string;
   /** Pulse's terms of service. Linked from the signup and plan screens when set; no page exists yet. */
   readonly VITE_TERMS_URL?: string;
+  /** Pulse's support address (D59). Shown in the "Report a problem" form when set. */
+  readonly VITE_SUPPORT_EMAIL?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;
