@@ -14,6 +14,8 @@ export interface Bindings {
   /** "off" logs only; "sandbox" sends business-facing mail only (Resend sandbox); "live" sends everything. */
   EMAIL_MODE?: "off" | "sandbox" | "live";
   EMAIL_FROM?: string;
+  /** Pulse's own support address (D59): a new problem report is emailed here. Unset = reports are not emailed. */
+  SUPPORT_EMAIL?: string;
   RESEND_API_KEY?: string;
   /** HMAC key for unsubscribe links. Must stay stable: old links must keep working (Spam Act). */
   UNSUBSCRIBE_SECRET?: string;

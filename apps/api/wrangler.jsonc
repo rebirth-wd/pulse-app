@@ -33,9 +33,12 @@
     "consumers": [{ "queue": "pulse-email", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 5 }]
   },
   "vars": {
-    // "sandbox" until a Pulse sending domain is verified in Resend (D11, D17): business mail only.
-    "EMAIL_MODE": "sandbox",
-    "EMAIL_FROM": "Rebirth Pulse <onboarding@resend.dev>",
+    // D59: "live" since rebirthwebdesign.com.au was verified in Resend (2026-12-01), so lead confirmations send too.
+    // Back to "sandbox" (business mail only) with "Rebirth Pulse <onboarding@resend.dev>" if the domain is ever lost.
+    "EMAIL_MODE": "live",
+    "EMAIL_FROM": "Rebirth Pulse <no-reply@rebirthwebdesign.com.au>",
+    // D59: a new problem report is emailed here. Empty = not emailed (it is still in the operator console).
+    "SUPPORT_EMAIL": "info@rebirthwebdesign.com.au",
     "PUBLIC_API_URL": "https://rebirth-pulse-api.alexharris0079.workers.dev",
     // D25: dashboard auth. Public values: the Clerk instance's publishable key (token issuer + JWKS URL are
     // derived from it) and the dashboard origins accepted for CORS and the token's azp claim.

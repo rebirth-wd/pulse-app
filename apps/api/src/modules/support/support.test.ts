@@ -3,12 +3,13 @@
  * stand-in. Proves: any signed-in member of a linked business can report, the tenant and user come from the token
  * alone, a business cannot read reports, only an operator can list and close them, and the daily cap answers 429.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProblemReportList } from "@rebirth-wd/shared";
 import { createApp } from "../../app";
 import { modules } from "../../registry";
 import { DASHBOARD_ORIGIN, TEST_CLERK_PK, testIssuer, type TokenOpts } from "../../test/clerk";
-import { demoSite, harness, provisionSite, serverUrl, type Harness } from "../../test/harness";
+import { demoSite, fakeFetch, harness, provisionSite, serverUrl, type Harness } from "../../test/harness";
+import { support } from "./routes";
 
 const OPERATOR = "user_operator_alex";
 
@@ -67,6 +68,37 @@ describe.skipIf(!serverUrl)("report a problem API (real Postgres, local Clerk st
       expect((await send(body)).status, JSON.stringify(body).slice(0, 40)).toBe(422);
     }
     expect((await list()).items).toEqual([]);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("queues no email while no support address is set", async () => {
+    expect((await send({ message: "Quiet", page: "/" })).status).toBe(201);
+    expect(h.queue).toEqual([]);
+  });
+
+  it("with a support address, queues one email job and the job sends the report there, escaped", async () => {
+    const env = { ...h.env, SUPPORT_EMAIL: "support@pulse.example" };
+    const res = await app.request(
+      "/v1/dashboard/support/reports",
+      { method: "POST", headers: { origin: DASHBOARD_ORIGIN, authorization: `Bearer ${await issuer.token(MEMBER_A)}`, "content-type": "application/json" }, body: JSON.stringify({ message: "Save <b>fails</b>", page: "/settings", tenantId: B.tenantId }) },
+      env,
+    );
+    expect(res.status).toBe(201);
+    expect(h.queue).toEqual([{ type: "email.problem_report", tenantId: A.tenantId, page: "/settings", message: "Save <b>fails</b>" }]);
+    const f = fakeFetch();
+    vi.stubGlobal("fetch", f.impl);
+    const handler = support.queues!["email.problem_report"]!;
+    await handler(h.queue[0]!, env, h.deps);
+    expect(f.calls).toHaveLength(1);
+    const mail = f.calls[0]!.body as { to: string[]; subject: string; html: string; text: string };
+    expect(mail).toMatchObject({ to: ["support@pulse.example"], subject: "Problem report: Alpha Kitchens" });
+    expect(mail.html).toContain("Save &lt;b&gt;fails&lt;/b&gt;");
+    expect(mail.html).not.toContain("<b>fails");
+    expect(mail.text).toContain("Alpha Kitchens on page /settings");
+    // Without the address the job does nothing (the var was removed after the job was queued).
+    await handler(h.queue[0]!, h.env, h.deps);
+    expect(f.calls).toHaveLength(1);
   });
 
   it("a business cannot list or close reports; only an operator can", async () => {
