@@ -20,6 +20,8 @@ import type {
   OperatorMe,
   OperatorNotifications,
   OperatorOverview,
+  PlanFeatures,
+  PlanFeaturesUpdate,
   TenantCreate,
   TenantCreated,
 } from "./operator";
@@ -240,6 +242,11 @@ export interface OperatorClient {
   /** Set a business's plan by hand (D41). Rejects with 409 `stripe_subscription_active` while Stripe bills it. */
   setPlan(tenantId: string, plan: PlanId): Promise<{ ok: true }>;
   setModule(tenantId: string, module: ModuleKey, mode: ModuleOverrideMode): Promise<{ ok: true }>;
+  /** Which modules each plan includes (D62). */
+  planFeatures(): Promise<PlanFeatures>;
+  /** Saves the plans given; the rest stay as they are. Answers with the grid as it is now. */
+  savePlanFeatures(plans: PlanFeaturesUpdate["plans"]): Promise<PlanFeatures>;
+  resetPlanFeatures(): Promise<PlanFeatures>;
 }
 
 export function createOperatorClient(
@@ -261,6 +268,9 @@ export function createOperatorClient(
     declineRequest: (orgId) => call(`/link-requests/${encodeURIComponent(orgId)}/decline`, { method: "POST", body: {} }),
     setPlan: (id, plan) => call(`${t(id)}/plan`, { method: "PUT", body: { plan } }),
     setModule: (id, module, mode) => call(`${t(id)}/modules/${encodeURIComponent(module)}`, { method: "PUT", body: { mode } }),
+    planFeatures: () => call("/plan-features"),
+    savePlanFeatures: (plans) => call("/plan-features", { method: "PUT", body: { plans } }),
+    resetPlanFeatures: () => call("/plan-features/reset", { method: "POST", body: {} }),
   };
 }
 

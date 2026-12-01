@@ -2,6 +2,7 @@ import { operatorRepo, OperatorError, type OperatorErrorCode, type OperatorRepo 
 import {
   LinkOrgBody,
   ModuleKey,
+  PlanFeaturesUpdate,
   SetModuleBody,
   SetPlanBody,
   SuspendBody,
@@ -14,10 +15,12 @@ import {
   type OperatorOverview,
   type OperatorTenant,
   type OperatorTenantPlan,
+  type PlanFeatures,
   type TenantCreated,
 } from "@rebirth-wd/shared";
 import type { Context } from "hono";
 import type { AppEnv, PulseModule } from "../../types";
+import { dropPlansCache } from "../../lib/plans";
 import { makeSiteKey, STARTER_FORM, starterConsent } from "../../lib/starter";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -216,6 +219,35 @@ export const operator: PulseModule = {
       if (!b.ok) return b.res;
       const r = await repo(c);
       return act(c, () => r.setModule(id, module.data, b.data.mode));
+    });
+
+    // Plan features (D62): which modules each plan includes. The database is the source; gating reads it in the
+    // entitlement query it already runs. Saves and resets are audited in SQL. Prices and Stripe are not touched.
+    const planFeatures = async (r: Repo): Promise<PlanFeatures> => ({
+      plans: (await r.planFeatures()).map((p) => ({ plan: p.plan, modules: p.modules, defaults: p.defaults, businesses: p.businesses }) as PlanFeatures["plans"][number]),
+    });
+
+    app.get("/operator/plan-features", async (c) => c.json<PlanFeatures>(await planFeatures(await repo(c))));
+
+    app.put("/operator/plan-features", async (c) => {
+      const b = await body(c, PlanFeaturesUpdate);
+      if (!b.ok) return b.res;
+      const r = await repo(c);
+      try {
+        await r.setPlanFeatures(Object.fromEntries(b.data.plans.map((p) => [p.plan, p.modules])));
+      } catch (e) {
+        if (e instanceof OperatorError) return c.json({ error: e.code }, STATUS[e.code]);
+        throw e;
+      }
+      await dropPlansCache();
+      return c.json<PlanFeatures>(await planFeatures(r));
+    });
+
+    app.post("/operator/plan-features/reset", async (c) => {
+      const r = await repo(c);
+      await r.resetPlanFeatures();
+      await dropPlansCache();
+      return c.json<PlanFeatures>(await planFeatures(r));
     });
 
     app.post("/operator/link-requests/:orgId/decline", async (c) => {

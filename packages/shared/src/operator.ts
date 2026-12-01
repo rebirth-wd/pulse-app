@@ -6,7 +6,7 @@
  * Also the "Link this business" request a not-yet-linked org sends: /v1/onboarding/link-request.
  */
 import { z } from "zod";
-import { ModuleKey, PlanId, SubscriptionSource, SubscriptionStatus } from "./plans";
+import { MODULE_KEYS, ModuleKey, PLAN_IDS, PlanId, SubscriptionSource, SubscriptionStatus } from "./plans";
 
 /** Clerk Organization id, e.g. org_2abc... */
 export const ClerkOrgId = z
@@ -114,6 +114,35 @@ export const ModuleOverrideMode = z.enum(["grant", "revoke", "clear"]);
 export type ModuleOverrideMode = z.infer<typeof ModuleOverrideMode>;
 export const SetModuleBody = z.object({ mode: ModuleOverrideMode });
 export type SetModuleBody = z.infer<typeof SetModuleBody>;
+
+/** One plan in the operator's plans-by-features grid (D62). */
+export const PlanFeaturesRow = z.object({
+  plan: PlanId,
+  /** What the plan includes now. */
+  modules: z.array(ModuleKey),
+  /** What it included before anyone edited it; "Reset to defaults" goes back to this. */
+  defaults: z.array(ModuleKey),
+  /** Businesses on this plan: a change reaches all of them at once. */
+  businesses: z.number().int(),
+});
+export type PlanFeaturesRow = z.infer<typeof PlanFeaturesRow>;
+
+/** GET /v1/operator/plan-features, and the answer to a save or a reset. Every plan, cheapest first, Managed last. */
+export const PlanFeatures = z.object({ plans: z.array(PlanFeaturesRow) });
+export type PlanFeatures = z.infer<typeof PlanFeatures>;
+
+/**
+ * PUT /v1/operator/plan-features: which modules each plan includes. Plans left out stay as they are. Prices and
+ * Stripe are not touched. A business's own overrides (PUT /v1/operator/tenants/:id/modules/:module) still win.
+ */
+export const PlanFeaturesUpdate = z.object({
+  plans: z
+    .array(z.object({ plan: PlanId, modules: z.array(ModuleKey).max(MODULE_KEYS.length) }))
+    .min(1)
+    .max(PLAN_IDS.length)
+    .refine((rows) => new Set(rows.map((r) => r.plan)).size === rows.length, "Each plan can be listed once."),
+});
+export type PlanFeaturesUpdate = z.infer<typeof PlanFeaturesUpdate>;
 
 /** POST /v1/operator/tenants: onboard a business. The API makes the site key and a starter form. */
 export const TenantCreate = z.object({

@@ -47,6 +47,17 @@ export async function tenantEntitlements(client: PgClient, tenantId: string): Pr
 }
 
 /**
+ * Which modules each plan includes right now (D62): the operator's saved map, or the default for a plan nobody
+ * has edited. No tenant data, so no session is needed. One small query.
+ */
+export async function planModules(client: PgClient): Promise<Record<PlanIdValue, ModuleKeyValue[]>> {
+  const { rows } = await client.query<{ plan: PlanIdValue; modules: ModuleKeyValue[] }>(
+    "SELECT p AS plan, pulse_plan_modules(p) AS modules FROM unnest(ARRAY['free','leads','site','pro','managed']) p",
+  );
+  return Object.fromEntries(rows.map((r) => [r.plan, r.modules])) as Record<PlanIdValue, ModuleKeyValue[]>;
+}
+
+/**
  * Stores the tenant's Stripe customer id the first time and returns the one on file (which may be an older one).
  * Returns null for managed tenants, which are never billed through Stripe.
  */

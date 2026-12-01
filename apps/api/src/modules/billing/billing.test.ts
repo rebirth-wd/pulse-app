@@ -170,9 +170,12 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
   });
 
   describe("plan catalogue", () => {
-    it("the database's plan -> modules map matches @rebirth-wd/shared for every plan", async () => {
+    // Since D62 the map is data the operator edits. What must still match the code is the default each plan
+    // starts from (and resets to), and the seeded table before anyone has edited it.
+    it("the database's default plan -> modules map matches @rebirth-wd/shared for every plan, and so does the seeded table", async () => {
       for (const id of PLAN_IDS) {
-        const { rows } = await h.owner.query<{ m: string[] }>("SELECT pulse_plan_modules($1) AS m", [id]);
+        const { rows } = await h.owner.query<{ d: string[]; m: string[] }>("SELECT pulse_plan_default_modules($1) AS d, pulse_plan_modules($1) AS m", [id]);
+        expect(rows[0]!.d, id).toEqual([...PLANS[id].modules]);
         expect(rows[0]!.m, id).toEqual([...PLANS[id].modules]);
       }
       expect((await h.owner.query("SELECT pulse_plan_modules('nope') AS m")).rows[0].m).toEqual([]);

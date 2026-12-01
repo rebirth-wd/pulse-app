@@ -16,4 +16,5 @@ paths:
 - Cross-tenant access goes only through the SECURITY DEFINER `pulse_op_*` functions (migration `0005`, wrapped in `packages/db/src/operator.ts`). No BYPASSRLS. Every operator change writes `operator_audit` in the same transaction. Operator reads never return lead contact details (name, email, phone, message).
 - Suspending a tenant blocks its dashboard only. The widget keeps taking enquiries and alerts keep sending (D30, a reversible default).
 - SPA: `apps/dashboard/src/features/operator/` (routed by `App.tsx` before the business shell) and `features/link/LinkBusiness.tsx`. The bell polls every 2 minutes while the tab is visible; do not add faster polling (each call wakes Neon).
-- E2E: `apps/api/e2e/operator.spec.ts`. The operator id there is `E2E_OPERATOR` in `e2e/env.ts`.
+- Pages: `/operator` (Businesses) and `/operator/plans` (Plans, D62: which modules each plan includes; rules in `billing.md`). Both use `OperatorBar.tsx`; a new operator page is one more entry in its `PAGES` and one more branch in `OperatorApp`.
+- E2E: `apps/api/e2e/operator.spec.ts` and `plan-features.spec.ts`. The operator id there is `E2E_OPERATOR` in `e2e/env.ts`.

@@ -1,0 +1,25 @@
+/* Operator: the plans-by-features grid at /operator/plans (D62). --ds-* tokens only. */
+.pulse-plan-features { display: grid; gap: var(--ds-space-5); }
+.pulse-plan-features > * { min-inline-size: 0; }
+.pulse-plan-features__intro > * { margin: 0; }
+.pulse-plan-features__intro p { margin-block-start: var(--ds-space-2); color: var(--ds-color-text-muted); }
+.pulse-plan-features__scroll { overflow-x: auto; border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-md); background: var(--ds-color-surface); }
+.pulse-plan-features__grid { inline-size: 100%; border-collapse: collapse; }
+.pulse-plan-features__grid th, .pulse-plan-features__grid td { padding: var(--ds-space-3) var(--ds-space-4); border-block-end: 1px solid var(--ds-color-border); text-align: center; vertical-align: middle; }
+.pulse-plan-features__grid tbody tr:last-child > * { border-block-end: 0; }
+.pulse-plan-features__grid th[scope="row"], .pulse-plan-features__grid thead th:first-child { text-align: start; }
+.pulse-plan-features__grid th .ds-hint { display: block; margin: 0; font-weight: 400; white-space: nowrap; }
+.pulse-plan-features__grid input { inline-size: 1.5rem; block-size: 1.5rem; margin: 0; vertical-align: middle; accent-color: var(--ds-color-accent); }
+.pulse-plan-features__grid td[data-changed] { background: var(--ds-color-warning-bg); color: var(--ds-color-warning-text); }
+.pulse-plan-features__mark { display: block; font-size: var(--ds-text-n1); font-weight: 600; }
+.pulse-plan-features__pending > *, .pulse-plan-features__pending ul { margin: 0; }
+.pulse-plan-features__pending ul, .pulse-plan-features__notes { padding-inline-start: var(--ds-space-5); }
+.pulse-plan-features__h { font-size: var(--ds-text-0); }
+.pulse-plan-features__notes { display: grid; gap: var(--ds-space-1); margin: 0; }
+/* The feature names stay put while the plans scroll sideways on a narrow screen. */
+.pulse-plan-features__grid th[scope="row"], .pulse-plan-features__grid thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--ds-color-surface); }
+@media (max-width: 40rem) {
+  .pulse-plan-features__grid th, .pulse-plan-features__grid td { padding: var(--ds-space-3) var(--ds-space-2); }
+  .pulse-plan-features__grid th[scope="row"], .pulse-plan-features__grid thead th:first-child { padding-inline-start: var(--ds-space-3); max-inline-size: 7rem; box-shadow: 1px 0 0 var(--ds-color-border); }
+  .pulse-plan-features__grid th .ds-hint { white-space: normal; }
+}

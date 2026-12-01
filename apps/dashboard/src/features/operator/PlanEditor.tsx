@@ -64,7 +64,7 @@ export function PlanEditor({
         <p id={`${id}-plan-hint`} className="ds-hint pulse-plan-editor__hint">
           {t.billing.stripeManaged
             ? "This business pays by card through Stripe. It has to cancel there before you can set its plan by hand."
-            : "A plan you set here is free of charge for the business. Managed is for retainer clients and opens everything."}
+            : "A plan you set here is free of charge for the business. Managed is for retainer clients. What each plan includes is set on the Plans page."}
         </p>
       </form>
       <fieldset className="ds-fieldset">

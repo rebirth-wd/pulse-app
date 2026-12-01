@@ -1,8 +1,9 @@
-import { inTenant } from "@rebirth-wd/db";
-import { CheckoutRequest, PLANS, type BillingOverview, type BillingRedirect } from "@rebirth-wd/shared";
+import { inTenant, planModules } from "@rebirth-wd/db";
+import { CheckoutRequest, LIVE_MODULES, PLANS, type BillingOverview, type BillingRedirect, type PublicPlans } from "@rebirth-wd/shared";
 import type { Context } from "hono";
 import { dashboardOrigins, requireAdmin } from "../../lib/auth";
 import { publicEntitlements } from "../../lib/entitlements";
+import { PLANS_CACHE_KEY, PLANS_TTL } from "../../lib/plans";
 import type { AppEnv, PulseModule } from "../../types";
 import { applyEvent, createCheckout, createPortal, ensureCustomer, planCatalogue, type StripeEvent } from "./service";
 import { billingMode, StripeError, verifyStripeSignature } from "./stripe";
@@ -29,13 +30,36 @@ const stripeFailed = (c: Context<AppEnv>, what: string, err: unknown) => {
 export const billing: PulseModule = {
   name: "billing",
   routes(app) {
+    // Public: what each plan includes right now (D62), for the marketing site's build. No tenant data. Kept at
+    // the edge for five minutes so repeat reads never open the database.
+    app.get("/plans", async (c) => {
+      const headers = { "cache-control": `public, max-age=${PLANS_TTL}` };
+      const cache = typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : undefined;
+      const hit = await cache?.match(PLANS_CACHE_KEY);
+      if (hit) return c.json((await hit.json()) as PublicPlans, 200, headers);
+      const body: PublicPlans = {
+        plans: planCatalogue(c.env, await planModules(await c.var.db())),
+        gst: Boolean(c.env.BILLING_GST_TAX_RATE_ID?.trim()),
+        liveModules: [...LIVE_MODULES],
+      };
+      if (cache) {
+        const put = cache.put(PLANS_CACHE_KEY, new Response(JSON.stringify(body), { headers: { "cache-control": `max-age=${PLANS_TTL}` } }));
+        try {
+          c.executionCtx.waitUntil(put);
+        } catch {
+          void put;
+        }
+      }
+      return c.json(body, 200, headers);
+    });
+
     app.get("/dashboard/billing", async (c) => {
       const access = await c.var.entitlements();
       const mode = billingMode(c.env);
       return c.json<BillingOverview>({
         mode,
         entitlements: publicEntitlements(access),
-        plans: planCatalogue(c.env),
+        plans: planCatalogue(c.env, await planModules(await c.var.db())),
         gst: Boolean(c.env.BILLING_GST_TAX_RATE_ID?.trim()),
         canManage: mode !== "off" && access.hasCustomer,
       });
