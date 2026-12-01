@@ -8,7 +8,9 @@ export const VIEW_STATUSES: Record<InboxView, EnquiryStatusValue[] | undefined> 
   quoted: ["quoted"],
   won: ["won"],
   lost: ["lost"],
-  all: undefined,
+  // Every lead. Sales pitches are not leads (D63): they have a view of their own.
+  all: ["new", "contacted", "quoted", "won", "lost"],
+  sales: ["sales"],
 };
 
 export function toDashboardEnquiry(r: EnquiryRow, now = Date.now()): DashboardEnquiry {

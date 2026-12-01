@@ -173,6 +173,24 @@ describe.skipIf(!serverUrl)("dashboard API (real Postgres, local Clerk stand-in)
       expect((await call("/enquiries?view=nope")).status).toBe(422);
     });
 
+    it("sales pitches stay out of every lead view and the Today tiles; the business can move one either way (D63)", async () => {
+      const pitch = await insertLead(A, "Pat Pitch", { status: "sales", estimate_min: null, estimate_max: null, created_at: new Date(Date.now() - 30 * 3600_000) });
+      const names = async (view: string) => EnquiryList.parse(await (await call(`/enquiries?view=${view}`)).json()).items.map((e) => e.name);
+      expect(await names("todo")).toEqual(["Alice A"]);
+      expect(await names("all")).toEqual(["Alice A"]);
+      expect(await names("sales")).toEqual(["Pat Pitch"]);
+      expect(EnquiryList.parse(await (await call("/enquiries?view=sales")).json()).items[0]).toMatchObject({ status: "sales", overdue: false });
+      expect(DashboardSummary.parse(await (await call("/summary")).json())).toMatchObject({ newCount: 1, overdueCount: 0, openCount: 1 });
+      // Marking a real lead as a sales pitch is not a reply, so it gets no "contacted" time.
+      const marked = DashboardEnquiry.parse(await (await call(`/enquiries/${leadA}`, { method: "PATCH", body: { status: "sales" } })).json());
+      expect(marked).toMatchObject({ status: "sales", contactedAt: null });
+      // A pitch that turns out to be a customer goes back to New.
+      const back = DashboardEnquiry.parse(await (await call(`/enquiries/${pitch}`, { method: "PATCH", body: { status: "new" } })).json());
+      expect(back.status).toBe("new");
+      expect(await names("todo")).toEqual(["Pat Pitch"]);
+      expect(await names("sales")).toEqual(["Alice A"]);
+    });
+
     it("flags overdue leads and sums the Today tiles", async () => {
       await insertLead(A, "Old Olive", { created_at: new Date(Date.now() - 25 * 3600_000) });
       await insertLead(A, "Quoted Quinn", { status: "quoted", value: 50000 });

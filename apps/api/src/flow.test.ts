@@ -143,6 +143,55 @@ describe.skipIf(!serverUrl)("Pulse API v1 (real Postgres, mocked Resend/Turnstil
       expect(h.queue).toEqual([]);
     });
 
+    it("sent faster than a person can fill it in: looks successful, stores and sends nothing (D63)", async () => {
+      const res = await post(body({ elapsedMs: 900 }));
+      expect(res.status).toBe(201);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries")).rows[0].n).toBe(0);
+      expect(h.queue).toEqual([]);
+      // A person's pace, and a sender that gives no time at all (the site's no-JavaScript form), both go through.
+      expect((await post(body({ elapsedMs: 45_000 }))).status).toBe(201);
+      expect((await post(body())).status).toBe(201);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries")).rows[0].n).toBe(2);
+    });
+
+    it("answers the business made compulsory must be given, and must be from its lists (D63)", async () => {
+      const form = demoSite().site.formConfig as Record<string, unknown>;
+      await provisionSite(h.owner, demoSite("pk_demo_site_001", { formConfig: { ...form, required: ["budget", "timing", "phone"] } }));
+      const res = await post(body({ budget: undefined, timing: "yesterday", phone: undefined }));
+      expect(res.status).toBe(422);
+      const err = (await res.json()) as { fields: Record<string, string> };
+      expect(err.fields).toEqual({ budget: "Choose a budget.", timing: "Choose when you would like to start.", phone: "Enter a phone number." });
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries")).rows[0].n).toBe(0);
+      // Suburb was not made compulsory, so it can still be left out.
+      expect((await post(body({ suburb: undefined }))).status).toBe(201);
+      // A compulsory question with nothing to choose from cannot be asked, so it is not enforced.
+      await provisionSite(h.owner, demoSite("pk_demo_site_001", { formConfig: { ...form, budgets: [], required: ["budget"] } }));
+      expect((await post(body({ budget: undefined }))).status).toBe(201);
+    });
+
+    it("a sales pitch is kept as `sales` and nobody is alerted or emailed (D63)", async () => {
+      const pitch = body({ kind: "sales", project: "sales-pitch", budget: undefined, timing: undefined, suburb: undefined, message: "We build websites. Can we quote?" });
+      const res = await post(pitch);
+      expect(res.status).toBe(201);
+      expect(EnquiryCreated.parse(await res.json()).estimate).toBeNull();
+      const { rows } = await h.owner.query("SELECT * FROM enquiries");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ status: "sales", project: "sales-pitch", project_label: "Sales pitch", budget: null, estimate_min: null, contacted_at: null, message: "We build websites. Can we quote?" });
+      expect(rows[0].journey).toEqual({ page: "/get-a-price/", pages: [] });
+      expect(h.queue).toEqual([]);
+      // It needs a message, and it skips the questions asked of customers even when they are compulsory.
+      const noMessage = await post({ ...pitch, message: "" });
+      expect(noMessage.status).toBe(422);
+      expect(((await noMessage.json()) as { fields: Record<string, string> }).fields).toEqual({ message: "Tell us what you are offering." });
+      await provisionSite(h.owner, demoSite("pk_demo_site_001", { formConfig: { ...(demoSite().site.formConfig as Record<string, unknown>), required: ["budget", "timing", "suburb", "phone"] } }));
+      expect((await post({ ...pitch, phone: undefined })).status).toBe(201);
+      // The follow-up cron and the Today tiles only look at `new` leads, so a pitch is never chased.
+      await h.owner.query("UPDATE enquiries SET created_at = now() - interval '3 days'");
+      await createScheduled(modules, h.deps)({ scheduledTime: Math.floor(Date.now() / 3600_000) * 3600_000 } as ScheduledController, h.env, {} as ExecutionContext);
+      expect(h.queue).toEqual([]);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries WHERE overdue_at IS NOT NULL")).rows[0].n).toBe(0);
+    });
+
     it("requires a valid Turnstile token when the site has Turnstile", async () => {
       await provisionSite(h.owner, demoSite("pk_demo_site_001", { turnstileSiteKey: "1x00000000000000000000AA" }));
       const f = fakeFetch({ turnstile: false });

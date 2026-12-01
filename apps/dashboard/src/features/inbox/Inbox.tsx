@@ -17,6 +17,7 @@ const VIEW_LABEL: Record<InboxView, string> = {
   won: "Won",
   lost: "Lost",
   all: "All",
+  sales: "Sales pitches",
 };
 
 const EMPTY: Record<InboxView, string> = {
@@ -27,6 +28,7 @@ const EMPTY: Record<InboxView, string> = {
   won: "No wins yet. They're coming.",
   lost: "Nothing lost. Good.",
   all: "No leads yet. They'll land here the moment someone sends your form.",
+  sales: "No sales pitches. People selling to you land here, not in your leads.",
 };
 
 export function Inbox() {
@@ -70,7 +72,7 @@ export function Inbox() {
     setBusy(lead.id);
     try {
       await api.updateEnquiry(lead.id, { status });
-      toast(`${lead.name} marked as ${STATUS_LABEL[status].toLowerCase()}`);
+      toast(status === "sales" ? `${lead.name} moved to sales pitches` : `${lead.name} marked as ${STATUS_LABEL[status].toLowerCase()}`);
       list.reload();
       summary.reload();
     } catch (err) {
@@ -102,10 +104,13 @@ export function Inbox() {
     c: () => current && void setStatus(current, "contacted"),
     q: () => current && void setStatus(current, "quoted"),
     w: () => current && void setStatus(current, "won"),
+    s: () => current && current.status !== "sales" && void setStatus(current, "sales"),
+    n: () => current && current.status === "sales" && void setStatus(current, "new"),
     "/": () => searchRef.current?.focus(),
   });
 
   const s = summary.data;
+  const heading = view === "sales" ? VIEW_LABEL.sales : `${VIEW_LABEL[view]} leads`;
   const tiles = enabled(todayTiles, useMe().features);
   return (
     <>
@@ -135,7 +140,7 @@ export function Inbox() {
 
       <section aria-labelledby="leads-h" className="pulse-stack">
         <h2 id="leads-h" className="ds-visually-hidden">
-          {VIEW_LABEL[view]} leads
+          {heading}
         </h2>
         <div className="pulse-toolbar">
           <div className="ds-segmented" role="group" aria-label="Show">
@@ -174,7 +179,7 @@ export function Inbox() {
         ) : null}
 
         <p className="ds-visually-hidden" aria-live="polite">
-          {list.loading ? "Loading leads" : `${items.length}${nextCursor ? "+" : ""} ${VIEW_LABEL[view].toLowerCase()} leads${q ? ` matching ${q}` : ""}`}
+          {list.loading ? "Loading leads" : `${items.length}${nextCursor ? "+" : ""} ${heading.toLowerCase()}${q ? ` matching ${q}` : ""}`}
         </p>
 
         {!list.loading && items.length === 0 && !list.error ? (
@@ -183,7 +188,7 @@ export function Inbox() {
             {q ? <p>Try a name, a suburb or a project type.</p> : null}
           </div>
         ) : (
-          <ul className="ds-leads" ref={listRef} aria-label={`${VIEW_LABEL[view]} leads`} aria-busy={list.loading}>
+          <ul className="ds-leads" ref={listRef} aria-label={heading} aria-busy={list.loading}>
             {items.map((lead, i) => (
               <LeadCard
                 key={lead.id}
@@ -219,6 +224,9 @@ export function Inbox() {
         </span>
         <span>
           <kbd className="ds-kbd">W</kbd> won
+        </span>
+        <span>
+          <kbd className="ds-kbd">S</kbd> sales pitch
         </span>
         <span>
           <kbd className="ds-kbd">/</kbd> search

@@ -89,6 +89,25 @@ describe("dashboard contract", () => {
     expect(fieldErrors(inv.error!).projects).toMatch(/at least the bottom/);
     expect(FormConfigUpdate.safeParse({ ...base, projects: [{ value: "a", label: "A", priceMin: 5, priceMax: 9 }] }).success).toBe(true);
   });
+  it("compulsory questions and the sales-pitch door (D63)", async () => {
+    const { FormConfigUpdate, isRequired, salesGateOn, SALES_PROJECT, ENQUIRY_STATUSES, InboxView } = await import("./index");
+    const form = SiteFormConfig.parse({ projects: [{ value: "a", label: "A" }], budgets: ["Under $10k"], timings: [], required: ["budget", "timing", "phone"] });
+    expect(isRequired(form, "budget")).toBe(true);
+    expect(isRequired(form, "timing")).toBe(false); // nothing to choose from
+    expect(isRequired(form, "phone")).toBe(true);
+    expect(isRequired(form, "suburb")).toBe(false);
+    expect(SiteFormConfig.safeParse({ ...form, required: ["email"] }).success).toBe(false);
+    // The door is open unless the business shuts it; a form saved before D63 has neither setting.
+    expect(salesGateOn(form)).toBe(true);
+    expect(salesGateOn({ ...form, salesGate: false })).toBe(false);
+    expect(isRequired(SiteFormConfig.parse({ projects: form.projects, budgets: ["x"], timings: [] }), "budget")).toBe(false);
+    expect(FormConfigUpdate.safeParse({ ...form, projects: [{ value: SALES_PROJECT, label: "Mine" }] }).success).toBe(false);
+    expect(EnquiryCreate.safeParse({ ...valid, kind: "sales", elapsedMs: 12_000 }).success).toBe(true);
+    expect(EnquiryCreate.safeParse({ ...valid, kind: "advert" }).success).toBe(false);
+    expect(EnquiryCreate.safeParse({ ...valid, elapsedMs: -1 }).success).toBe(false);
+    expect(ENQUIRY_STATUSES).toContain("sales");
+    expect(InboxView.parse("sales")).toBe("sales");
+  });
   it("createDashboardClient sends the bearer token and JSON, and maps errors", async () => {
     const { createDashboardClient, PulseApiError } = await import("./index");
     const fetchImpl = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json({ items: [], nextCursor: null }));

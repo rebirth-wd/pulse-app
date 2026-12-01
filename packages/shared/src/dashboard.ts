@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { FeatureKey } from "./features";
-import { EnquiryStatus, Journey, SiteFormConfig } from "./core";
+import { EnquiryStatus, Journey, SALES_PROJECT, SiteFormConfig } from "./core";
 import { Entitlements } from "./plans";
 
 export const OrgRole = z.enum(["admin", "member"]);
@@ -47,7 +47,8 @@ export const DashboardEnquiryDetail = DashboardEnquiry.extend({
 export type DashboardEnquiryDetail = z.infer<typeof DashboardEnquiryDetail>;
 
 /** Saved views of the inbox. `todo` = new + contacted + quoted. */
-export const INBOX_VIEWS = ["todo", "new", "contacted", "quoted", "won", "lost", "all"] as const;
+/** `all` leaves sales pitches out; `sales` shows only them (D63). */
+export const INBOX_VIEWS = ["todo", "new", "contacted", "quoted", "won", "lost", "all", "sales"] as const;
 export const InboxView = z.enum(INBOX_VIEWS);
 export type InboxView = z.infer<typeof InboxView>;
 
@@ -141,6 +142,7 @@ export type SiteCreate = z.input<typeof SiteCreate>;
 export const FormConfigUpdate = SiteFormConfig.superRefine((cfg, ctx) => {
   const seen = new Set<string>();
   cfg.projects.forEach((p, i) => {
+    if (p.value === SALES_PROJECT) ctx.addIssue({ code: "custom", path: ["projects", i, "value"], message: "That value is kept for sales pitches. Choose another." });
     if (seen.has(p.value)) ctx.addIssue({ code: "custom", path: ["projects", i, "value"], message: "Each project needs a different value." });
     seen.add(p.value);
     if ((p.priceMin == null) !== (p.priceMax == null))

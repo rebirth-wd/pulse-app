@@ -188,6 +188,8 @@ describe.skipIf(!serverUrl)("phase 1 features (tenant isolation, real Postgres)"
       await owner.query("UPDATE enquiries SET created_at = now() - interval '2 hours', contacted_at = now() - interval '1 hour', status = 'won', value = 5000 WHERE id = $1", [leadA]);
       await owner.query("UPDATE enquiries SET created_at = now() - interval '9 hours', contacted_at = now() - interval '1 hour', status = 'contacted' WHERE id = $1", [leadB]);
       await inTenant(app, A.tenantId, (r) => r.enquiries.create(lead(A.siteId, { name: "Waiting" })));
+      // A sales pitch is not an enquiry: it is in none of the counts below (D63).
+      await inTenant(app, A.tenantId, (r) => r.enquiries.create({ ...lead(A.siteId, { name: "Pitch" }), status: "sales" }));
       const from = new Date(Date.now() - 86400_000);
       const to = new Date(Date.now() + 60_000);
       await inTenant(app, A.tenantId, async (r) => {

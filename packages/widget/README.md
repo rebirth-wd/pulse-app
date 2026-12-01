@@ -50,5 +50,7 @@ With a bundler, call `definePulseConsent()` before `trackJourney()` and `defineP
 - Config loads only when the element nears the viewport. Add `eager` to load at once.
 - Journey (landing page, referrer, UTM, pages, device) stays in the visitor's browser and is sent once, with the enquiry. Say so in your privacy policy.
 - Respects `prefers-reduced-motion`. Keyboard and screen-reader tested with axe (WCAG 2.2 AA).
+- Keeping sellers out (set per site in the dashboard, Settings): the business chooses which of budget, timing, suburb and phone are compulsory, and the first question has a "Not a customer? I'm offering a product or service" link. What comes through that link is filed under "Sales pitches" in the dashboard: no alert to the business and no reply to the sender.
+- Sends how long the form was open. Pulse thanks and discards anything sent within 3 seconds, as it does a filled honeypot.
 - Fires `pulse:submitted` (`detail: { id, estimate }`) on success.
 - Turnstile renders in a light-DOM `slot="turnstile"` when the site has a Turnstile key.

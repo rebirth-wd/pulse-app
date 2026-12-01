@@ -1,4 +1,4 @@
-import { FormConfigUpdate, PulseApiError, type DashboardSite, type SiteFormConfig } from "@rebirth-wd/shared";
+import { FormConfigUpdate, PulseApiError, REQUIRABLE_FIELDS, salesGateOn, type DashboardSite, type RequirableField, type SiteFormConfig } from "@rebirth-wd/shared";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { CopyCode } from "../../lib/CopyCode";
 import { useApi, useMe } from "../../lib/api";
@@ -180,6 +180,13 @@ function toNumber(s: string): number | undefined {
   return v === "" ? undefined : Number(v);
 }
 
+const REQUIRED_LABEL: Record<RequirableField, string> = {
+  budget: "Budget",
+  timing: "When they want to start",
+  suburb: "Suburb",
+  phone: "Phone number",
+};
+
 function FormEditor({ site }: { site: DashboardSite }) {
   const api = useApi();
   const toast = useToast();
@@ -197,11 +204,15 @@ function FormEditor({ site }: { site: DashboardSite }) {
   const [reassurance, setReassurance] = useState(f.reassurance ?? "");
   const [thanksTitle, setThanksTitle] = useState(f.thanks?.title ?? "");
   const [thanksBody, setThanksBody] = useState(f.thanks?.body ?? "");
+  const [required, setRequired] = useState<RequirableField[]>(f.required ?? []);
+  const [salesGate, setSalesGate] = useState(salesGateOn(f));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const id = useId();
 
   const build = (): unknown => ({
+    required: REQUIRABLE_FIELDS.filter((q) => required.includes(q)),
+    salesGate,
     projects: rows.map((r) => {
       const p: Record<string, unknown> = {
         value: r.value || slug(r.label),
@@ -373,6 +384,38 @@ function FormEditor({ site }: { site: DashboardSite }) {
             <ErrorText path="timings" fid={`${id}-timings`} />
           </div>
         </div>
+      </Panel>
+
+      <Panel
+        tone="info"
+        icon={Icons.list}
+        title="Keeping out time-wasters"
+        level={4}
+        intro="A form that asks real questions puts off people who are only selling. Customers answer them in a few taps."
+      >
+        <fieldset className="ds-fieldset pulse-settings__checks">
+          <legend>Questions a customer must answer</legend>
+          <span className="ds-hint">Project, name, email and the consent box are always needed.</span>
+          {REQUIRABLE_FIELDS.map((q) => (
+            <div className="ds-check" key={q}>
+              <input
+                type="checkbox"
+                id={`${id}-req-${q}`}
+                checked={required.includes(q)}
+                onChange={(e) => setRequired((r) => (e.target.checked ? [...r, q] : r.filter((x) => x !== q)))}
+              />
+              <label htmlFor={`${id}-req-${q}`}>{REQUIRED_LABEL[q]}</label>
+            </div>
+          ))}
+        </fieldset>
+        <div className="ds-check">
+          <input type="checkbox" id={`${id}-gate`} checked={salesGate} onChange={(e) => setSalesGate(e.target.checked)} aria-describedby={`${id}-gate-hint`} />
+          <label htmlFor={`${id}-gate`}>Give people who are selling to you their own door</label>
+        </div>
+        <span className="ds-hint" id={`${id}-gate-hint`}>
+          The first question gets a link: “Not a customer? I'm offering a product or service”. What they send goes to Sales pitches in your leads. You get no alert and
+          they get no reply.
+        </span>
       </Panel>
 
       <Panel

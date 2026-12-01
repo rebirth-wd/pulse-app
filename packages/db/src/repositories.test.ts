@@ -212,6 +212,11 @@ describe.skipIf(!serverUrl)("repositories (tenant isolation, real Postgres)", ()
     expect(q?.contactedAt?.getTime()).toBe(c1?.contactedAt?.getTime());
     expect((await inTenant(app, A.tenantId, (r) => r.enquiries.update(a.id, { value: null })))?.value).toBeNull();
     await expect(inTenant(app, A.tenantId, (r) => r.enquiries.update(a.id, { value: -1 }))).rejects.toThrow();
+    // Marking a lead as a sales pitch is not a reply (D63): a lead nobody answered keeps an empty contacted_at.
+    const fresh = await inTenant(app, A.tenantId, (r) => r.enquiries.create(lead({ siteId: A.siteId })));
+    const pitch = await inTenant(app, A.tenantId, (r) => r.enquiries.update(fresh.id, { status: "sales" }));
+    expect(pitch).toMatchObject({ status: "sales", contactedAt: null });
+    expect((await inTenant(app, A.tenantId, (r) => r.enquiries.list({ statuses: ["sales"] }))).map((e) => e.id)).toEqual([fresh.id]);
   });
 
   it("enquiries.summary counts new, overdue and open pipeline for one tenant", async () => {

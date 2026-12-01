@@ -1,8 +1,45 @@
 import { inTenant, type EnquiryRow, type PgClient } from "@rebirth-wd/db";
-import { estimateFor, type EnquiryCreateParsed } from "@rebirth-wd/shared";
+import { estimateFor, isRequired, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, type EnquiryCreateParsed } from "@rebirth-wd/shared";
 import type { LoadedSite } from "../../lib/site";
 
 export class UnknownProjectError extends Error {}
+/** An answer the business made compulsory is missing. `fields` is safe to show to the visitor. */
+export class MissingAnswersError extends Error {
+  constructor(readonly fields: Record<string, string>) {
+    super("missing answers");
+  }
+}
+
+const MISSING: Record<(typeof REQUIRABLE_FIELDS)[number], string> = {
+  budget: "Choose a budget.",
+  timing: "Choose when you would like to start.",
+  suburb: "Enter the suburb.",
+  phone: "Enter a phone number.",
+};
+
+/**
+ * A sales pitch (D63): the sender said they are offering something to the business. Kept, with the status
+ * `sales`, so the business can read it when it likes; the caller sends no alert and no reply.
+ */
+export async function createSalesPitch(client: PgClient, site: LoadedSite, input: EnquiryCreateParsed): Promise<EnquiryRow> {
+  if (!input.message) throw new MissingAnswersError({ message: "Tell us what you are offering." });
+  return inTenant(client, site.tenantId, (r) =>
+    r.enquiries.create({
+      siteId: site.siteId,
+      status: "sales",
+      project: SALES_PROJECT,
+      projectLabel: SALES_PROJECT_LABEL,
+      name: input.name,
+      email: input.email,
+      phone: input.phone ?? null,
+      message: input.message ?? null,
+      consentText: site.config.consentText,
+      consentedAt: new Date(),
+      // Where on the site it was sent from, and nothing else: a pitch is not a customer's visit.
+      journey: input.page ? { page: input.page, pages: [] } : null,
+    }),
+  );
+}
 
 /** Validates the answers against the site's own form config, computes the ballpark server-side, stores the lead. */
 export async function createEnquiry(client: PgClient, site: LoadedSite, input: EnquiryCreateParsed): Promise<EnquiryRow> {
@@ -14,13 +51,16 @@ export async function createEnquiry(client: PgClient, site: LoadedSite, input: E
   // leaves them out; this is the server-side backstop.
   const journey = input.journey && site.features.includes("consent-banner") && input.visitorConsent?.tracking !== true ? { ...input.journey, pages: [] } : input.journey;
   const inList = (v: string | undefined, list: string[]) => (v && list.includes(v) ? v : null);
+  const answers = { budget: inList(input.budget, form.budgets), timing: inList(input.timing, form.timings), suburb: input.suburb, phone: input.phone };
+  const missing = Object.fromEntries(REQUIRABLE_FIELDS.filter((f) => isRequired(form, f) && !answers[f]).map((f) => [f, MISSING[f]]));
+  if (Object.keys(missing).length) throw new MissingAnswersError(missing);
   return inTenant(client, site.tenantId, (r) =>
     r.enquiries.create({
       siteId: site.siteId,
       project: project.value,
       projectLabel: project.label,
-      budget: inList(input.budget, form.budgets),
-      timing: inList(input.timing, form.timings),
+      budget: answers.budget,
+      timing: answers.timing,
       suburb: input.suburb ?? null,
       name: input.name,
       email: input.email,

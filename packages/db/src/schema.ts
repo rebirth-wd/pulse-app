@@ -63,7 +63,8 @@ export const siteKeys = pgTable(
   ],
 );
 
-export const ENQUIRY_STATUSES = ["new", "contacted", "quoted", "won", "lost"] as const;
+/** `sales`: a sales pitch, not a lead (D63). It is never alerted, chased or counted. */
+export const ENQUIRY_STATUSES = ["new", "contacted", "quoted", "won", "lost", "sales"] as const;
 
 export const enquiries = pgTable(
   "enquiries",
@@ -100,7 +101,7 @@ export const enquiries = pgTable(
   (t) => [
     unique("enquiries_tenant_id_id_key").on(t.tenantId, t.id),
     foreignKey({ columns: [t.tenantId, t.siteId], foreignColumns: [sites.tenantId, sites.id], name: "enquiries_site_fk" }).onDelete("cascade"),
-    check("enquiries_status_check", sql`${t.status} in ('new','contacted','quoted','won','lost')`),
+    check("enquiries_status_check", sql`${t.status} in ('new','contacted','quoted','won','lost','sales')`),
     index("enquiries_tenant_created_idx").on(t.tenantId, t.createdAt.desc()),
     index("enquiries_new_idx").on(t.createdAt).where(sql`${t.status} = 'new' and ${t.overdueAt} is null`),
     check("enquiries_value_check", sql`${t.value} is null or ${t.value} >= 0`),

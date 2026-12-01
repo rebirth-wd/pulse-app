@@ -6,10 +6,11 @@
  */
 import { z } from "zod";
 
-import { API_VERSION, JOURNEY_MAX_PAGES } from "./constants";
+import { API_VERSION, JOURNEY_MAX_PAGES, REQUIRABLE_FIELDS } from "./constants";
 
 /** Current API route version. Breaking route changes ship as a new version alongside the old one. */
 export { API_VERSION, JOURNEY_MAX_PAGES };
+export { isRequired, MIN_FILL_MS, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, type RequirableField } from "./constants";
 
 export const HealthResponse = z.object({
   ok: z.literal(true),
@@ -39,6 +40,16 @@ export const SiteFormConfig = z.object({
   reassurance: z.string().max(200).optional(),
   /** Thank-you heading and body after a successful send. */
   thanks: z.object({ title: z.string().max(80), body: z.string().max(400) }).optional(),
+  /**
+   * Questions a customer must answer (D63). Without it budget, timing, suburb and phone can be skipped.
+   * A required budget or timing with an empty list is ignored: there is nothing to choose.
+   */
+  required: z.array(z.enum(REQUIRABLE_FIELDS)).max(REQUIRABLE_FIELDS.length).optional(),
+  /**
+   * The "I'm selling something to this business" door (D63). On unless this is false. Someone who takes it is
+   * stored with the status `sales`: no alert, no reply, out of the inbox counts.
+   */
+  salesGate: z.boolean().optional(),
 });
 export type SiteFormConfig = z.infer<typeof SiteFormConfig>;
 
@@ -97,6 +108,13 @@ export const EnquiryCreate = z.object({
   visitorConsent: z.object({ cookies: z.boolean(), tracking: z.boolean() }).optional(),
   /** Honeypot. Humans leave it empty. */
   company_website: z.string().max(200).optional(),
+  /**
+   * `sales`: the sender says they are offering something to the business (D63). `project`, budget and timing
+   * are then ignored and a message is required.
+   */
+  kind: z.enum(["enquiry", "sales"]).optional(),
+  /** Milliseconds between the form appearing and being sent. Under MIN_FILL_MS is treated as a script. */
+  elapsedMs: z.number().int().nonnegative().max(2_147_483_647).optional(),
 });
 export type EnquiryCreate = z.input<typeof EnquiryCreate>;
 export type EnquiryCreateParsed = z.output<typeof EnquiryCreate>;
@@ -107,7 +125,8 @@ export const EnquiryCreated = z.object({
 });
 export type EnquiryCreated = z.infer<typeof EnquiryCreated>;
 
-export const ENQUIRY_STATUSES = ["new", "contacted", "quoted", "won", "lost"] as const;
+/** `sales` is a sales pitch, not a lead: declared by the sender or marked by the business (D63). */
+export const ENQUIRY_STATUSES = ["new", "contacted", "quoted", "won", "lost", "sales"] as const;
 export const EnquiryStatus = z.enum(ENQUIRY_STATUSES);
 export type EnquiryStatus = z.infer<typeof EnquiryStatus>;
 
