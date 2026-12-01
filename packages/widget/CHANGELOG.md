@@ -1,5 +1,19 @@
 # @rebirth-wd/pulse-widget
 
+## 0.3.0
+
+### Minor Changes
+
+- 6f67493: The enquiry form keeps sellers out (D63). A business can make budget, timing, suburb and phone compulsory (`form.required`). The first question has a "Not a customer? I'm offering a product or service" link (`form.salesGate`, on by default): what it sends is stored with the new enquiry status `sales`, shown under "Sales pitches" and never alerted or counted. The widget sends `elapsedMs`; the API discards anything sent within 3 seconds. New zod-free exports: `isRequired`, `salesGateOn`, `REQUIRABLE_FIELDS`, `SALES_PROJECT`, `MIN_FILL_MS`. All additive.
+
+### Patch Changes
+
+- 2981b5b: The default API address is now `https://pulse-app-api.alexharris0079.workers.dev`: the Cloudflare Workers were renamed after the repos (D60). Sites that pass `api-base` are not affected.
+- Updated dependencies [6f67493]
+- Updated dependencies [71855a3]
+- Updated dependencies [50839fd]
+  - @rebirth-wd/shared@0.4.0
+
 ## 0.2.0
 
 ### Minor Changes
