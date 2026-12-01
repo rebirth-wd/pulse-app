@@ -1,5 +1,13 @@
 # @rebirth-wd/shared
 
+## 0.4.0
+
+### Minor Changes
+
+- 6f67493: The enquiry form keeps sellers out (D63). A business can make budget, timing, suburb and phone compulsory (`form.required`). The first question has a "Not a customer? I'm offering a product or service" link (`form.salesGate`, on by default): what it sends is stored with the new enquiry status `sales`, shown under "Sales pitches" and never alerted or counted. The widget sends `elapsedMs`; the API discards anything sent within 3 seconds. New zod-free exports: `isRequired`, `salesGateOn`, `REQUIRABLE_FIELDS`, `SALES_PROJECT`, `MIN_FILL_MS`. All additive.
+- 71855a3: Plan features are data the operator edits (D62). Adds the operator contract for the plans-by-features grid (`PlanFeatures`, `PlanFeaturesRow`, `PlanFeaturesUpdate` and `planFeatures`, `savePlanFeatures`, `resetPlanFeatures` on the operator client), the public `PublicPlans` (`GET /v1/plans`), and the helpers `planSummary`, `sortModules` and `cheapestPlanIn`. `PLANS[id].modules` is now the default a plan starts from, not what a plan includes right now: read the API's plan list for that.
+- 50839fd: "Report a problem" contract and client (D57): `ProblemReportCreate`, `ProblemReport`, `ProblemReportList`, `ProblemReportResolve`, `createSupportClient`. Also in this change, with no package behaviour: security workflow (CodeQL, package audit), uptime check, runbooks, SECURITY.md and security.txt (D56).
+
 ## 0.3.0
 
 ### Minor Changes

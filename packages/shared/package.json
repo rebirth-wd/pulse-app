@@ -1,6 +1,6 @@
 {
   "name": "@rebirth-wd/shared",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Rebirth Pulse API contract: Zod schemas, types and a tiny fetch client for the v1 API.",
   "license": "UNLICENSED",
   "type": "module",
