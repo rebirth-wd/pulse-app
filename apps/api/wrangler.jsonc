@@ -46,9 +46,9 @@
     "DASHBOARD_ORIGINS": "https://pulse-app-dashboard.alexharris0079.workers.dev",
     // D28: Clerk user ids with operator (super-admin) access to /v1/operator/*. Public ids, not secrets. Alex.
     "OPERATOR_USER_IDS": "user_3MnGlEbExLHvd9f91nwOPdXH2mf",
-    // D34: Stripe billing. "off" until a Stripe account exists; then "test" (sk_test_/rk_test_ key), later "live".
-    // The mode must match the key's mode or billing stays off.
-    "BILLING_MODE": "off",
+    // D34, D61: Stripe billing. "test" (sk_test_/rk_test_ key) since the Stripe sandbox exists; later "live".
+    // The mode must match the key's mode or billing stays off. "off" switches it off again.
+    "BILLING_MODE": "test",
     // Monthly prices in whole AUD (D32). Change here, then run `pnpm --filter @rebirth-wd/api stripe:sync`.
     "BILLING_PRICES_AUD": "leads:29,site:59,pro:99",
     // D40: Stripe Tax Rate id for GST (10%, inclusive). Empty = not GST-registered: no GST line, no ABN collection.
