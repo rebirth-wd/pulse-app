@@ -15,7 +15,7 @@ Built and run by Rebirth Web Design on free tiers only.
 | Design system | `packages/design-system` | Colours, type and components used by every site and the dashboard. |
 | Database | `packages/db` | Tables, the rules that keep each business's data separate, and migrations. |
 
-Live: [API](https://rebirth-pulse-api.alexharris0079.workers.dev/v1/health) and [dashboard](https://rebirth-pulse-dashboard.alexharris0079.workers.dev). The demo website that uses it is [rebirth-wd/pulse-site](https://github.com/rebirth-wd/pulse-site); the marketing page is [rebirth-wd/pulse-landing](https://github.com/rebirth-wd/pulse-landing).
+Live: [API](https://pulse-app-api.alexharris0079.workers.dev/v1/health) and [dashboard](https://pulse-app-dashboard.alexharris0079.workers.dev). The demo website that uses it is [rebirth-wd/pulse-site](https://github.com/rebirth-wd/pulse-site); the marketing page is [rebirth-wd/pulse-landing](https://github.com/rebirth-wd/pulse-landing).
 
 ## What is switched on
 

@@ -44,7 +44,7 @@ export async function reportError(env: Bindings, err: unknown, context: ReportCo
       timestamp: now.getTime() / 1000,
       platform: "javascript",
       level: "error",
-      server_name: "rebirth-pulse-api",
+      server_name: "pulse-app-api",
       tags: { where: context.where, ...context.tags },
       exception: { values: [{ type: e.name || "Error", value: e.message.slice(0, MAX_MESSAGE) }] },
       extra: { stack: (e.stack ?? "").slice(0, MAX_STACK) },

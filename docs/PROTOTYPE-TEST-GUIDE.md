@@ -70,11 +70,11 @@ Settings, all optional:
 
 Steps:
 
-1. Open https://rebirth-pulse-dashboard.alexharris0079.workers.dev/operator, find Calder + Vale, press **Features**.
+1. Open https://pulse-app-dashboard.alexharris0079.workers.dev/operator, find Calder + Vale, press **Features**.
 2. Switch on Instant response and Attribution and reporting.
 3. Enter the Send from address and the Resend API key for the account that should send Calder + Vale's mail, and save. Until you do, their mail goes out through Pulse's own sender, `no-reply@rebirthwebdesign.com.au` (D59).
 4. Send an enquiry from the demo site's Get a price page. Check the owner alert arrives, open the lead in the dashboard, approve the suggested reply, and check it arrives with an unsubscribe link.
 5. Press **Send the monthly report now** and check the owner's inbox.
-6. Consent banner: switch on Consent banner for Calder + Vale, wait up to 5 minutes, then open https://rebirth-dummy.alexharris0079.workers.dev. The banner appears with both choices off. Choose something, then use **Privacy choices** in the footer to reopen it. The demo site already carries the banner (widget 0.2.0); it stays invisible while the feature is off.
+6. Consent banner: switch on Consent banner for Calder + Vale, wait up to 5 minutes, then open https://pulse-site.alexharris0079.workers.dev. The banner appears with both choices off. Choose something, then use **Privacy choices** in the footer to reopen it. The demo site already carries the banner (widget 0.2.0); it stays invisible while the feature is off.
 
    Another client site needs `<pulse-consent site-key="…">` and `<a href="#" data-pulse-consent hidden>Privacy choices</a>`; with the npm widget also call `definePulseConsent()` (see `src/components/Pulse.astro` in rebirth-wd/pulse-site).

@@ -23,7 +23,7 @@ Set `api-base` on the element to point at a non-default API.
 ## From the CDN (no build step)
 
 ```html
-<script type="module" src="https://rebirth-pulse-api.alexharris0079.workers.dev/widget/v1/pulse.js"></script>
+<script type="module" src="https://pulse-app-api.alexharris0079.workers.dev/widget/v1/pulse.js"></script>
 ```
 
 `/widget/v1/pulse.js` follows the latest v1 release (5-minute cache); `/widget/<version>/pulse.js` is immutable.

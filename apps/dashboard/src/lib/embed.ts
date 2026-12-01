@@ -1,4 +1,4 @@
-const WIDGET_SRC = "https://rebirth-pulse-api.alexharris0079.workers.dev/widget/v1/pulse.js";
+const WIDGET_SRC = "https://pulse-app-api.alexharris0079.workers.dev/widget/v1/pulse.js";
 
 /** The snippet a business pastes into its website. The inner form is the site's own, kept as the fallback (D6). */
 export const embedCode = (siteKey: string) =>

@@ -196,7 +196,7 @@ async function main(argv) {
     lookupKey: PLANS[id].lookupKey,
     priceAud: prices[id],
   }));
-  const apiUrl = value("--api-url") ?? process.env.PULSE_API_URL ?? "https://rebirth-pulse-api.alexharris0079.workers.dev";
+  const apiUrl = value("--api-url") ?? process.env.PULSE_API_URL ?? "https://pulse-app-api.alexharris0079.workers.dev";
   const result = await sync({ key: process.env.STRIPE_SECRET_KEY, apiUrl, plans, gst: flag("--gst"), recreateWebhook: flag("--recreate-webhook"), log: console.log });
   const out = value("--out");
   if (out) writeFileSync(out, JSON.stringify(result));

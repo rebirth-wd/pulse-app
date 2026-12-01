@@ -112,6 +112,18 @@ jobs:
           sed -i "s/00000000000000000000000000000000/$id/" wrangler.jsonc
           echo "Hyperdrive id $id"
 
+      - name: Rename the Worker in place (D60; does nothing once it is called pulse-app-api)
+        id: rename
+        if: steps.gate.outputs.ok == 'true'
+        run: bash scripts/rename-worker.sh rebirth-pulse-api pulse-app-api
+
+      - name: Drop a queue consumer left under the old Worker name
+        if: steps.gate.outputs.ok == 'true' && steps.rename.outputs.renamed == 'true'
+        working-directory: apps/api
+        # If Cloudflare carried the consumer over with the rename there is nothing under the old name and this
+        # is a no-op. The deploy below sets the consumer for pulse-app-api either way.
+        run: npx wrangler queues consumer remove pulse-email rebirth-pulse-api || true
+
       - name: Deploy Worker
         if: steps.gate.outputs.ok == 'true'
         working-directory: apps/api
@@ -158,6 +170,6 @@ jobs:
         if: steps.gate.outputs.ok == 'true'
         run: |
           for i in 1 2 3 4 5; do
-            curl -fsS https://rebirth-pulse-api.alexharris0079.workers.dev/v1/health && break || sleep 5
+            curl -fsS https://pulse-app-api.alexharris0079.workers.dev/v1/health && break || sleep 5
           done
-          curl -fsSI https://rebirth-pulse-api.alexharris0079.workers.dev/widget/v1/pulse.js | grep -i "access-control-allow-origin"
+          curl -fsSI https://pulse-app-api.alexharris0079.workers.dev/widget/v1/pulse.js | grep -i "access-control-allow-origin"

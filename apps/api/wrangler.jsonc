@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "rebirth-pulse-api",
+  "name": "pulse-app-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
@@ -39,11 +39,11 @@
     "EMAIL_FROM": "Rebirth Pulse <no-reply@rebirthwebdesign.com.au>",
     // D59: a new problem report is emailed here. Empty = not emailed (it is still in the operator console).
     "SUPPORT_EMAIL": "info@rebirthwebdesign.com.au",
-    "PUBLIC_API_URL": "https://rebirth-pulse-api.alexharris0079.workers.dev",
+    "PUBLIC_API_URL": "https://pulse-app-api.alexharris0079.workers.dev",
     // D25: dashboard auth. Public values: the Clerk instance's publishable key (token issuer + JWKS URL are
     // derived from it) and the dashboard origins accepted for CORS and the token's azp claim.
     "CLERK_PUBLISHABLE_KEY": "pk_test_dW5jb21tb24tY3JhbmUtNDc5NC5jbGVyay5hY2NvdW50cy5kZXYk",
-    "DASHBOARD_ORIGINS": "https://rebirth-pulse-dashboard.alexharris0079.workers.dev",
+    "DASHBOARD_ORIGINS": "https://pulse-app-dashboard.alexharris0079.workers.dev",
     // D28: Clerk user ids with operator (super-admin) access to /v1/operator/*. Public ids, not secrets. Alex.
     "OPERATOR_USER_IDS": "user_3MnGlEbExLHvd9f91nwOPdXH2mf",
     // D34: Stripe billing. "off" until a Stripe account exists; then "test" (sk_test_/rk_test_ key), later "live".

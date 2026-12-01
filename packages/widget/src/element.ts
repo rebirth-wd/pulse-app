@@ -12,7 +12,7 @@ import { clearJourney, readJourney } from "./journey";
 import { css } from "./styles";
 
 export const TAG_NAME = "pulse-enquiry";
-export const DEFAULT_API_BASE = "https://rebirth-pulse-api.alexharris0079.workers.dev";
+export const DEFAULT_API_BASE = "https://pulse-app-api.alexharris0079.workers.dev";
 
 type StepId = "project" | "budget" | "timing" | "suburb" | "contact";
 type Answers = Partial<Record<"project" | "budget" | "timing" | "suburb" | "name" | "email" | "phone" | "message", string>>;

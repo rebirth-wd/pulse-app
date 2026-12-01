@@ -18,7 +18,7 @@ import { markConsentManaged, readStoredConsent, setConsentState, storeConsent } 
 
 export const CONSENT_TAG_NAME = "pulse-consent";
 export const CONSENT_EVENT = "pulse:consent";
-const DEFAULT_API_BASE = "https://rebirth-pulse-api.alexharris0079.workers.dev";
+const DEFAULT_API_BASE = "https://pulse-app-api.alexharris0079.workers.dev";
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
