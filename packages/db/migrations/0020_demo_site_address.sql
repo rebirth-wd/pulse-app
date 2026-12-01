@@ -1,4 +1,4 @@
--- The Cloudflare Workers were renamed after the repos (D59), which changed the demo site's address.
+-- The Cloudflare Workers were renamed after the repos (D60), which changed the demo site's address.
 -- Hand-written. Data only, additive: the new address is added beside the old one, so the enquiry form keeps
 -- working from either. Touches only rows that hold the old address, so it does nothing on any other database.
 UPDATE sites

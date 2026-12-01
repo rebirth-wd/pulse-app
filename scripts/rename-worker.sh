@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Renames a Cloudflare Worker in place: scripts/rename-worker.sh <old-name> <new-name>   (D59)
+# Renames a Cloudflare Worker in place: scripts/rename-worker.sh <old-name> <new-name>   (D60)
 # The Worker keeps its secrets, bindings, cron trigger and queue consumer; only its name and its workers.dev
 # address change. Run before `wrangler deploy` when the name in wrangler.jsonc changes: without it wrangler would
 # create a second, empty Worker and leave the old one running.

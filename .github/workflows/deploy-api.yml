@@ -110,7 +110,7 @@ jobs:
           sed -i "s/00000000000000000000000000000000/$id/" wrangler.jsonc
           echo "Hyperdrive id $id"
 
-      - name: Rename the Worker in place (D59; does nothing once it is called pulse-app-api)
+      - name: Rename the Worker in place (D60; does nothing once it is called pulse-app-api)
         id: rename
         if: steps.gate.outputs.ok == 'true'
         run: bash scripts/rename-worker.sh rebirth-pulse-api pulse-app-api
