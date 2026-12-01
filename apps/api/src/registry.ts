@@ -29,6 +29,6 @@ export const modules: PulseModule[] = [health, widgetConfig, enquiries, notifica
   tenantFeaturesModule, instantResponse, attribution, consent, sms,
   // D57: "Report a problem". A support channel, open to every signed-in business.
   support,
-  // D59: the page behind the approve link in an on-call alert email. The agent itself runs in GitHub Actions.
+  // D60: the page behind the approve link in an on-call alert email. The agent itself runs in GitHub Actions.
   oncall,
 ];

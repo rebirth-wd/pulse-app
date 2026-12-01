@@ -1,5 +1,5 @@
 name: On-call
-# The on-call agent (D59, docs/ONCALL.md). Wakes when a watched workflow fails on main, works out what is wrong
+# The on-call agent (D60, docs/ONCALL.md). Wakes when a watched workflow fails on main, works out what is wrong
 # from the runbooks' rules, alerts the owner on a GitHub issue (and by email), and runs a fix only after the
 # owner approves it: by replying "approve" on the issue, or with the link in the alert email.
 # It runs here, not in a Worker, so it still works when the API is down, and costs nothing.
@@ -77,7 +77,7 @@ jobs:
           ONCALL_AI_MAX_PER_MONTH: ${{ vars.ONCALL_AI_MAX_PER_MONTH }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ONCALL_EMAIL_TO: ${{ vars.ONCALL_EMAIL_TO || 'info@rebirthwebdesign.com.au' }}
-          ONCALL_EMAIL_FROM: ${{ vars.ONCALL_EMAIL_FROM || 'Pulse on-call <info@rebirthwebdesign.com.au>' }}
+          ONCALL_EMAIL_FROM: ${{ vars.ONCALL_EMAIL_FROM || 'Pulse on-call <no-reply@rebirthwebdesign.com.au>' }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

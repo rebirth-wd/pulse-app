@@ -4,7 +4,7 @@ import { withinLimit } from "../../lib/rate-limit";
 import type { AppEnv, Bindings, PulseModule } from "../../types";
 
 /**
- * The approve link in an on-call alert email (D59). The agent itself runs in GitHub Actions (apps/oncall); this
+ * The approve link in an on-call alert email (D60). The agent itself runs in GitHub Actions (apps/oncall); this
  * is only the page its emailed link opens, so approving takes a tap instead of a signed-in GitHub reply.
  *
  * The link carries a comment id, an option number and a random key. The agent's comment on the incident issue

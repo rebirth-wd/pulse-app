@@ -24,7 +24,7 @@
   "ratelimits": [
     { "name": "ENQUIRY_VISITOR_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     { "name": "ENQUIRY_SITE_LIMITER", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
-    // D59: the on-call approve link. One visitor address: 10 a minute.
+    // D60: the on-call approve link. One visitor address: 10 a minute.
     { "name": "ONCALL_LIMITER", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }
   ],
   // D10: queues carry email jobs only.
@@ -69,7 +69,7 @@
     "AI_MODEL_DEFAULT": "meta-llama/llama-3.3-70b-instruct:free",
     // AI-written suggested replies per business per rolling 24 hours. Above it, the built-in wording is used.
     "AI_DRAFTS_PER_DAY": "50",
-    // D59: the repository whose on-call workflow the emailed approve link starts. The link page works only once
+    // D60: the repository whose on-call workflow the emailed approve link starts. The link page works only once
     // the Worker secret ONCALL_GITHUB_TOKEN exists; until then it says how to approve on GitHub.
     "ONCALL_REPO": "rebirth-wd/pulse-app"
     // SMS is off until a provider is chosen: set SMS_PROVIDER (http | twilio | clicksend) and SMS_FROM here, and
@@ -82,5 +82,5 @@
   // SENTRY_DSN (D49, optional: switches error reports on).
   // Phase 1 features: SETTINGS_ENCRYPTION_KEY (made once by the deploy workflow), OPENROUTER_API_KEY (optional),
   // and for SMS later SMS_ACCOUNT, SMS_API_KEY, SMS_WEBHOOK_SECRET.
-  // ONCALL_GITHUB_TOKEN (D59, optional: switches the on-call approve link on).
+  // ONCALL_GITHUB_TOKEN (D60, optional: switches the on-call approve link on).
 }

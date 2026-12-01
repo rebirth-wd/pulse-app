@@ -39,7 +39,7 @@ jobs:
       AI_API_KEY: ${{ secrets.AI_API_KEY }}
       # Optional (D49): the DSN of the Sentry project pulse-api switches error reports on (Worker secret SENTRY_DSN).
       SENTRY_DSN: ${{ secrets.SENTRY_DSN_API }}
-      # Optional (D59): switches the on-call approve link on (Worker secret of the same name).
+      # Optional (D60): switches the on-call approve link on (Worker secret of the same name).
       ONCALL_GITHUB_TOKEN: ${{ secrets.ONCALL_GITHUB_TOKEN }}
       WRANGLER_SEND_METRICS: "false"
     steps:
