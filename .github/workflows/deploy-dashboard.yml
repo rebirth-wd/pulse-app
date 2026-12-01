@@ -24,12 +24,12 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
-      VITE_API_BASE_URL: https://rebirth-pulse-api.alexharris0079.workers.dev
+      VITE_API_BASE_URL: https://pulse-app-api.alexharris0079.workers.dev
       # Legal links on the signup and plan screens. Default to the landing site's privacy and terms pages
       # (rebirth-wd/pulse-landing; the terms page carries a "Draft" notice until legal review, D53); override with the
       # repository variables PULSE_PRIVACY_URL / PULSE_TERMS_URL (Settings > Variables), e.g. after a custom domain.
-      VITE_PRIVACY_URL: ${{ vars.PULSE_PRIVACY_URL || 'https://rebirth-pulse-site.alexharris0079.workers.dev/privacy/' }}
-      VITE_TERMS_URL: ${{ vars.PULSE_TERMS_URL || 'https://rebirth-pulse-site.alexharris0079.workers.dev/terms/' }}
+      VITE_PRIVACY_URL: ${{ vars.PULSE_PRIVACY_URL || 'https://pulse-landing.alexharris0079.workers.dev/privacy/' }}
+      VITE_TERMS_URL: ${{ vars.PULSE_TERMS_URL || 'https://pulse-landing.alexharris0079.workers.dev/terms/' }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check secrets
@@ -57,6 +57,9 @@ jobs:
       - name: The deployed bundle must not contain the E2E auth adapter
         if: steps.gate.outputs.ok == 'true'
         run: "! grep -rl 'pulse:test-token' apps/dashboard/dist"
+      - name: Rename the Worker in place (D59; does nothing once it is called pulse-app-dashboard)
+        if: steps.gate.outputs.ok == 'true'
+        run: bash scripts/rename-worker.sh rebirth-pulse-dashboard pulse-app-dashboard
       - name: Deploy
         if: steps.gate.outputs.ok == 'true'
         working-directory: apps/dashboard
@@ -65,6 +68,6 @@ jobs:
         if: steps.gate.outputs.ok == 'true'
         run: |
           for i in 1 2 3 4 5; do
-            curl -fsS https://rebirth-pulse-dashboard.alexharris0079.workers.dev/ | grep -q '<div id="root">' && exit 0 || sleep 5
+            curl -fsS https://pulse-app-dashboard.alexharris0079.workers.dev/ | grep -q '<div id="root">' && exit 0 || sleep 5
           done
           exit 1

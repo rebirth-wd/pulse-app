@@ -4,12 +4,11 @@
 # None of these addresses opens the database: /v1/health answers from the Worker alone, so this never wakes Neon.
 # Each line: name|url|text the response must contain (empty = any 2xx response will do).
 set -u
-TARGETS="${UPTIME_TARGETS:-API|https://rebirth-pulse-api.alexharris0079.workers.dev/v1/health|\"ok\":true
-Widget script|https://rebirth-pulse-api.alexharris0079.workers.dev/widget/v1/pulse.js|
-Dashboard|https://rebirth-pulse-dashboard.alexharris0079.workers.dev/|<div id=\"root\"
-Demo site|https://rebirth-dummy.alexharris0079.workers.dev/|</html>}"
-# Add when the landing page has had its first deploy:
-# Landing page|https://rebirth-pulse-site.alexharris0079.workers.dev/|</html>
+TARGETS="${UPTIME_TARGETS:-API|https://pulse-app-api.alexharris0079.workers.dev/v1/health|\"ok\":true
+Widget script|https://pulse-app-api.alexharris0079.workers.dev/widget/v1/pulse.js|
+Dashboard|https://pulse-app-dashboard.alexharris0079.workers.dev/|<div id=\"root\"
+Demo site|https://pulse-site.alexharris0079.workers.dev/|</html>
+Landing page|https://pulse-landing.alexharris0079.workers.dev/|</html>}"
 TITLE="Site down: the uptime check failed"
 TRIES="${UPTIME_TRIES:-3}"
 WAIT="${UPTIME_WAIT:-20}"

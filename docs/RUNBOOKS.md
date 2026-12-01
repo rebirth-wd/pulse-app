@@ -5,10 +5,10 @@ Covers all three repos: pulse-app (API, dashboard, widget), pulse-site (demo and
 
 | Live thing | Cloudflare Worker | Deployed by |
 | --- | --- | --- |
-| API and widget script | `rebirth-pulse-api` | pulse-app `.github/workflows/deploy-api.yml` |
-| Dashboard and operator console | `rebirth-pulse-dashboard` | pulse-app `.github/workflows/deploy-dashboard.yml` |
-| Demo site | `rebirth-dummy` | pulse-site `.github/workflows/deploy.yml` |
-| Landing page | `rebirth-pulse-site` | pulse-landing `.github/workflows/deploy.yml` |
+| API and widget script | `pulse-app-api` | pulse-app `.github/workflows/deploy-api.yml` |
+| Dashboard and operator console | `pulse-app-dashboard` | pulse-app `.github/workflows/deploy-dashboard.yml` |
+| Demo site | `pulse-site` | pulse-site `.github/workflows/deploy.yml` |
+| Landing page | `pulse-landing` | pulse-landing `.github/workflows/deploy.yml` |
 
 Database: Neon project `rebirth-pulse-dev`, branch `main`, database `pulse` (Sydney).
 
