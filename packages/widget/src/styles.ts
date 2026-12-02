@@ -1,6 +1,6 @@
 /**
  * Shadow-root styles. Design-system tokens (--ds-*) cross the shadow boundary on purpose, so each client
- * site's brand applies; fallbacks are the Rebirth defaults (D66: a dark glass card, white text, a white button) for pages without it.
+ * site's brand applies; fallbacks are the Rebirth defaults (D67: a dark glass card, white text, a white button) for pages without it.
  * `:host { all: initial }` stops the host page's inherited styles leaking in. Units are px/em, not rem.
  * Every transition sits inside prefers-reduced-motion: no-preference.
  */
@@ -39,6 +39,17 @@ h2 { margin: 0 0 16px; font-family: var(--ds-font-display, inherit); font-size: 
 .opt { inline-size: 100%; min-block-size: 56px; padding: 12px 16px; text-align: start; border: 2px solid var(--c-strong); border-radius: var(--r-btn); background: var(--c-alt); color: var(--c-text); font: inherit; font-weight: var(--w); cursor: pointer; }
 .opt:hover { border-color: var(--c-text); }
 .opt[aria-pressed="true"] { border-color: var(--c-accent); background: var(--c-accent); color: var(--c-on-accent); }
+.opt:has(.price) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.price { flex: none; font-variant-numeric: tabular-nums; }
+.note { display: block; font-weight: var(--ds-weight-regular, 400); font-size: 14px; }
+.launcher { position: fixed; inset-block-end: max(16px, env(safe-area-inset-bottom)); inset-inline-end: 16px; z-index: 2147483000; }
+.window { inline-size: min(600px, 100vw - 32px); max-block-size: min(760px, 100dvh - 32px); padding: 0; border: 0; border-radius: min(var(--r), 28px); background: var(--c-page); color: var(--c-text); overflow: auto; overscroll-behavior: contain; outline: 1px solid var(--c-strong); }
+.window::backdrop { background: rgb(0 0 0 / .7); }
+.window .card { border: 0; border-radius: 0; box-shadow: none; padding-block-start: 8px; }
+.bar { position: sticky; inset-block-start: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 24px; background: var(--c-page); border-block-end: 1px solid var(--c-strong); }
+.title { font-family: var(--ds-font-display, inherit); font-weight: var(--ds-heading-weight, 700); text-transform: var(--ds-heading-transform, uppercase); }
+.x { min-block-size: 44px; padding: 0 16px; border: 2px solid var(--c-strong); border-radius: var(--r-btn); background: var(--c-alt); color: var(--c-text); font: inherit; font-weight: var(--w); cursor: pointer; }
+@media (max-width: 599px) { .window { inline-size: 100vw; max-inline-size: 100vw; block-size: 100dvh; max-block-size: 100dvh; margin: 0; border-radius: 0; } }
 .field { display: grid; gap: 6px; margin-block-end: 16px; }
 label, .label { font-weight: var(--w); }
 .hint { color: var(--c-muted); font-size: 14px; margin: 0; }
@@ -67,6 +78,7 @@ a { color: var(--c-link); }
   .step { animation: enter var(--ds-motion-dur-base, 300ms) var(--ds-motion-ease-standard, ease-in-out); }
   .opt, .chip, .btn { transition: background-color var(--ds-motion-dur-fast, 200ms), border-color var(--ds-motion-dur-fast, 200ms), transform var(--ds-motion-dur-fast, 200ms); }
   .opt:active, .btn:active { transform: scale(.98); }
+  .window[open] { animation: enter var(--ds-motion-dur-base, 300ms) var(--ds-motion-ease-standard, ease-in-out); }
   @keyframes enter { from { transform: translateY(6px); } }
 }
 @media (forced-colors: active) { .opt[aria-pressed="true"] { outline: 3px solid CanvasText; } .dot[data-on] { background: CanvasText; } }

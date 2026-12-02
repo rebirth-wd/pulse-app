@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { FeatureKey } from "./features";
-import { EnquiryStatus, Journey, SALES_PROJECT, SiteFormConfig } from "./core";
+import { EnquiryStatus, Journey, SALES_PROJECT, SiteFormConfig, SUPPLY_PROJECT } from "./core";
 import { Entitlements } from "./plans";
 
 export const OrgRole = z.enum(["admin", "member"]);
@@ -143,6 +143,7 @@ export const FormConfigUpdate = SiteFormConfig.superRefine((cfg, ctx) => {
   const seen = new Set<string>();
   cfg.projects.forEach((p, i) => {
     if (p.value === SALES_PROJECT) ctx.addIssue({ code: "custom", path: ["projects", i, "value"], message: "That value is kept for sales pitches. Choose another." });
+    if (p.value === SUPPLY_PROJECT) ctx.addIssue({ code: "custom", path: ["projects", i, "value"], message: "That value is kept for supply-only orders. Choose another." });
     if (seen.has(p.value)) ctx.addIssue({ code: "custom", path: ["projects", i, "value"], message: "Each project needs a different value." });
     seen.add(p.value);
     if ((p.priceMin == null) !== (p.priceMax == null))

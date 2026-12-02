@@ -7,10 +7,11 @@ export const STARTER_FORM: SiteFormConfig = {
     { value: "bathroom", label: "Bathroom" },
     { value: "other", label: "Something else" },
   ],
-  budgets: ["Under $30k", "$30k to $60k", "$60k to $100k", "Over $100k"],
+  // No budget question (D66): a customer asking for a quote should not have to guess the price first.
+  budgets: [],
   timings: ["As soon as possible", "In the next 3 months", "Just planning"],
-  // A new business starts with the questions that put off people who are only selling (D63).
-  required: ["budget", "timing"],
+  // A new business starts with a question that puts off people who are only selling (D63).
+  required: ["timing"],
 };
 
 /** Australian Privacy Act consent wording, as on the demo site. */

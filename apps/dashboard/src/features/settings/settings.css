@@ -1,4 +1,4 @@
-/* Settings page colour (Rebirth, D66). --ds-* tokens only; each tinted header uses a tested text/background pair. */
+/* Settings page colour (Rebirth, D67). --ds-* tokens only; each tinted header uses a tested text/background pair. */
 .pulse-settings { display: grid; gap: var(--ds-space-6); }
 .pulse-settings > * { min-inline-size: 0; }
 .pulse-settings__intro > * { margin: 0; }

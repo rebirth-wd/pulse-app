@@ -48,7 +48,7 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
 });
 
-test("upgrades the fallback form, then a keyboard-only visitor gets a price range and sends an enquiry", async ({ page }) => {
+test("upgrades the fallback form, then a keyboard-only visitor answers one question at a time and sends an enquiry", async ({ page }) => {
   await page.goto("/about.html");
   await page.goto("/index.html?utm_source=e2e");
   await expect(widget(page)).toHaveAttribute("data-state", "widget");
@@ -72,7 +72,7 @@ test("upgrades the fallback form, then a keyboard-only visitor gets a price rang
   await widget(page).getByLabel("Suburb").fill("Paddington");
   await page.keyboard.press("Enter");
 
-  await expect(heading(page)).toHaveText("Where should we send your price range?");
+  await expect(heading(page)).toHaveText("Where should we send your quote?");
   await expect(widget(page).locator(".estimate")).toContainText("$28,000 to $65,000");
   await expect(widget(page).getByRole("list", { name: "Your answers" }).getByRole("button")).toHaveText(["Bathroom", "$30k to $50k", "Skipped", "Paddington"]);
   await axe(page);
@@ -245,4 +245,91 @@ test.describe("reduced motion", () => {
     });
     expect(motion).toEqual({ running: 0, styled: 0 });
   });
+});
+
+test("floating window: opened from a link, it takes a supply-only order by keyboard and files it with the listed price (D66)", async ({ page }) => {
+  let configCalls = 0;
+  page.on("request", (r) => {
+    if (r.url().includes("/v1/widget/config")) configCalls++;
+  });
+  await page.goto("/floating.html");
+  const dialog = widget(page).getByRole("dialog", { name: "Get a quote" });
+  await expect(widget(page).getByRole("button", { name: "Get a quote" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  // Nothing is asked of Pulse until the visitor opens the form.
+  expect(configCalls).toBe(0);
+
+  await page.locator("#open-supply").focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/floating\.html$/);
+  await expect(heading(page)).toHaveText("Which suburb is it going to?");
+  await expect(heading(page)).toBeFocused();
+  await expect(widget(page).getByRole("list", { name: "Your answers" }).getByRole("button")).toHaveText(["Order supply only", "3 m flat-pack kitchen, $6,900"]);
+  expect(configCalls).toBe(1);
+  await axe(page);
+  await targetsAtLeast24px(widget(page));
+  // The page behind does not scroll while the window is open.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe("hidden");
+
+  await widget(page).getByLabel("Suburb").fill("Ascot");
+  await page.keyboard.press("Enter");
+  await expect(heading(page)).toHaveText("Who is the order for?");
+  await expect(widget(page).locator(".estimate")).toContainText("Nothing is charged now");
+  await widget(page).getByLabel(/Your name/).fill("Sam Lead");
+  await widget(page).getByLabel(/Email/).fill("sam@lead.example");
+  await widget(page).getByRole("checkbox").check();
+  await axe(page);
+  await takeAPersonsTime(page);
+  await widget(page).getByRole("button", { name: "Send my order request" }).click();
+  await expect(heading(page)).toHaveText("Thanks, we have your order request");
+  await axe(page);
+
+  const rows = await db("SELECT status, project, project_label, budget, timing, suburb, estimate_min, estimate_max FROM enquiries");
+  expect(rows).toEqual([{ status: "new", project: "supply-only", project_label: "Supply only: 3 m flat-pack kitchen", budget: null, timing: null, suburb: "Ascot", estimate_min: 6900, estimate_max: 6900 }]);
+
+  // Esc closes it, focus goes back to the link that opened it and the page scrolls again.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#open-supply")).toBeFocused();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
+});
+
+test("floating window: the corner button asks quote or supply only, a link can answer for the visitor, and focus stays inside (D66)", async ({ page }) => {
+  await page.goto("/floating.html");
+  const dialog = widget(page).getByRole("dialog", { name: "Get a quote" });
+  await widget(page).getByRole("button", { name: "Get a quote" }).click();
+  await expect(heading(page)).toHaveText("How can we help?");
+  await expect(widget(page).getByRole("button", { name: /Get a quote.*price it for you/ })).toBeVisible();
+  await expect(widget(page).getByRole("button", { name: /Order supply only/ })).toBeVisible();
+  await axe(page);
+  await targetsAtLeast24px(widget(page));
+  // Tab never leaves the window for the page behind it.
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("A");
+  }
+  await widget(page).getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+
+  // A link that names the path and the project skips both questions.
+  await page.locator("#open-quote").click();
+  await expect(heading(page)).toHaveText(/budget/);
+  await expect(widget(page).getByRole("list", { name: "Your answers" }).getByRole("button")).toHaveText(["Get a quote", "Bathroom"]);
+  await widget(page).getByRole("button", { name: "Close" }).click();
+
+  // A phone gets the whole screen.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.locator("#open-any").click();
+  await expect(dialog).toBeVisible();
+  await axe(page); // also waits for the window's entrance animation, which starts it 6px low
+  const box = await dialog.boundingBox();
+  expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 780 });
+});
+
+test("floating window: when Pulse cannot be reached the link goes where it always went", async ({ page }) => {
+  await page.route("**/v1/widget/config*", (r) => r.abort());
+  await page.goto("/floating.html");
+  await page.locator("#open-quote").click();
+  await expect(page).toHaveURL(/index\.html$/);
 });

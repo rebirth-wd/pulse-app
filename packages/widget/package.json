@@ -1,6 +1,6 @@
 {
   "name": "@rebirth-wd/pulse-widget",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "<pulse-enquiry>: the Rebirth Pulse enquiry widget. Custom element with an open Shadow DOM that upgrades a site's own fallback form.",
   "license": "UNLICENSED",
   "type": "module",

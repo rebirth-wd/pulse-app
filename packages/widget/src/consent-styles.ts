@@ -1,6 +1,6 @@
 /**
  * Shadow-root styles for <pulse-consent>. Same token approach as the enquiry widget: --ds-* variables cross the
- * shadow boundary so the client's brand applies, with the Rebirth defaults (D66) as fallbacks.
+ * shadow boundary so the client's brand applies, with the Rebirth defaults (D67) as fallbacks.
  *
  * The three buttons are one grid row of equal columns, so they are always the same size. Only "Accept both"
  * is filled (white, like every primary Rebirth button); the other two are neutral with the same border weight.

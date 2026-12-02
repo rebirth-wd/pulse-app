@@ -1,14 +1,30 @@
 # @rebirth-wd/pulse-widget
 
-## 0.4.0
+## 0.5.0
 
 ### Minor Changes
 
-- Rebirth design system (D66) replaces Subtropic.
+- Rebirth design system (D67) replaces Subtropic.
   
   **design-system (breaking for anyone relying on the old look, class names unchanged):** token values now come from the Rebirth Design System canvas: a dark Midnight page, white text, tinted-glass cards, solid white 12px buttons with a spinning hover glow, uppercase Oxanium headings and DM Sans text. New tokens: `--ds-color-accent-text`, `--ds-color-cta-hover`, `--ds-heading-weight`, `--ds-heading-transform`, `--ds-heading-tracking`, `--ds-weight-regular`, `--ds-weight-strong`, `--ds-radius-slab`, `--ds-glass-*`, `--ds-glow-*`, `--ds-canvas`. `--ds-color-accent` is now a fill only; use `--ds-color-accent-text` to colour text. Shadows are `none`. Fonts to self-host are now Oxanium and DM Sans. The dashboard lead card is styled as `li.ds-lead`, so `<p class="ds-lead">` is an intro paragraph again.
   
   **pulse-widget:** the enquiry form and the consent banner use the Rebirth look when the page has no design system (dark glass card, white text, white 12px button). Pages that load the design system are unaffected: they still take every colour from its tokens.
+
+## 0.4.0
+
+### Minor Changes
+
+- Two ways in, in a guided form that can float (D66).
+  
+  - `<pulse-enquiry items='[…]'>` takes supply-only order requests for the page's fixed price list beside quote requests; `path="supply"` or `path="quote"` settles which.
+  - `<pulse-enquiry floating launcher="Get a quote">` opens the form in a modal window from any `data-pulse-open` link or the corner button.
+  - `EnquiryCreate` accepts `kind: "supply"` with `item` and `itemPrice`; `SUPPLY_PROJECT` and `SUPPLY_PROJECT_LABEL` name the lead it becomes.
+  - The contact step no longer says "Where should we send your price range?".
+
+### Patch Changes
+
+- Updated dependencies
+  - @rebirth-wd/shared@0.5.0
 
 ## 0.3.0
 
