@@ -150,6 +150,12 @@ export const EnquiryCreate = z.object({
     .record(z.string().max(30), z.string().trim().max(60))
     .refine((v) => Object.keys(v).length <= MAX_FORM_QUESTIONS, "Too many answers.")
     .optional(),
+  /**
+   * True when the website's own back-up form sent this (no JavaScript, or the Pulse form could not load; D71).
+   * That form is built into the site and can be behind the dashboard's settings, so an enquiry from it is never
+   * refused for a compulsory answer it did not ask for: the lead is kept and the question is marked not answered.
+   */
+  fallback: z.boolean().optional(),
   /** Milliseconds between the form appearing and being sent. Under MIN_FILL_MS is treated as a script. */
   elapsedMs: z.number().int().nonnegative().max(2_147_483_647).optional(),
 });

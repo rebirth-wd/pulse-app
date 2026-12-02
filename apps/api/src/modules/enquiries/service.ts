@@ -68,6 +68,9 @@ export async function createSupplyOrder(client: PgClient, site: LoadedSite, inpu
   );
 }
 
+/** Stored as the answer to a compulsory own question the website's back-up form did not ask (D71). */
+export const NOT_ASKED = "Not answered (sent from the website's back-up form)";
+
 /** Validates the answers against the site's own form config, computes the ballpark server-side, stores the lead. */
 export async function createEnquiry(client: PgClient, site: LoadedSite, input: EnquiryCreateParsed): Promise<EnquiryRow> {
   const form = site.config.form;
@@ -85,9 +88,11 @@ export async function createEnquiry(client: PgClient, site: LoadedSite, input: E
   for (const q of questionsFor(form, project.value)) {
     const given = input.answers?.[q.id];
     if (given && q.options.includes(given)) details.push({ question: q.label, answer: given });
+    else if (q.required && input.fallback) details.push({ question: q.label, answer: NOT_ASKED });
     else if (q.required) missing[`q:${q.id}`] = `Choose an answer: ${q.label}`;
   }
-  if (Object.keys(missing).length) throw new MissingAnswersError(missing);
+  // The website's back-up form can be behind the dashboard's settings (D71): keep the lead rather than refuse it.
+  if (Object.keys(missing).length && !input.fallback) throw new MissingAnswersError(missing);
   return inTenant(client, site.tenantId, (r) =>
     r.enquiries.create({
       siteId: site.siteId,
