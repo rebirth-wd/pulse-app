@@ -12,6 +12,7 @@
  */
 import { z } from "zod";
 import { MODULE_KEYS, type ModuleKey } from "./plans";
+import { checkRichText, isRichTextDoc, RICH_TEXT_MAX_CHARS, type RichTextDoc } from "./rich-text";
 
 export const SITE_CONFIG_VERSION = 1;
 /** Where a website serves its config. */
@@ -31,7 +32,7 @@ export const ADDON_LABELS: Record<AddonKey, string> = { bookings: "Bookings", ca
 /** Add-ons that exist today. */
 export const LIVE_ADDONS: readonly AddonKey[] = [];
 
-export const FIELD_TYPES = ["text", "longtext", "markdown", "date", "number", "price", "boolean", "select", "image", "url", "phone", "email"] as const;
+export const FIELD_TYPES = ["text", "longtext", "markdown", "richtext", "slug", "date", "number", "price", "boolean", "select", "image", "url", "phone", "email"] as const;
 export const FieldType = z.enum(FIELD_TYPES);
 export type FieldType = z.infer<typeof FieldType>;
 
@@ -56,7 +57,7 @@ export const SiteField = z.object({
     .max(40)
     .optional(),
   /** Most characters, for text fields. Defaults by type. */
-  max: z.number().int().min(1).max(20_000).optional(),
+  max: z.number().int().min(1).max(RICH_TEXT_MAX_CHARS).optional(),
 });
 export type SiteField = z.infer<typeof SiteField>;
 
@@ -82,7 +83,7 @@ export const SiteConfig = z
      * older Pulse. A site with collections or slots uses `content` whether or not it is listed.
      */
     features: z.array(Key).max(30).default([]),
-    collections: z.array(SiteCollection).max(12).default([]),
+    collections: z.array(SiteCollection).max(24).default([]),
     /** Single values the owner may change: opening hours, a phone number, a banner message. */
     slots: z.array(SiteField).max(40).default([]),
   })
@@ -153,14 +154,17 @@ export function sortFeatures(features: readonly string[]): { modules: ModuleKey[
 /** An image value: where it is and what it shows. */
 export const ImageValue = z.object({ url: z.string(), alt: z.string() });
 export type ImageValue = z.infer<typeof ImageValue>;
-export type FieldValue = string | number | boolean | ImageValue | null;
+export type FieldValue = string | number | boolean | ImageValue | RichTextDoc | null;
 export type FieldValues = Record<string, FieldValue>;
 
-const TEXT_MAX: Partial<Record<FieldType, number>> = { text: 200, longtext: 2000, markdown: 20_000, url: 600, phone: 40, email: 200 };
+const TEXT_MAX: Partial<Record<FieldType, number>> = { text: 200, slug: 80, longtext: 2000, markdown: 20_000, url: 600, phone: 40, email: 200 };
 const HTTPS = /^https:\/\/[^\s]+$/;
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
 
-function checkOne(f: SiteField, raw: unknown): { value: FieldValue } | { problem: string } {
+/** A slug: the last part of a page's address. Lower-case letters, numbers and single hyphens. */
+export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** `stored`: the value was checked when it was saved, so a read does not walk a long document again. */
+function checkOne(f: SiteField, raw: unknown, stored = false): { value: FieldValue } | { problem: string } {
   const empty = raw === undefined || raw === null || raw === "" || (f.type === "image" && typeof raw === "object" && !(raw as { url?: unknown }).url);
   if (empty) return f.required && f.type !== "boolean" ? { problem: `Add ${f.label.toLowerCase()}.` } : { value: f.type === "boolean" ? false : null };
   switch (f.type) {
@@ -180,12 +184,19 @@ function checkOne(f: SiteField, raw: unknown): { value: FieldValue } | { problem
       if (alt.length > 200) return { problem: "Keep the description under 200 characters." };
       return { value: { url, alt } };
     }
+    case "richtext": {
+      if (stored) return { value: isRichTextDoc(raw) ? raw : null };
+      const r = checkRichText(raw, f.max);
+      if ("problem" in r) return r;
+      return r.doc === null && f.required ? { problem: `Add ${f.label.toLowerCase()}.` } : { value: r.doc };
+    }
     default: {
       if (typeof raw !== "string") return { problem: "Enter some text." };
       // Markdown and long text keep their line breaks and leading spaces; one-line fields are trimmed.
       const v = f.type === "markdown" || f.type === "longtext" ? raw : raw.trim();
       const max = Math.min(f.max ?? Infinity, TEXT_MAX[f.type] ?? 200);
       if (v.length > max) return { problem: `Keep it under ${max} characters.` };
+      if (f.type === "slug" && !SLUG.test(v)) return { problem: "Use lower-case letters, numbers and hyphens, like our-new-showroom." };
       if (f.type === "date" && !isDate(v)) return { problem: "Choose a date." };
       if (f.type === "url" && !HTTPS.test(v)) return { problem: "Enter a full address starting with https://" };
       if (f.type === "email" && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v)) return { problem: "Enter an email address." };
@@ -216,7 +227,7 @@ export function checkValues(fields: readonly SiteField[], input: Record<string, 
 export function shapeValues(fields: readonly SiteField[], stored: Record<string, unknown>): FieldValues {
   const out: FieldValues = {};
   for (const f of fields) {
-    const r = checkOne({ ...f, required: false }, stored[f.key]);
+    const r = checkOne({ ...f, required: false }, stored[f.key], true);
     out[f.key] = "value" in r ? r.value : f.type === "boolean" ? false : null;
   }
   return out;

@@ -16,7 +16,7 @@ import {
 } from "@rebirth-wd/shared";
 import type { Context } from "hono";
 import type { AppEnv, PulseModule } from "../../types";
-import { MEDIA_FILE, mediaKey, mediaType, storeImage } from "./images";
+import { MEDIA_FILE, mediaKey, mediaType, storeImage } from "../../lib/images";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** How long a website's read of published content may be cached. Edits show up within this time. */

@@ -1,5 +1,6 @@
 import { ENTRIES_MAX_PER_COLLECTION, findSiteKey, inTenant, type SiteEntryRow, type TenantRepos } from "@rebirth-wd/db";
 import {
+  CONTENT_IMAGE_MAX_BYTES,
   checkValues,
   shapeValues,
   SiteEntryCreate,
@@ -8,6 +9,7 @@ import {
   SiteKey,
   SiteSlotValues,
   type FieldValues,
+  type ContentImage,
   type ModuleLocked,
   type PublicSiteData,
   type SiteCollection,
@@ -17,6 +19,7 @@ import {
   type SitePublishStarted,
 } from "@rebirth-wd/shared";
 import type { Context } from "hono";
+import { MEDIA_FILE, mediaKey, mediaType, storeImage } from "../../lib/images";
 import { publishState, startPublish } from "../../lib/publish";
 import { withinLimit } from "../../lib/rate-limit";
 import { siteConfigState } from "../../lib/site-config";
@@ -31,6 +34,7 @@ const PUBLIC_CORS = { "access-control-allow-origin": "*" };
 const invalid = (c: Context<AppEnv>, fields: Record<string, string>) => c.json({ error: "validation", fields }, 422);
 const notFound = (c: Context<AppEnv>) => c.json({ error: "not_found" }, 404);
 const body = (c: Context<AppEnv>) => c.req.json().catch(() => null);
+const publicBase = (c: Context<AppEnv>) => (c.env.PUBLIC_API_URL ?? new URL(c.req.url).origin).replace(/\/+$/, "");
 type Problems = { problems: Record<string, string> };
 
 const toEntry = (collection: SiteCollection, r: SiteEntryRow): SiteEntry => ({
@@ -153,6 +157,30 @@ export const siteData: PulseModule = {
       });
       if (!out) return notFound(c);
       return "problems" in out ? invalid(c, out.problems) : c.json(out);
+    });
+
+    // Image uploads for a site's entries and slots (D72). Off until the bucket exists; images then go in by address.
+    app.post("/dashboard/sites/:siteId/images", async (c) => {
+      const siteId = c.req.param("siteId");
+      const bucket = c.env.CONTENT_BUCKET;
+      if (!bucket) return c.json({ error: "uploads_off" }, 409);
+      if (Number(c.req.header("content-length") ?? 0) > CONTENT_IMAGE_MAX_BYTES) return c.json({ error: "too_large" }, 413);
+      // Only for a website of this business that has described itself.
+      const known = await inTenant(await c.var.db(), c.var.auth.tenantId, async (r) => !!(await configOf(r, siteId)));
+      if (!known) return notFound(c);
+      const stored = await storeImage(bucket, c.var.auth.tenantId, await c.req.arrayBuffer());
+      if ("error" in stored) return c.json({ error: stored.error }, stored.error === "too_large" ? 413 : 415);
+      return c.json<ContentImage>({ url: `${publicBase(c)}/v1/site-media/${stored.file}` }, 201);
+    });
+
+    // Public: uploaded images. Names are random and never reused, so they cache for a year. No database.
+    app.get("/site-media/:file", async (c) => {
+      const file = c.req.param("file");
+      const object = c.env.CONTENT_BUCKET && MEDIA_FILE.test(file) ? await c.env.CONTENT_BUCKET.get(mediaKey(file)) : null;
+      if (!object) return c.json({ error: "not_found" }, 404, PUBLIC_CORS);
+      return new Response(object.body, {
+        headers: { "content-type": mediaType(file), "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff", ...PUBLIC_CORS },
+      });
     });
 
     // "Publish now" (D70): starts the website's own rebuild so published changes show in a couple of minutes. Any

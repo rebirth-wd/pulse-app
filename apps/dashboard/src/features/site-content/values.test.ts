@@ -32,3 +32,18 @@ describe("site content form values", () => {
     expect([preview("Hi"), preview(3), preview(true), preview(null), preview({ url: "x", alt: "y" })]).toEqual(["Hi", "3", "Yes", "", ""]);
   });
 });
+
+describe("rich text and links (D72)", () => {
+  const body = f("body", "richtext");
+  const doc = { type: "doc" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: "Hi" }] }] };
+  it("keeps a document as it is and starts an empty one", async () => {
+    const { toHref } = await import("./values");
+    expect(toDrafts([body], { body: doc }).body).toBe(doc);
+    expect(toDrafts([body], undefined).body).toEqual({ type: "doc", content: [] });
+    expect(fromDrafts([body], { body: doc }).values.body).toBe(doc);
+    expect(fromDrafts([body], { body: "" }).values.body).toBeNull();
+    expect(preview(doc)).toBe("");
+    expect([toHref("example.com/a"), toHref(" https://example.com "), toHref("hi@example.com"), toHref("/about/"), toHref("tel:+61 7 5550 1234")]).toEqual(["https://example.com/a", "https://example.com", "mailto:hi@example.com", "/about/", "tel:+61 7 5550 1234"]);
+    expect([toHref(""), toHref("javascript:alert(1)"), toHref("http://example.com"), toHref("//evil.example")]).toEqual([null, null, null, null]);
+  });
+});

@@ -153,6 +153,8 @@ export interface DashboardClient {
   /** The site's single values (hours, phone, banner). `saveSlots` changes only the ones sent. */
   slots(siteId: string): Promise<SiteSlotValues>;
   saveSlots(siteId: string, values: FieldValues): Promise<SiteSlotValues>;
+  /** Uploads an image for a site's content (D72) and returns its public address. Fails with `uploads_off`, `too_large` or `not_an_image`. */
+  uploadSiteImage(siteId: string, file: Blob): Promise<ContentImage>;
   /** AI drafts (D39). 402 `module_locked` without the `ai` module. */
   aiStatus(): Promise<AiStatus>;
   /** Asks for a draft. Fails with `ai_off`, `vision_off`, `limit_reached` or `ai_failed`. */
@@ -214,6 +216,7 @@ export function createDashboardClient(
     deleteEntry: (siteId, id) => call(`/sites/${encodeURIComponent(siteId)}/entries/${encodeURIComponent(id)}`, { method: "DELETE" }),
     slots: (siteId) => call(`/sites/${encodeURIComponent(siteId)}/slots`),
     saveSlots: (siteId, values) => call(`/sites/${encodeURIComponent(siteId)}/slots`, json("PUT", { values })),
+    uploadSiteImage: (siteId, file) => call(`/sites/${encodeURIComponent(siteId)}/images`, { method: "POST", body: file, headers: { "content-type": file.type } }),
     aiStatus: () => call("/ai"),
     aiDraft: (body) => call("/ai/draft", json("POST", body)),
   };

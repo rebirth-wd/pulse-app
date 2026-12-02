@@ -15,6 +15,10 @@
     "@clerk/react": "^6.19.7",
     "@rebirth-wd/design-system": "workspace:^",
     "@rebirth-wd/shared": "workspace:^",
+    "@tiptap/extension-image": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/react": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

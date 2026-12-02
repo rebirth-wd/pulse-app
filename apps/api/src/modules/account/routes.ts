@@ -1,5 +1,5 @@
 import { inTenant, type SiteConfigRow, type SiteWithKeys } from "@rebirth-wd/db";
-import { FormConfigUpdate, SiteFormConfig, type DashboardMe, type DashboardSite } from "@rebirth-wd/shared";
+import { CONTENT_IMAGE_MAX_BYTES, FormConfigUpdate, SiteFormConfig, type DashboardMe, type DashboardSite } from "@rebirth-wd/shared";
 import { requireAdmin } from "../../lib/auth";
 import { publicEntitlements, requireModule } from "../../lib/entitlements";
 import { publishState } from "../../lib/publish";
@@ -17,6 +17,7 @@ const toSite = (env: Bindings, s: SiteWithKeys, config?: SiteConfigRow): Dashboa
   formConfig: SiteFormConfig.parse(s.formConfig),
   siteConfig: siteConfigState(config),
   publishNow: publishState(env, s.keys).on,
+  uploads: { enabled: !!env.CONTENT_BUCKET, maxBytes: CONTENT_IMAGE_MAX_BYTES },
 });
 
 /** Who am I, which business, which sites; org admins edit each site's enquiry form (D20). */

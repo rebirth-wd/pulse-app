@@ -13,6 +13,7 @@ export * from "./operator";
 export * from "./features";
 export * from "./support";
 export * from "./site-config";
+export * from "./rich-text";
 export {
   createPulseClient,
   createDashboardClient,

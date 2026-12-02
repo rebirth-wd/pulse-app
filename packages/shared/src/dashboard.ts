@@ -108,6 +108,8 @@ export const DashboardSite = z.object({
   siteConfig: SiteConfigState.optional(),
   /** True when "Publish now" can start a rebuild of this website (D70). Optional for the same reason. */
   publishNow: z.boolean().optional(),
+  /** Image uploads for this site's content (D72). Off until storage is set up on the server; images then go in by address. */
+  uploads: z.object({ enabled: z.boolean(), maxBytes: z.number().int() }).optional(),
 });
 export type DashboardSite = z.infer<typeof DashboardSite>;
 

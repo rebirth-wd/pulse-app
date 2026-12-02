@@ -15,7 +15,7 @@
   // D3: DB through Hyperdrive. The deploy workflow looks up (or creates) the "pulse-db" config and writes its id here.
   // Local dev: CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://pulse_app:...@localhost/pulse
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
-  // D38: image uploads for site content. Off until a bucket exists (R2 may ask for a card on file even on its free
+  // D38, D72: image uploads for site content and for a site's own collections. Off until a bucket exists (R2 may ask for a card on file even on its free
   // tier). To switch on: `npx wrangler r2 bucket create pulse-content`, then uncomment.
   // "r2_buckets": [{ "binding": "CONTENT_BUCKET", "bucket_name": "pulse-content" }],
   // D39: Workers AI binding for AI drafts. Off until a provider is configured, a "Needs Alex" item (usage beyond the free daily
