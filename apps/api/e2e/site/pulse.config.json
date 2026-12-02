@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "features": ["analytics", "bookings"],
+  "collections": [
+    {
+      "key": "menu",
+      "label": { "one": "Menu item", "many": "Menu" },
+      "fields": [
+        { "key": "name", "label": "Name", "type": "text", "required": true },
+        { "key": "section", "label": "Section", "type": "select", "required": true, "options": [{ "value": "coffee", "label": "Coffee" }, { "value": "food", "label": "Food" }] },
+        { "key": "price", "label": "Price", "type": "price" },
+        { "key": "photo", "label": "Photo", "type": "image" },
+        { "key": "vegan", "label": "Vegan", "type": "boolean" }
+      ]
+    },
+    {
+      "key": "news",
+      "label": { "one": "News post", "many": "News" },
+      "order": "newest",
+      "fields": [
+        { "key": "title", "label": "Title", "type": "text", "required": true },
+        { "key": "date", "label": "Date", "type": "date" },
+        { "key": "body", "label": "Post", "type": "markdown" }
+      ]
+    }
+  ],
+  "slots": [
+    { "key": "hours", "label": "Opening hours", "type": "longtext", "help": "One line per day." },
+    { "key": "phone", "label": "Phone", "type": "phone", "required": true },
+    { "key": "banner", "label": "Banner message", "type": "text", "max": 80 }
+  ]
+}

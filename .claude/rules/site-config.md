@@ -20,4 +20,14 @@ One platform, many sites: a client site describes itself in a small config file 
 - Entries and slots (`site_configs`, `site_entries`, `site_slots`, `packages/db/src/site-data.ts`) hold JSON values. Every write goes through `checkValues()` against the site's current config, and every read through `shapeValues()`, so a field the site never declared is neither stored nor returned. Values of a field the site later drops stay stored.
 - `GET /v1/site-data?key=` is public: published entries and slots only, no ids, cached five minutes. Websites read it at build time or through a cache, never per page view (D9).
 - Routes under `/dashboard/sites/:siteId/...` belong to the `content` plan module (`requires: "content"`). The site id is always checked inside the tenant's scope.
-- Add-ons (`ADDON_KEYS`): a need the generic screens cannot cover (bookings, a product catalogue, a members area). Each is its own module folder in the API and the dashboard, built once, listed in `LIVE_ADDONS` when it ships, declared in a site's `features` and switched on per site. An add-on never changes another module.
+- Dashboard: `features/site-content/` draws the Content page from the config (`ContentPage` picks it over the fixed D38 editor when a site has collections or slots). `Field.tsx` is the one place a field type becomes an input. The shell hides a registry page whose module the site does not use. No client's name, trade or field names appear in this code.
+- E2E: `apps/api/e2e/site-config.spec.ts` reads `e2e/site/pulse.config.json` from the E2E host site through the real refresh route. The public data is cached five minutes per site key, so each test uses its own key.
+
+## Add-ons
+
+A need the generic screens cannot cover (bookings, a product catalogue, a members area) is an add-on: built once, switched on per site. None is built yet (`ADDON_KEYS` are the planned ones, `LIVE_ADDONS` is empty; a site may already list one in `features` and its dashboard says "planned"). An add-on is a per-client feature (`.claude/rules/per-client-features.md`) that a site also declares. To build one:
+
+1. Add its key to `FEATURE_KEYS` (shared and db, with the migration the feature rules ask for) and to `LIVE_ADDONS`. The operator's Features panel then switches it on per business, audited, off by default.
+2. API: its own folder under `apps/api/src/modules/<key>/`, one line in `registry.ts`, routes guarded with `requireFeature("<key>")`, its own tables with RLS. It reads the site's config for its settings; it never changes another module.
+3. Dashboard: its own folder under `apps/dashboard/src/features/<key>/` and its lines in `features/toggled.ts`.
+4. It shows for a business only when the site lists it in `features` AND the operator switched it on AND the plan rules allow it. Off means nothing runs and nothing shows.
