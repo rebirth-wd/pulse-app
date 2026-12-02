@@ -47,3 +47,17 @@ describe("rich text and links (D73)", () => {
     expect([toHref(""), toHref("javascript:alert(1)"), toHref("http://example.com"), toHref("//evil.example")]).toEqual([null, null, null, null]);
   });
 });
+
+describe("opening hours (D73)", () => {
+  const hours = f("hours", "hours");
+  const closed = { mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null };
+  it("starts closed every day and sends what the editor holds", () => {
+    expect(toDrafts([hours], undefined).hours).toEqual({ week: closed, exceptions: [] });
+    // Free text stored before the field became hours is not shown as hours.
+    expect(toDrafts([hours], { hours: "Mon to Fri 9 to 5" }).hours).toEqual({ week: closed, exceptions: [] });
+    const value = { week: { ...closed, mon: { open: "09:00", close: "17:00" } }, exceptions: [{ date: "2026-12-25" }] };
+    expect(toDrafts([hours], { hours: value }).hours).toBe(value);
+    expect(fromDrafts([hours], { hours: value }).values.hours).toBe(value);
+    expect(fromDrafts([hours], { hours: "" }).values.hours).toBeNull();
+  });
+});

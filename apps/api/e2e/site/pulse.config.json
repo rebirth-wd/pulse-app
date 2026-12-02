@@ -47,6 +47,12 @@
   "slots": [
     { "key": "hours", "label": "Opening hours", "type": "longtext", "help": "One line per day." },
     { "key": "phone", "label": "Phone", "type": "phone", "required": true },
-    { "key": "banner", "label": "Banner message", "type": "text", "max": 80 }
+    { "key": "banner", "label": "Banner message", "type": "text", "max": 80 },
+    { "key": "opening", "label": "Opening times", "type": "hours", "group": "trading" },
+    { "key": "home_title", "label": "Home page title", "type": "text", "max": 60, "group": "search" }
+  ],
+  "groups": [
+    { "key": "trading", "label": "Trading hours", "help": "Shown in the footer and on the contact page." },
+    { "key": "search", "label": "Search engines", "help": "What Google shows for each page." }
   ]
 }

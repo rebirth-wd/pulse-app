@@ -1,5 +1,6 @@
-import { isRichTextDoc, type SiteField } from "@rebirth-wd/shared";
+import { isHoursValue, isRichTextDoc, type SiteField } from "@rebirth-wd/shared";
 import { lazy, Suspense } from "react";
+import { emptyHours, Hours } from "./Hours";
 import { UploadButton } from "./uploads";
 import type { Draft } from "./values";
 
@@ -66,6 +67,15 @@ export function Field({ id, field, value, error, onChange }: { id: string; field
       </div>
     );
   }
+
+  if (field.type === "hours")
+    return (
+      <fieldset className="ds-fieldset pulse-stack" {...(described ? { "aria-describedby": described } : {})}>
+        <legend className="ds-label">{label}</legend>
+        <Hours id={id} value={isHoursValue(value) ? value : emptyHours()} onChange={onChange} />
+        {notes}
+      </fieldset>
+    );
 
   if (field.type === "image") {
     const img = typeof value === "object" && "url" in value ? value : { url: "", alt: "" };

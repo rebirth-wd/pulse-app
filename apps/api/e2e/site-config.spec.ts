@@ -85,7 +85,7 @@ test("before the website describes itself the dashboard is as it was; after, it 
 
   const res = await refresh();
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ status: "synced", version: 1, collections: 4, slots: 3, features: ["analytics", "bookings"] });
+  expect(await res.json()).toEqual({ status: "synced", version: 1, collections: 4, slots: 5, features: ["analytics", "bookings"] });
 
   await page.reload();
   // The site uses analytics and content, not the enquiry tracker: Leads and Settings go, though the plan has them.
@@ -204,12 +204,75 @@ test("site details are the single values the site declared; a news post is liste
   await noSideScroll(page);
 
   const data = await siteData();
-  expect(data.body.slots).toEqual({ hours: "Mon to Fri 6am to 2pm\nSat 7am to 12pm", phone: "07 5550 1234", banner: "Closed Boxing Day" });
+  expect(data.body.slots).toEqual({ hours: "Mon to Fri 6am to 2pm\nSat 7am to 12pm", phone: "07 5550 1234", banner: "Closed Boxing Day", opening: null, home_title: null });
   expect(data.body.collections.news!.map((e) => e.values.title)).toEqual(["New oven", "Winter hours"]);
 
   // A member edits content but cannot ask Pulse to read the website again.
   await page.getByText("How this page is set up").click();
   await expect(page.getByRole("button", { name: "Check the website again" })).toHaveCount(0);
+});
+
+test("opening times are set day by day, with a public holiday, under the site's own headings (D73)", async ({ page }) => {
+  await tenant();
+  expect((await refresh()).status).toBe(200);
+  await signIn(page);
+  await page.goto(`${DASHBOARD}/content?tab=details`);
+  // The site's groups are headings, in its order, after the slots that have none.
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Trading hours", "Search engines"]);
+  await expect(page.getByText("What Google shows for each page.")).toBeVisible();
+  await page.getByLabel("Phone", { exact: true }).fill("07 5550 1234");
+
+  // Every day starts closed. Open Monday with the usual times, then Saturday for the morning.
+  const hours = page.getByRole("group", { name: "Opening times (optional)" });
+  await expect(hours.getByText("Closed", { exact: true })).toHaveCount(7);
+  await hours.getByLabel("Monday", { exact: true }).check();
+  await hours.getByLabel("Monday opens").fill("06:00");
+  await hours.getByLabel("Monday closes").fill("14:00");
+  await hours.getByLabel("Saturday", { exact: true }).check();
+  await hours.getByLabel("Saturday opens").fill("07:00");
+  // A closing time before the opening time is refused in plain words, and nothing is saved.
+  await hours.getByLabel("Saturday closes").fill("06:30");
+  await page.getByRole("button", { name: "Save site details" }).click();
+  await expect(page.getByText("On Saturday the closing time must be after the opening time.")).toBeVisible();
+  await hours.getByLabel("Saturday closes").fill("12:00");
+
+  // Two special dates: one closed all day, one short day. They are stored in date order.
+  await hours.getByRole("button", { name: "Add a date" }).click();
+  await hours.getByLabel("Date 1", { exact: true }).fill("2026-12-25");
+  await hours.getByLabel("What it is (optional)").fill("Christmas Day");
+  await hours.getByRole("button", { name: "Add a date" }).click();
+  await hours.getByLabel("Date 2", { exact: true }).fill("2026-12-24");
+  await hours.getByLabel("Closed all day").nth(1).uncheck();
+  await hours.getByLabel("Date 2 closes").fill("12:00");
+  await page.getByLabel("Home page title (optional)").fill("Corner Cafe, open early");
+  await axe(page);
+  await noSideScroll(page);
+  await page.getByRole("button", { name: "Save site details" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Site details saved" })).toBeVisible();
+  // After saving, the form shows what was stored: the earlier date first.
+  await expect(hours.getByLabel("Date 1", { exact: true })).toHaveValue("2026-12-24");
+
+  const data = await siteData();
+  expect(data.body.slots.opening).toEqual({
+    week: { mon: { open: "06:00", close: "14:00" }, tue: null, wed: null, thu: null, fri: null, sat: { open: "07:00", close: "12:00" }, sun: null },
+    exceptions: [
+      { date: "2026-12-24", open: "09:00", close: "12:00" },
+      { date: "2026-12-25", label: "Christmas Day" },
+    ],
+  });
+  expect(data.body.slots.home_title).toBe("Corner Cafe, open early");
+
+  // Removing a date and closing every day empties the field.
+  await hours.getByRole("button", { name: "Remove date 1" }).click();
+  await hours.getByRole("button", { name: "Remove date 1" }).click();
+  await hours.getByLabel("Monday", { exact: true }).uncheck();
+  await hours.getByLabel("Saturday", { exact: true }).uncheck();
+  // The first save's message may still be showing, so wait for this save's own answer.
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/slots"));
+  await page.getByRole("button", { name: "Save site details" }).click();
+  expect((await saved).status()).toBe(200);
+  const rows = await db<{ values: Record<string, unknown> }>("SELECT jsonb_object_agg(key, value) AS values FROM site_slots WHERE key = 'opening'");
+  expect(rows[0]?.values?.opening ?? null).toBeNull();
 });
 
 test("a blog post is written in the text editor and reaches the website as a clean document (D73)", async ({ page }) => {

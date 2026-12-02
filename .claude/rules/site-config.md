@@ -39,6 +39,15 @@ One platform, many sites: a client site describes itself in a small config file 
 - The editor (`features/site-content/RichText.tsx`, Tiptap) is loaded with `lazy()`: never import it, or anything from `@tiptap/*`, outside that file.
 - The repository has no code formatter: never run one over existing files.
 
+## Opening hours and slot groups (D73, stage 2)
+
+- `hours` values are `HoursValue` (`packages/shared/src/hours.ts`): a week of `{ open, close }` or `null` (closed), plus dated `exceptions` (a public holiday, a short day). Times are the business's local time as `HH:MM`, dates `YYYY-MM-DD`. Every write goes through `checkHours`; a week with no open day and no dates is stored as empty.
+- A website decides what a passed date means: Pulse keeps it until the owner removes it (40 at most). A site should leave out dates before the day it is built.
+- `groups` in the config are headings for the slots; a slot names one with `group`. A slot with no group is shown first. A group is only a heading: slots are still stored and sent by key, so moving a slot between groups changes nothing in the data.
+- Business details, page headings and per-page search titles are plain slots in groups, named by the website (`<page>_title`...). Pulse knows nothing about pages: never add a field type or a screen for one page of one site.
+- `docs/SECTIONS.md` is the catalogue: a ready block for each section a site can switch on (business details, hours, banner, page text, SEO; blog, services, team, testimonials, FAQs, gallery, menu, specials, events, jobs, downloads). A new field type or limit is added there in the same change.
+- The editor is `features/site-content/Hours.tsx`. A new structured field type follows the same path: a value type and `check…` in shared, a case in `checkOne()`, `toDraft`/`fromDrafts` and `Field.tsx`, and a browser test.
+
 ## Add-ons
 
 A need the generic screens cannot cover (bookings, a product catalogue, a members area) is an add-on: built once, switched on per site. None is built yet (`ADDON_KEYS` are the planned ones, `LIVE_ADDONS` is empty; a site may already list one in `features` and its dashboard says "planned"). An add-on is a per-client feature (`.claude/rules/per-client-features.md`) that a site also declares. To build one:
