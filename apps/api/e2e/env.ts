@@ -1,6 +1,6 @@
 export const E2E_DB = "pulse_e2e";
 export const SITE_KEY = "pk_e2e_site_0001";
-/** The one E2E site with a "Publish now" target (D69); every other site has none. */
+/** The one E2E site with a "Publish now" target (D70); every other site has none. */
 export const PUBLISH_SITE_KEY = "pk_e2e_publish_site_01";
 export const HOST = "http://127.0.0.1:4400";
 export const API = "http://127.0.0.1:8787";

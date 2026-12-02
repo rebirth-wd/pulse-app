@@ -142,7 +142,7 @@ export interface DashboardClient {
   uploadContentImage(file: Blob): Promise<ContentImage>;
   /** Site config (D67): reads the website's config file again. Org admins only. Fails with `config_invalid` and friends. */
   refreshSiteConfig(siteId: string): Promise<SiteConfigRefreshed>;
-  /** Starts a rebuild of the website (D69). Fails with `publish_off`, `publish_failed` or `rate_limited`. */
+  /** Starts a rebuild of the website (D70). Fails with `publish_off`, `publish_failed` or `rate_limited`. */
   publishSite(siteId: string): Promise<SitePublishStarted>;
   /** Entries of one collection the site declared, drafts included. */
   listEntries(siteId: string, collection: string): Promise<SiteEntryList>;
@@ -219,8 +219,8 @@ export function createDashboardClient(
   };
 }
 
-export { API_VERSION, JOURNEY_MAX_PAGES, CONSENT_BANNER_VERSION, isRequired, MIN_FILL_MS, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type RequirableField } from "./constants";
-export type { EnquiryCreate, EnquiryCreated, Journey, WidgetConfig, SiteFormConfig, ProjectOption } from "./core";
+export { API_VERSION, JOURNEY_MAX_PAGES, CONSENT_BANNER_VERSION, isRequired, MAX_FORM_QUESTIONS, MIN_FILL_MS, questionsFor, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type RequirableField } from "./constants";
+export type { EnquiryCreate, EnquiryCreated, FormQuestion, Journey, WidgetConfig, SiteFormConfig, ProjectOption } from "./core";
 export type { ConsentConfig, ConsentRecord, ConsentRecorded, VisitorConsent, ConsentAction } from "./features";
 
 /** Consent banner client (public routes, called by <pulse-consent>). Same text/plain trick as enquiries: no preflight. */
@@ -281,7 +281,7 @@ export interface OperatorClient {
   /** Saves the plans given; the rest stay as they are. Answers with the grid as it is now. */
   savePlanFeatures(plans: PlanFeaturesUpdate["plans"]): Promise<PlanFeatures>;
   resetPlanFeatures(): Promise<PlanFeatures>;
-  /** What each of a business's websites declared about itself (D67), and whether "Publish now" is set up (D69). */
+  /** What each of a business's websites declared about itself (D67), and whether "Publish now" is set up (D70). */
   siteConfigs(tenantId: string): Promise<OperatorSiteConfigs>;
   /** Asks Pulse to read that website's config file again, exactly as the site's own deploy does. */
   checkSite(tenantId: string, siteId: string): Promise<SiteConfigRefreshed>;

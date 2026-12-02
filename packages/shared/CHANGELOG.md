@@ -1,5 +1,12 @@
 # @rebirth-wd/shared
 
+## 0.6.0
+
+### Minor Changes
+
+- A business's own questions on the enquiry form (D69). `SiteFormConfig.questions` (`FormQuestion`: buttons or a drop-down, optional or compulsory, per project), `EnquiryCreate.answers`, `DashboardEnquiry.details`, `questionsFor` and `MAX_FORM_QUESTIONS`. The widget asks them after the project and sends the answers. The floating window's title follows what the visitor is doing ("Order supply only" during an order). All additive and optional.
+- ae6c7e8: Site config (D67): `SiteConfig` (collections, slots, features), `defineSiteConfig`, `siteModules`, `checkValues`, `fetchSiteData` and the dashboard client's entry and slot calls. `DashboardSite.siteConfig` is new and optional.
+
 ## 0.5.0
 
 ### Minor Changes

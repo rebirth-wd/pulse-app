@@ -16,6 +16,8 @@ const item = (e: EnquiryRow) => e.projectLabel.replace(`${SUPPLY_PROJECT_LABEL}:
 function rows(e: EnquiryRow): Array<[string, string | null]> {
   return [
     isSupply(e) ? ["Order (supply only)", item(e)] : ["Project", e.projectLabel],
+    // The business's own questions, in the order they were asked (D69).
+    ...(e.details ?? []).map((d): [string, string] => [d.question, d.answer]),
     ["Budget", e.budget],
     ["Start", e.timing],
     ["Suburb", e.suburb],

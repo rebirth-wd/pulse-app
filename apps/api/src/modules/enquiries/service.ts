@@ -1,5 +1,5 @@
 import { inTenant, type EnquiryRow, type PgClient } from "@rebirth-wd/db";
-import { estimateFor, isRequired, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type EnquiryCreateParsed } from "@rebirth-wd/shared";
+import { estimateFor, isRequired, questionsFor, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type EnquiryCreateParsed } from "@rebirth-wd/shared";
 import type { LoadedSite } from "../../lib/site";
 
 export class UnknownProjectError extends Error {}
@@ -79,7 +79,14 @@ export async function createEnquiry(client: PgClient, site: LoadedSite, input: E
   const journey = input.journey && site.features.includes("consent-banner") && input.visitorConsent?.tracking !== true ? { ...input.journey, pages: [] } : input.journey;
   const inList = (v: string | undefined, list: string[]) => (v && list.includes(v) ? v : null);
   const answers = { budget: inList(input.budget, form.budgets), timing: inList(input.timing, form.timings), suburb: input.suburb, phone: input.phone };
-  const missing = Object.fromEntries(REQUIRABLE_FIELDS.filter((f) => isRequired(form, f) && !answers[f]).map((f) => [f, MISSING[f]]));
+  const missing: Record<string, string> = Object.fromEntries(REQUIRABLE_FIELDS.filter((f) => isRequired(form, f) && !answers[f]).map((f) => [f, MISSING[f]]));
+  // The business's own questions (D69): only those asked about this project, and only answers on their lists.
+  const details: Array<{ question: string; answer: string }> = [];
+  for (const q of questionsFor(form, project.value)) {
+    const given = input.answers?.[q.id];
+    if (given && q.options.includes(given)) details.push({ question: q.label, answer: given });
+    else if (q.required) missing[`q:${q.id}`] = `Choose an answer: ${q.label}`;
+  }
   if (Object.keys(missing).length) throw new MissingAnswersError(missing);
   return inTenant(client, site.tenantId, (r) =>
     r.enquiries.create({
@@ -97,6 +104,7 @@ export async function createEnquiry(client: PgClient, site: LoadedSite, input: E
       consentedAt: new Date(),
       estimateMin: est?.min ?? null,
       estimateMax: est?.max ?? null,
+      details: details.length ? details : null,
       journey: journey ? { ...journey, page: input.page } : input.page ? { page: input.page, pages: [] } : null,
     }),
   );

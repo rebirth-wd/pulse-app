@@ -1,4 +1,4 @@
-// Stand-in for outside services in E2E: Resend (email), OpenRouter (AI) and GitHub's "run this workflow" (D69). The local API is pointed here by
+// Stand-in for outside services in E2E: Resend (email), OpenRouter (AI) and GitHub's "run this workflow" (D70). The local API is pointed here by
 // RESEND_BASE_URL and OPENROUTER_BASE_URL, so no test can reach a real service or spend anything.
 // GET /sent lists what was received; DELETE /sent clears it.
 import { createServer } from "node:http";
@@ -49,7 +49,7 @@ createServer((req, res) => {
       sent.push({ kind: "ai", auth, body });
       return json(res, 200, { choices: [{ message: { role: "assistant", content: AI_REPLY } }] });
     }
-    // "Publish now" (D69): GitHub answers 204 with no body when it accepts a workflow_dispatch.
+    // "Publish now" (D70): GitHub answers 204 with no body when it accepts a workflow_dispatch.
     const dispatch = /^\/github\/repos\/([^/]+\/[^/]+)\/actions\/workflows\/([^/]+)\/dispatches$/.exec(path);
     if (req.method === "POST" && dispatch) {
       sent.push({ kind: "publish", auth, repo: dispatch[1], workflow: dispatch[2], body });

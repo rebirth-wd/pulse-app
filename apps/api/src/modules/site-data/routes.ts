@@ -155,7 +155,7 @@ export const siteData: PulseModule = {
       return "problems" in out ? invalid(c, out.problems) : c.json(out);
     });
 
-    // "Publish now" (D69): starts the website's own rebuild so published changes show in a couple of minutes. Any
+    // "Publish now" (D70): starts the website's own rebuild so published changes show in a couple of minutes. Any
     // member may: it publishes nothing new, it only brings forward what the site's scheduled check would do.
     app.post("/dashboard/sites/:siteId/publish", async (c) => {
       const siteId = c.req.param("siteId");
@@ -176,7 +176,7 @@ export const siteData: PulseModule = {
       if (!key.success) return c.json({ error: "invalid_site_key" }, 400, PUBLIC_CORS);
       const cache = typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : undefined;
       const cacheKey = new Request(`https://pulse-cache.internal/site-data/v1/${key.data}`);
-      // `fresh=1` skips the cached copy, for a deploy that must build with what was published a moment ago (D69).
+      // `fresh=1` skips the cached copy, for a deploy that must build with what was published a moment ago (D70).
       // It is limited per website before the database is opened; over the limit the cached copy is served as usual.
       const fresh = c.req.query("fresh") === "1" && (await withinLimit(c.env, c.env.PUBLISH_LIMITER, `fresh:${key.data}`));
       const hit = fresh ? undefined : await cache?.match(cacheKey);

@@ -1,4 +1,4 @@
--- D69: the operator console shows what each of a business's websites declared about itself (D67).
+-- D70: the operator console shows what each of a business's websites declared about itself (D67).
 -- Additive: one new read-only function, nothing existing changes. Like every operator read it is SECURITY DEFINER
 -- (pulse_app has no BYPASSRLS) and returns no lead data: only the site's own public description of itself.
 CREATE FUNCTION pulse_op_site_configs(tenant uuid)

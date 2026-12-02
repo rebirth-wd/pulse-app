@@ -26,7 +26,7 @@ export interface OperatorSiteConfigRow {
   error: string | null;
 }
 
-/** Operator console (D69): what each of one business's websites declared. Read-only, through pulse_op_site_configs. */
+/** Operator console (D70): what each of one business's websites declared. Read-only, through pulse_op_site_configs. */
 export async function operatorSiteConfigs(client: PgClient, tenantId: string): Promise<OperatorSiteConfigRow[]> {
   const { rows } = await client.query<Record<string, unknown>>("SELECT * FROM pulse_op_site_configs($1)", [tenantId]);
   return rows.map((r) => ({

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { publishState, publishTargets, startPublish } from "./publish";
 
-describe("publish now (D69)", () => {
+describe("publish now (D70)", () => {
   it("reads the targets and leaves out an entry that does not parse", () => {
     const t = publishTargets("pk_site_one_0001=acme/site-one:deploy.yml, pk_site_two_0001=acme/two:build.yaml@release, nonsense, pk_bad_key_00001=acme/../x:deploy.yml@a b,pk_x=a/b:c.yml");
     expect([...t]).toEqual([

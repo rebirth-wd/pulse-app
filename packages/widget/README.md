@@ -39,6 +39,18 @@ Give it the page's fixed price list and it also takes supply-only orders (buy a 
 - Give every opener a real `href` to a page that has the form in it. That is where the visitor goes without JavaScript, on a click that opens a new tab, and when Pulse cannot be reached (`fallback-href` does the same for the corner button).
 - Nothing is fetched from Pulse until the window is first opened.
 
+## The business's own questions
+
+A business can add up to 8 questions of its own in the dashboard (Settings, "Your own questions"): each is a
+choice from its own list, shown as buttons or as a drop-down, optional or compulsory, for every project or only
+some. The widget asks them straight after the project, one per screen, and sends the answers as
+`answers: { "<question id>": "<answer>" }`. The API keeps only answers that are on the question's list, stores
+them with the lead as they were worded, and refuses an enquiry that leaves a compulsory one out. They are not
+asked on a supply-only order or a sales pitch.
+
+A site's own fallback form does not know these questions. If one is compulsory, give the fallback a matching
+`<select name="answers[<question id>]">` and pass `answers` on, or its enquiries will be refused by Pulse.
+
 ## With a bundler (Astro, Vite)
 
 ```js

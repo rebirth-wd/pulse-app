@@ -41,7 +41,7 @@ jobs:
       SENTRY_DSN: ${{ secrets.SENTRY_DSN_API }}
       # Optional (D60): switches the on-call approve link on (Worker secret of the same name).
       ONCALL_GITHUB_TOKEN: ${{ secrets.ONCALL_GITHUB_TOKEN }}
-      # Optional (D69): switches "Publish now" on for the sites in PUBLISH_TARGETS (Worker secret of the same name).
+      # Optional (D70): switches "Publish now" on for the sites in PUBLISH_TARGETS (Worker secret of the same name).
       PUBLISH_GITHUB_TOKEN: ${{ secrets.PUBLISH_GITHUB_TOKEN }}
       WRANGLER_SEND_METRICS: "false"
     steps:

@@ -400,7 +400,11 @@ describe.skipIf(!serverUrl)("phase 1 migration on top of the current schema", ()
     await runMigrations(ownerUrl); // the Phase 1 migrations only: the rest is already applied
     await runMigrations(ownerUrl); // and running again is a no-op
 
-    expect(await snapshot()).toEqual(before);
+    // Everything that was there is unchanged. A later migration may add a column (additive, D43), so the rows
+    // are compared on the columns they had before: `enquiries.details` (D69) is new and empty for an old lead.
+    const after = await snapshot();
+    expect(after.enquiries.map(({ details, ...row }) => (expect(details).toBeNull(), row))).toEqual(before.enquiries);
+    expect({ ...after, enquiries: before.enquiries }).toEqual(before);
     expect((await owner.query("SELECT pulse_tenant_features($1) AS f", [ids.tenantId])).rows[0].f).toEqual([]);
     expect((await owner.query("SELECT * FROM pulse_site_access('pk_live_like_001')")).rows[0]).toMatchObject({ tenant_id: ids.tenantId, modules: before.modules, features: [] });
     for (const t of TABLES) expect((await owner.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n, t).toBe(0);

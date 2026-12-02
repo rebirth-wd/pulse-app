@@ -17,8 +17,11 @@
  * `data-pulse-project` / `data-pulse-item` answer the first question), and `launcher="Get a quote"` adds a
  * button fixed to the corner. Give each opener a real `href` to a page with the plain form: that is where it
  * goes without JavaScript or when Pulse cannot be reached. Config is fetched when the window is first opened.
+ *
+ * The business's own questions (D69, `form.questions`) come straight after the project, one per screen: buttons,
+ * or a drop-down for a long list. They are not asked on a supply-only order or a sales pitch.
  */
-import { createPulseClient, isRequired, PulseApiError, SALES_PROJECT, salesGateOn, SUPPLY_PROJECT, type EnquiryCreate, type EnquiryCreated, type PulseClient, type RequirableField, type WidgetConfig } from "@rebirth-wd/shared/client";
+import { createPulseClient, isRequired, PulseApiError, questionsFor, SALES_PROJECT, salesGateOn, SUPPLY_PROJECT, type EnquiryCreate, type EnquiryCreated, type FormQuestion, type PulseClient, type RequirableField, type WidgetConfig } from "@rebirth-wd/shared/client";
 import { consentAllows, onConsentChange, submitConsent } from "./consent-state";
 import { clearJourney, readJourney } from "./journey";
 import { css } from "./styles";
@@ -26,7 +29,10 @@ import { css } from "./styles";
 export const TAG_NAME = "pulse-enquiry";
 export const DEFAULT_API_BASE = "https://pulse-app-api.alexharris0079.workers.dev";
 
-type StepId = "path" | "project" | "item" | "budget" | "timing" | "suburb" | "contact";
+type FixedStep = "path" | "project" | "item" | "budget" | "timing" | "suburb" | "contact";
+/** `q:<id>` is one of the business's own questions (D69). */
+type StepId = FixedStep | `q:${string}`;
+const isCustom = (s: string): s is `q:${string}` => s.startsWith("q:");
 /** One line of the page's fixed price list. `price` is whole dollars. */
 export interface SupplyItem {
   value: string;
@@ -42,13 +48,13 @@ export interface OpenOptions {
   /** Where to send the visitor when the form cannot be shown. */
   href?: string | null;
 }
-type Answers = Partial<Record<"path" | "project" | "item" | "budget" | "timing" | "suburb" | "name" | "email" | "phone" | "message", string>>;
+type Answers = Partial<Record<"path" | "project" | "item" | "budget" | "timing" | "suburb" | "name" | "email" | "phone" | "message" | `q:${string}`, string>>;
 type Mode = "loading" | "widget" | "fallback" | "done";
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const money = (n: number) => "$" + Math.round(n).toLocaleString("en-AU");
 
-const QUESTIONS: Record<StepId, string> = {
+const QUESTIONS: Record<FixedStep, string> = {
   project: "What's the project?",
   budget: "Roughly what budget do you have in mind?",
   timing: "When would you like to start?",
@@ -62,7 +68,7 @@ const PATHS: Array<{ value: Path; label: string; note: string }> = [
   { value: "supply", label: "Order supply only", note: "Pick from the price list and fit it yourself." },
 ];
 /** The same two screens when the visitor is ordering a listed item. */
-const SUPPLY_QUESTIONS: Partial<Record<StepId, string>> = { suburb: "Which suburb is it going to?", contact: "Who is the order for?" };
+const SUPPLY_QUESTIONS: Partial<Record<FixedStep, string>> = { suburb: "Which suburb is it going to?", contact: "Who is the order for?" };
 
 /** Reads the `items` attribute. Anything that is not a named, priced line is dropped. */
 export function parseItems(json: string | null): SupplyItem[] {
@@ -301,7 +307,15 @@ export class PulseEnquiry extends HTMLElement {
   private get picked() {
     return this.items.find((i) => i.value === this.answers.item);
   }
+  /** The business's own questions for the project chosen so far (D69). */
+  private get custom(): FormQuestion[] {
+    return this.config && !this.sales && !this.supply ? questionsFor(this.config.form, this.answers.project) : [];
+  }
+  private customFor(s: StepId) {
+    return isCustom(s) ? this.custom.find((q) => `q:${q.id}` === s) : undefined;
+  }
   private question(s: StepId) {
+    if (isCustom(s)) return this.customFor(s)?.label ?? "";
     return (this.supply && SUPPLY_QUESTIONS[s]) || QUESTIONS[s];
   }
 
@@ -315,6 +329,7 @@ export class PulseEnquiry extends HTMLElement {
     if (this.supply) return [...out, "item", "suburb", "contact"];
     out.push("project");
     if (this.sales) return [...out, "contact"];
+    for (const q of this.custom) out.push(`q:${q.id}`);
     if (f?.budgets.length) out.push("budget");
     if (f?.timings.length) out.push("timing");
     out.push("suburb", "contact");
@@ -326,6 +341,12 @@ export class PulseEnquiry extends HTMLElement {
     // A skipped question is answered with ""; a compulsory one needs a real answer.
     if (s === "item") return !!this.picked;
     if (s === "path") return this.answers.path === "quote" || this.answers.path === "supply";
+    if (isCustom(s)) {
+      const q = this.customFor(s);
+      // An answer that is no longer on the list (the business changed it) is asked again.
+      const a = this.answers[s];
+      return !!q && (a ? q.options.includes(a) : a === "" && !q.required);
+    }
     return s !== "project" && this.required(s) ? !!this.answers[s]?.trim() : this.answers[s] !== undefined;
   }
 
@@ -420,6 +441,21 @@ export class PulseEnquiry extends HTMLElement {
       this.errors = {};
       return this.next();
     }
+    const step = form.dataset.step ?? "";
+    if (isCustom(step)) {
+      const q = this.customFor(step);
+      const value = (form.elements.namedItem("answer") as HTMLSelectElement).value;
+      this.answers[step] = value;
+      this.save();
+      if (q?.required && !value) {
+        this.errors = { [step]: "Choose an answer." };
+        this.render();
+        this.root.querySelector<HTMLElement>("#answer")?.focus();
+        return;
+      }
+      this.errors = {};
+      return this.next();
+    }
     if (form.dataset.step === "contact") void this.send(form);
   }
 
@@ -449,6 +485,8 @@ export class PulseEnquiry extends HTMLElement {
     const a = this.answers;
     const sales = this.sales;
     const item = this.picked;
+    // The business's own questions: what was answered, by question id (D69).
+    const own = Object.fromEntries(this.custom.flatMap((q) => (a[`q:${q.id}`] ? [[q.id, a[`q:${q.id}`]!]] : [])));
     const body: EnquiryCreate = {
       siteKey: this.siteKey,
       project: item ? SUPPLY_PROJECT : (a.project ?? ""),
@@ -456,7 +494,7 @@ export class PulseEnquiry extends HTMLElement {
         ? { kind: "supply" as const, item: item.label, itemPrice: item.price, suburb: a.suburb || undefined }
         : sales
           ? { kind: "sales" as const }
-          : { budget: a.budget || undefined, timing: a.timing || undefined, suburb: a.suburb || undefined }),
+          : { budget: a.budget || undefined, timing: a.timing || undefined, suburb: a.suburb || undefined, ...(Object.keys(own).length ? { answers: own } : {}) }),
       elapsedMs: Math.max(0, Date.now() - this.shownAt),
       name: a.name ?? "",
       email: a.email ?? "",
@@ -494,6 +532,7 @@ export class PulseEnquiry extends HTMLElement {
         const early = this.steps().find((s) => s !== "contact" && err.fields![s]);
         if (early) {
           delete this.answers[early as "project"];
+          this.errors = {};
           this.go(early);
           this.alert = err.fields[early]!;
           this.render();
@@ -564,6 +603,10 @@ export class PulseEnquiry extends HTMLElement {
         if (e.target === this.dialog) this.close();
       });
     }
+    // The window is named for what the visitor is doing in it.
+    const now = this.supply ? "Order supply only" : this.sales ? "Send a message" : title;
+    this.dialog.setAttribute("aria-label", now);
+    this.dialog.querySelector(".title")!.textContent = now;
     const loading = `<section class="card" aria-busy="true"><div class="step"><h2 tabindex="-1">One moment…</h2></div></section>`;
     this.dialog.querySelector(".inner")!.innerHTML = this.mode === "loading" ? loading : body;
     // Once the form cannot load, the corner button has nothing to open.
@@ -594,7 +637,7 @@ export class PulseEnquiry extends HTMLElement {
     return `<section class="card" aria-label="${this.sales ? "Send a message" : this.supply ? "Order request" : "Get a quote"}">${top}${chips}<div class="step">${alert}${this.stepBody(this.step)}</div></section>`;
   }
 
-  private choices(step: "path" | "project" | "item" | "budget" | "timing", items: Array<{ value: string; label: string; price?: number; note?: string }>, skip: boolean) {
+  private choices(step: "path" | "project" | "item" | "budget" | "timing" | `q:${string}`, items: Array<{ value: string; label: string; price?: number; note?: string }>, skip: boolean) {
     const cur = this.answers[step];
     const opts = items
       .map(
@@ -611,6 +654,17 @@ export class PulseEnquiry extends HTMLElement {
 
   private stepBody(step: StepId) {
     const f = this.config!.form;
+    const q = this.customFor(step);
+    if (q) {
+      if (q.type === "buttons") return this.choices(step as `q:${string}`, q.options.map((o) => ({ value: o, label: o })), !q.required);
+      const cur = this.answers[step as `q:${string}`];
+      const err = this.errors[step];
+      const hint = q.required ? "" : "Optional.";
+      const desc = [hint ? "answer-hint" : "", err ? "answer-error" : ""].filter(Boolean).join(" ");
+      return `<form data-step="${esc(step)}" novalidate><h2 tabindex="-1">${esc(q.label)}</h2><div class="field"><label for="answer">Choose one${q.required ? ` <span aria-hidden="true">*</span>` : ""}</label><select id="answer" name="answer" ${q.required ? "required" : ""} ${err ? 'aria-invalid="true"' : ""} ${desc ? `aria-describedby="${desc}"` : ""}><option value="">Please choose</option>${q.options
+        .map((o) => `<option value="${esc(o)}"${cur === o ? " selected" : ""}>${esc(o)}</option>`)
+        .join("")}</select>${hint ? `<p class="hint" id="answer-hint">${hint}</p>` : ""}${err ? `<p class="error" id="answer-error">${esc(err)}</p>` : ""}</div><div class="actions"><button class="btn" type="submit">Next</button></div></form>`;
+    }
     if (step === "path") return this.choices("path", PATHS, false);
     if (step === "item") return this.choices("item", this.items, false);
     if (step === "project") return this.choices("project", f.projects, false);

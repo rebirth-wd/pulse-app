@@ -58,7 +58,7 @@ export const siteConfig: PulseModule = {
       return "ok" in result ? c.json<SiteConfigRefreshed>(result.ok) : c.json<SiteConfigRefreshFailed>(result.fail, STATUS[result.fail.error]);
     });
 
-    // Operator console (D69): what each of a business's websites declared, and whether "Publish now" is set up.
+    // Operator console (D70): what each of a business's websites declared, and whether "Publish now" is set up.
     // Read-only, through the pulse_op_site_configs function.
     app.get("/operator/tenants/:id/site-configs", async (c) => {
       const id = c.req.param("id");

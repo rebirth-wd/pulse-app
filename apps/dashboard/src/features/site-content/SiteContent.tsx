@@ -330,7 +330,7 @@ const PUBLISH_ERRORS: Record<string, string> = {
   rate_limited: "The website is already being updated. Give it a couple of minutes.",
 };
 
-/** Starts the website's rebuild (D69). Shown only where the operator has set it up; otherwise the site updates on its own schedule. */
+/** Starts the website's rebuild (D70). Shown only where the operator has set it up; otherwise the site updates on its own schedule. */
 function PublishNow({ siteId }: { siteId: string }) {
   const api = useApi();
   const [state, setState] = useState<"idle" | "busy" | "started">("idle");

@@ -31,7 +31,7 @@ const dashboardVars = [
   `SETTINGS_ENCRYPTION_KEY:${Buffer.alloc(32, 7).toString("base64")}`,
   "UNSUBSCRIBE_SECRET:e2e-unsubscribe-secret-not-a-real-one",
   `PUBLIC_API_URL:${API}`,
-  // "Publish now" (D69) is set up for one E2E site only, against the stand-in GitHub: nothing real is started.
+  // "Publish now" (D70) is set up for one E2E site only, against the stand-in GitHub: nothing real is started.
   `PUBLISH_TARGETS:${PUBLISH_SITE_KEY}=e2e/corner-cafe-site:deploy.yml`,
   "PUBLISH_GITHUB_TOKEN:e2e-publish-token",
   `PUBLISH_GITHUB_URL:${MOCK}/github`,

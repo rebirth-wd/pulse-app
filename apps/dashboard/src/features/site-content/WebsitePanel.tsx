@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 
 /**
  * Operator console: what each of one business's websites told Pulse about itself (D67), read-only, and whether
- * "Publish now" is set up for it (D69). The dashboard that business sees is drawn from exactly this.
+ * "Publish now" is set up for it (D70). The dashboard that business sees is drawn from exactly this.
  */
 export function WebsitePanel({ tenant: t, onClose }: { tenant: OperatorTenant; onClose(): void }) {
   const { operator } = useExtraClients();

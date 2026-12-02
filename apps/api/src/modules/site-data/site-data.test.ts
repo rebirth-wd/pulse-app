@@ -259,7 +259,7 @@ describe.skipIf(!serverUrl)("site config and site data (real Postgres, stand-in 
     });
   });
 
-  describe("publish now (D69)", () => {
+  describe("publish now (D70)", () => {
     const TARGETS = `${KEY_A}=acme/alpha-site:deploy.yml`;
     const publish = (siteId: string, tok?: TokenOpts) => call(`/sites/${siteId}/publish`, { method: "POST", tok });
     /** A stand-in GitHub. Any other address fails the test. */
@@ -313,7 +313,7 @@ describe.skipIf(!serverUrl)("site config and site data (real Postgres, stand-in 
     });
   });
 
-  describe("operator view (D69)", () => {
+  describe("operator view (D70)", () => {
     beforeAll(() => {
       h.env.OPERATOR_USER_IDS = OPERATOR;
     });

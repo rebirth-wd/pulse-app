@@ -1,5 +1,5 @@
 /**
- * "Publish now" (D69): a website's rebuild, started from the dashboard. The site's own deploy workflow on GitHub
+ * "Publish now" (D70): a website's rebuild, started from the dashboard. The site's own deploy workflow on GitHub
  * is what rebuilds it (it already reads the owner's published content before building), so starting a publish is
  * one `workflow_dispatch`. Off until both exist:
  *
