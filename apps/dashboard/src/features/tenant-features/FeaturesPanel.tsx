@@ -137,6 +137,7 @@ export function FeaturesPanel({ tenant: t, onClose, onChanged }: { tenant: Opera
               <input
                 type="checkbox"
                 role="switch"
+                className="pulse-switch"
                 id={`${id}-${f.key}`}
                 checked={f.enabled}
                 disabled={busy || (!f.available && !f.enabled)}
