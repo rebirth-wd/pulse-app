@@ -464,6 +464,7 @@ function FormEditor({ site }: { site: DashboardSite }) {
                       <input type="checkbox" id={`${base}-required`} checked={q.required} onChange={(e) => updateQuestion(i, { required: e.target.checked })} />
                       <label htmlFor={`${base}-required`}>Must be answered</label>
                     </div>
+                    {q.required ? <span className="ds-hint">Your website's back-up form must ask it too, or those enquiries reach you by email only.</span> : null}
                   </div>
                 </div>
                 {rows.length > 1 ? (
