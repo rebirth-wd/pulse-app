@@ -4,6 +4,6 @@
 .pulse-features__list { display: grid; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
 .pulse-features__item { display: flex; align-items: flex-start; gap: var(--ds-space-3); }
 .pulse-features__item input { flex: none; inline-size: 1.5rem; block-size: 1.5rem; margin: 0; accent-color: var(--ds-color-accent); }
-.pulse-features__item label { font-weight: 600; }
+.pulse-features__item label { font-weight: var(--ds-weight-strong); }
 .pulse-features__item .ds-hint { margin: 0; }
 .pulse-features__h { margin: 0; font-size: var(--ds-text-0); }

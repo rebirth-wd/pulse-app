@@ -5,9 +5,9 @@
 .pulse-billing__intro p { margin-block-start: var(--ds-space-2); color: var(--ds-color-text-muted); }
 .pulse-billing__current, .pulse-billing__plan { display: grid; gap: var(--ds-space-3); align-content: start; }
 .pulse-billing__current > *, .pulse-billing__plan > * { margin: 0; min-inline-size: 0; }
-.pulse-billing__name { margin: 0; font: 800 var(--ds-text-2)/1.1 var(--ds-font-display); letter-spacing: -0.01em; }
-.pulse-billing__price { font: 800 var(--ds-text-3)/1 var(--ds-font-display); }
-.pulse-billing__price span { font: 600 var(--ds-text-n1)/1.3 var(--ds-font-body); color: var(--ds-color-text-muted); }
+.pulse-billing__name { margin: 0; font: var(--ds-heading-weight) var(--ds-text-2)/1.1 var(--ds-font-display); text-transform: var(--ds-heading-transform); letter-spacing: var(--ds-heading-tracking); }
+.pulse-billing__price { font: var(--ds-heading-weight) var(--ds-text-3)/1 var(--ds-font-display); text-transform: var(--ds-heading-transform); }
+.pulse-billing__price span { font: var(--ds-weight-strong) var(--ds-text-n1)/1.3 var(--ds-font-body); color: var(--ds-color-text-muted); }
 .pulse-billing__plans { display: grid; gap: var(--ds-space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); margin: 0; padding: 0; list-style: none; }
 .pulse-billing__plan[aria-current="true"] { border-color: var(--ds-color-accent); }
 .pulse-billing__plan .ds-button { justify-self: start; }

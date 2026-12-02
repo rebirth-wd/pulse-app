@@ -1,5 +1,15 @@
 # @rebirth-wd/pulse-widget
 
+## 0.4.0
+
+### Minor Changes
+
+- Rebirth design system (D64) replaces Subtropic.
+  
+  **design-system (breaking for anyone relying on the old look, class names unchanged):** token values now come from the Rebirth Design System canvas: a dark Midnight page, white text, tinted-glass cards, solid white 12px buttons with a spinning hover glow, uppercase Oxanium headings and DM Sans text. New tokens: `--ds-color-accent-text`, `--ds-color-cta-hover`, `--ds-heading-weight`, `--ds-heading-transform`, `--ds-heading-tracking`, `--ds-weight-regular`, `--ds-weight-strong`, `--ds-radius-slab`, `--ds-glass-*`, `--ds-glow-*`, `--ds-canvas`. `--ds-color-accent` is now a fill only; use `--ds-color-accent-text` to colour text. Shadows are `none`. Fonts to self-host are now Oxanium and DM Sans. The dashboard lead card is styled as `li.ds-lead`, so `<p class="ds-lead">` is an intro paragraph again.
+  
+  **pulse-widget:** the enquiry form and the consent banner use the Rebirth look when the page has no design system (dark glass card, white text, white 12px button). Pages that load the design system are unaffected: they still take every colour from its tokens.
+
 ## 0.3.0
 
 ### Minor Changes

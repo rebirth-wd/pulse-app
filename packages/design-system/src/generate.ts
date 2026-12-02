@@ -15,7 +15,7 @@ const colorDecls = (set: ColorSet) => decls("color", set);
 
 /**
  * tokens.css: two theme layers.
- *  - `:root` / `[data-theme="site"]`: client brand (Subtropic default). Clients override in `@layer ds.brand`.
+ *  - `:root` / `[data-theme="site"]`: client brand (Rebirth default, D64). Clients override in `@layer ds.brand`.
  *  - `[data-theme="pulse"]`: Rebirth Pulse product brand.
  */
 export function toTokensCss(t: Tokens = tokens): string {
@@ -24,7 +24,7 @@ ${LAYER_ORDER}
 @layer ds.tokens {
   :root,
   [data-theme="site"] {
-    color-scheme: light;
+    color-scheme: dark;
 ${colorDecls(t.themes.site)}
   }
   [data-theme="pulse"] {
@@ -32,11 +32,17 @@ ${colorDecls(t.themes.pulse)}
   }
   :root {
 ${decls("font", t.font)}
+${decls("heading", t.heading)}
+${decls("weight", t.weight)}
 ${decls("text", t.text)}
 ${decls("leading", t.lineHeight)}
 ${decls("space", t.space)}
 ${decls("radius", t.radius)}
 ${decls("shadow", t.shadow)}
+${decls("glass", t.glass)}
+${decls("glow", { gradient: t.effect.glowGradient, ring: t.effect.glowRing, halo: t.effect.glowHalo })}
+    --ds-canvas: ${t.effect.canvas};
+    --ds-band: ${t.effect.band};
 ${decls("motion", t.motion)}
   }
   @media (prefers-reduced-motion: reduce) {
@@ -44,6 +50,7 @@ ${decls("motion", t.motion)}
       ${cssVar("motion", "durFast")}: 0ms;
       ${cssVar("motion", "durBase")}: 0ms;
       ${cssVar("motion", "durSlow")}: 0ms;
+      ${cssVar("motion", "durGlow")}: 0ms;
       ${cssVar("motion", "easeSpring")}: linear;
     }
   }

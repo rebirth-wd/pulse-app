@@ -1,7 +1,7 @@
 {
   "name": "@rebirth-wd/design-system",
-  "version": "0.3.0",
-  "description": "Subtropic design tokens (CSS variables + Tailwind v4 theme) and framework-agnostic HTML/CSS components for Rebirth sites and Rebirth Pulse.",
+  "version": "0.4.0",
+  "description": "Rebirth design tokens (CSS variables + Tailwind v4 theme) and framework-agnostic HTML/CSS components for Rebirth sites and Rebirth Pulse.",
   "license": "MIT",
   "type": "module",
   "repository": { "type": "git", "url": "git+https://github.com/rebirth-wd/pulse-app.git", "directory": "packages/design-system" },

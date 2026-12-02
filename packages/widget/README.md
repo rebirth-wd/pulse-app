@@ -46,7 +46,7 @@ With a bundler, call `definePulseConsent()` before `trackJourney()` and `defineP
 
 ## Behaviour
 
-- Open Shadow DOM. Brand comes from the design-system `--ds-*` variables on the page; Subtropic defaults otherwise.
+- Open Shadow DOM. Brand comes from the design-system `--ds-*` variables on the page; Rebirth defaults otherwise (a dark glass card with white text and a white button, D64).
 - Config loads only when the element nears the viewport. Add `eager` to load at once.
 - Journey (landing page, referrer, UTM, pages, device) stays in the visitor's browser and is sent once, with the enquiry. Say so in your privacy policy.
 - Respects `prefers-reduced-motion`. Keyboard and screen-reader tested with axe (WCAG 2.2 AA).
