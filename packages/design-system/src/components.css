@@ -1,6 +1,6 @@
 /* @rebirth-wd/design-system components (v0.1 core set). Framework-agnostic HTML/CSS (D13).
    Uses only --ds-* tokens. All motion collapses to 0ms under prefers-reduced-motion.
-   Look: Rebirth (D67). Midnight canvas, tinted-glass cards, white rounded-rectangle controls, uppercase headings. */
+   Look: Rebirth (D68). Midnight canvas, tinted-glass cards, white rounded-rectangle controls, uppercase headings. */
 @layer ds.tokens, ds.brand, ds.components;
 
 /* The button hover glow spins by animating these two registered properties. */

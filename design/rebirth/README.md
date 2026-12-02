@@ -1,4 +1,4 @@
-# Rebirth design system (D67)
+# Rebirth design system (D68)
 
 Source of truth for `packages/design-system` since 2026-12-02. `tokens.json` and `DESIGN.md` are copied from
 Alex's "Rebirth Design System" canvas, version 1.0 (https://claude.ai/artifact/PJLgVz4Q9Awh2ZfmyWfESu). Where they

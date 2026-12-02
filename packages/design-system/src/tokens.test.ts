@@ -17,7 +17,7 @@ const PAIRS: Array<[ColorRole, ColorRole, number]> = [
   ["textMuted", "bg", 4.5], ["textMuted", "surface", 4.5], ["textMuted", "surfaceAlt", 4.5],
   ["link", "bg", 4.5], ["link", "surface", 4.5], ["secondary", "bg", 4.5],
   ["onCta", "cta", 4.5], ["onCta", "ctaHover", 4.5], ["onCta", "focus", 4.5], ["onAccent", "accent", 4.5],
-  // D67: an accent may fail as text on a dark canvas (Rebirth Blue is 3.8:1), so text uses `accentText`
+  // D68: an accent may fail as text on a dark canvas (Rebirth Blue is 3.8:1), so text uses `accentText`
   // and `accent` only has to be visible as a fill or edge.
   ["accentText", "bg", 4.5], ["accentText", "surface", 4.5], ["accentText", "surfaceAlt", 4.5],
   ["accent", "bg", 3], ["accent", "surfaceAlt", 3],
@@ -35,7 +35,7 @@ const GLASS_TINTS = {
 const blend = (fg: string, alpha: number, bg: string) =>
   "#" + [1, 3, 5].map((i) => Math.round(parseInt(fg.slice(i, i + 2), 16) * alpha + parseInt(bg.slice(i, i + 2), 16) * (1 - alpha)).toString(16).padStart(2, "0")).join("");
 
-describe("Rebirth canvas (D67)", () => {
+describe("Rebirth canvas (D68)", () => {
   it("copies the palette, fonts, radii and glass tints from the canvas", () => {
     const kebab = (k: string) => k.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`);
     for (const [name, hex] of Object.entries(palette)) expect(hex, name).toBe((canvas.color[kebab(name)].$value as string).toUpperCase());
@@ -62,7 +62,7 @@ describe.each(Object.keys(themes) as Array<keyof typeof themes>)("theme %s", (na
     expect(contrastRatio(set[fg], set[bg])).toBeGreaterThanOrEqual(min);
   });
 
-  it("matches Alex's Rebirth Design System canvas (D67)", () => {
+  it("matches Alex's Rebirth Design System canvas (D68)", () => {
     const c = (k: string) => (canvas.color[k].$value as string).toUpperCase();
     expect(set.bg).toBe(c("midnight"));
     expect(set.text).toBe(c("white"));
@@ -123,7 +123,7 @@ describe("generated CSS", () => {
     expect(componentsCss).not.toMatch(/rgb\(/);
   });
 
-  it("components never colour text with the accent fill (D67: it can fail contrast on a dark canvas)", () => {
+  it("components never colour text with the accent fill (D68: it can fail contrast on a dark canvas)", () => {
     expect(componentsCss).not.toMatch(/(?<![-a-z])color: var\(--ds-color-accent\)/);
   });
 

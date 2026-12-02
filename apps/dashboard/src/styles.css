@@ -1,4 +1,4 @@
-/* Dashboard layout glue. Components come from @rebirth-wd/design-system (Rebirth look, D67); only
+/* Dashboard layout glue. Components come from @rebirth-wd/design-system (Rebirth look, D68); only
    layout helpers live here, and they use --ds-* tokens only. Fonts are self-hosted (OFL, files in ./fonts). */
 @font-face {
   font-family: "DM Sans";

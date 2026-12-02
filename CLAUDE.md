@@ -62,7 +62,7 @@ apps/
 packages/
   shared/         @rebirth-wd/shared (published): types, Zod schemas, API client. The API contract.
   widget/         @rebirth-wd/pulse-widget (published + CDN build served by the API Worker)
-  design-system/  @rebirth-wd/design-system (published): Rebirth tokens + components (D67; source in design/rebirth/)
+  design-system/  @rebirth-wd/design-system (published): Rebirth tokens + components (D68; source in design/rebirth/)
   db/             internal: Drizzle schema, SQL migrations, withTenant(), repositories
 tooling/          internal: tsconfig, eslint
 .changeset/  turbo.json  pnpm-workspace.yaml  .env.example
