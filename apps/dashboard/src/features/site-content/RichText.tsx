@@ -330,6 +330,7 @@ function ImagePanel({
 }) {
   const [src, setSrc] = useState("");
   const [alt, setAlt] = useState("");
+  const [uploaded, setUploaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   function add() {
     const url = src.trim();
@@ -354,10 +355,15 @@ function ImagePanel({
       <UploadButton
         id={`${id}-file`}
         label={src ? "Upload a different picture" : "Upload a picture"}
-        onUploaded={setSrc}
+        onUploaded={(url) => {
+          setSrc(url);
+          setUploaded(true);
+        }}
       />
-      {/^https:\/\/\S+$/.test(src.trim()) ? (
-        <img className="pulse-content__preview" src={src.trim()} alt="" />
+      {uploaded ? (
+        <p className="ds-hint" role="status">
+          Picture uploaded. Describe it, then add it to the text.
+        </p>
       ) : null}
       <div className="pulse-content__pair">
         <div className="ds-field">
