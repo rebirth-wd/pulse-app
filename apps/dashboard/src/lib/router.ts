@@ -20,6 +20,10 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/** The operator console and its own sign-in live under /operator (D65). Everything else is the client dashboard. */
+export const OPERATOR_HOME = "/operator";
+export const isOperatorPath = (path: string) => path === OPERATOR_HOME || path.startsWith(`${OPERATOR_HOME}/`);
+
 export function useLocation(): { path: string; params: URLSearchParams } {
   const href = useSyncExternalStore(subscribe, snapshot, () => "/");
   const url = new URL(href, "http://x");

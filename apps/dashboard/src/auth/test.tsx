@@ -15,16 +15,21 @@ const read = (): string | null => {
   }
 };
 
-function orgFrom(token: string | null): { id: string | null; name: string | null } {
-  if (!token) return { id: null, name: null };
+function orgFrom(token: string | null): { id: string | null; name: string | null; user: string | null } {
+  if (!token) return { id: null, name: null, user: null };
   try {
-    const payload = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { o?: { id?: string; slg?: string } };
-    // The org's slug stands in for its display name (Clerk's React SDK supplies the real name).
-    return { id: payload.o?.id ?? null, name: payload.o?.slg ?? null };
+    const payload = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string; o?: { id?: string; slg?: string } };
+    // The org's slug stands in for its display name, and the user id for the email (Clerk's React SDK supplies the real ones).
+    return { id: payload.o?.id ?? null, name: payload.o?.slg ?? null, user: payload.sub ?? null };
   } catch {
-    return { id: null, name: null };
+    return { id: null, name: null, user: null };
   }
 }
+
+const signOut = (to: string) => {
+  localStorage.removeItem(KEY);
+  location.assign(to);
+};
 
 export function TestAuth({ children }: { children: ReactNode }) {
   const [token] = useState(read);
@@ -33,7 +38,10 @@ export function TestAuth({ children }: { children: ReactNode }) {
       status: token ? "signed-in" : "signed-out",
       orgId: orgFrom(token).id,
       orgName: orgFrom(token).name,
+      userLabel: orgFrom(token).user,
       getToken: async () => token,
+      OperatorSignIn: () => <p>Test mode: no token.</p>,
+      signOut,
       SignIn: () => (
         <div className="ds-empty">
           <h1 className="ds-empty__title">Sign in</h1>
@@ -49,10 +57,7 @@ export function TestAuth({ children }: { children: ReactNode }) {
         <button
           type="button"
           className="ds-action"
-          onClick={() => {
-            localStorage.removeItem(KEY);
-            location.assign("/");
-          }}
+          onClick={() => signOut("/")}
         >
           Sign out
         </button>

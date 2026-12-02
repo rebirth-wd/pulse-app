@@ -2,7 +2,6 @@ import { PulseApiError, type LinkState } from "@rebirth-wd/shared";
 import { useEffect, useState } from "react";
 import { useAuthAdapter } from "../../auth/context";
 import { useAsync, useExtraClients } from "../../lib/api";
-import { OperatorLink } from "../operator/OperatorLink";
 import { ChoosePlan } from "./ChoosePlan";
 
 /**
@@ -91,7 +90,6 @@ export function LinkBusiness({ onLinked }: { onLinked(): void }) {
       <p>Or switch to another business:</p>
       <div className="pulse-row pulse-center-row">
         <auth.AccountControls />
-        <OperatorLink />
       </div>
     </div>
   );
@@ -106,7 +104,6 @@ export function NotActive() {
       <p>New enquiries are still kept safe. Contact Rebirth Web Design to switch your dashboard back on.</p>
       <div className="pulse-row pulse-center-row">
         <auth.AccountControls />
-        <OperatorLink />
       </div>
     </div>
   );

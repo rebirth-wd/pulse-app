@@ -4,7 +4,7 @@ import { useAuthAdapter } from "../../auth/context";
 import { useAsync, useExtraClients } from "../../lib/api";
 import { CopyCode } from "../../lib/CopyCode";
 import { formatDateTime, timeAgo } from "../../lib/format";
-import { useLocation } from "../../lib/router";
+import { OPERATOR_HOME, useLocation } from "../../lib/router";
 import { useToast } from "../../lib/toast";
 import { useNotifications } from "./Bell";
 import { OperatorBar } from "./OperatorBar";
@@ -35,16 +35,31 @@ export function OperatorApp() {
   const me = useAsync(() => operator.me(), []);
   const { path } = useLocation();
   if (me.loading && !me.data) return <p className="ds-empty" role="status">Loading…</p>;
-  if (!me.data)
+  if (!me.data) {
+    const refused = me.error instanceof PulseApiError && me.error.code === "not_operator";
     return (
       <main id="main" className="ds-container pulse-main pulse-auth">
-        <div className="ds-empty">
+        <div className="ds-empty pulse-stack">
           <h1 className="ds-empty__title">Operators only</h1>
-          <p>{me.error instanceof PulseApiError && me.error.code === "not_operator" ? "This page is for Rebirth Web Design." : errorText(me.error)}</p>
+          <p>{refused ? "This page is for Rebirth Web Design." : errorText(me.error)}</p>
+          {refused ? (
+            <>
+              {/* Says which account is signed in: an operator with two accounts can see they used the wrong one (D65). */}
+              {auth.userLabel ? (
+                <p>
+                  You're signed in as <strong data-signed-in-as>{auth.userLabel}</strong>, which isn't an operator account.
+                </p>
+              ) : null}
+              <button type="button" className="ds-button ds-button--accent" onClick={() => auth.signOut(OPERATOR_HOME)}>
+                Sign in with a different account
+              </button>
+            </>
+          ) : null}
           <a href="/">Back to your leads</a>
         </div>
       </main>
     );
+  }
   return path === "/operator/plans" ? <PlanFeaturesPage AccountControls={auth.AccountControls} /> : <OperatorHome AccountControls={auth.AccountControls} />;
 }
 
