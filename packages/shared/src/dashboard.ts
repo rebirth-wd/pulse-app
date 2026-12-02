@@ -128,6 +128,11 @@ export const DashboardMe = z.object({
    * Optional so a newer dashboard keeps working against an API deployed before it existed.
    */
   features: z.array(FeatureKey).optional(),
+  /**
+   * True while businesses choose and pay for a plan themselves (D32-D35). False or absent: Pulse comes with the
+   * website Rebirth Web Design built (D72), so the dashboard shows no Plan page, prices or payment notices.
+   */
+  selfServe: z.boolean().optional(),
 });
 export type DashboardMe = z.infer<typeof DashboardMe>;
 

@@ -8,9 +8,10 @@ import "./billing.css";
  * has its own, fuller notice and the Manage billing button.
  */
 export function PaymentBanner() {
-  const { entitlements: e } = useMe();
+  const { entitlements: e, selfServe } = useMe();
   const { path } = useLocation();
-  if (e.source !== "stripe" || path === "/billing") return null;
+  // Nothing is paid through Pulse while self-serve is off (D72).
+  if (!selfServe || e.source !== "stripe" || path === "/billing") return null;
   const text =
     e.status === "past_due"
       ? "Your last payment didn't go through. Update your card to keep your plan."

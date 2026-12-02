@@ -103,15 +103,17 @@ function Shell() {
   // A website that described itself (D67) shows only the screens it uses: a site without a blog has no Content
   // tab, whatever the plan allows. Without a config the plan decides alone.
   const uses = siteModules(MODULE_KEYS, configuredSite(me.sites)?.siteConfig.config);
-  const pages = features.filter((f) => !f.requires || uses.includes(f.requires));
+  // Done-for-you (D72): unless self-serve is on, there is no Plan page. The business pays Rebirth Web Design directly.
+  const offered = features.filter((f) => f.path !== "/billing" || me.selfServe === true);
+  const pages = offered.filter((f) => !f.requires || uses.includes(f.requires));
   const nav = [...pages.filter((f) => f.path !== "/billing"), ...extraPages, ...pages.filter((f) => f.path === "/billing")];
   const feature = pages.find((f) => f.path === path);
-  const unused = !feature && features.find((f) => f.path === path);
+  const unused = !feature && offered.find((f) => f.path === path);
   const Page = feature?.component ?? extraPages.find((f) => f.path === path)?.component;
   // A plan without the lead inbox opens on the first page it does include. Leads stays in the menu and
   // explains itself when pressed.
   useEffect(() => {
-    const has = (f: (typeof features)[number]) => !f.requires || me.entitlements.modules.includes(f.requires);
+    const has = (f: (typeof offered)[number]) => !f.requires || me.entitlements.modules.includes(f.requires);
     const home = pages.find((f) => f.path === "/");
     const first = pages.find((f) => f.requires && has(f));
     // Runs once, when the business shell first opens.

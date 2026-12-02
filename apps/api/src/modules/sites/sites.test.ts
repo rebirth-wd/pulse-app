@@ -44,7 +44,8 @@ describe.skipIf(!serverUrl)("add your website API (real Postgres, local Clerk st
   beforeAll(async () => {
     h = await harness("pulse_test_sites");
     issuer = await testIssuer();
-    Object.assign(h.env, { CLERK_PUBLISHABLE_KEY: TEST_CLERK_PK, CLERK_JWT_KEY: issuer.pem, DASHBOARD_ORIGINS: DASHBOARD_ORIGIN });
+    // SELF_SERVE on: these tests start from a business that signed itself up (off by default since D72).
+    Object.assign(h.env, { CLERK_PUBLISHABLE_KEY: TEST_CLERK_PK, CLERK_JWT_KEY: issuer.pem, DASHBOARD_ORIGINS: DASHBOARD_ORIGIN, SELF_SERVE: "on" });
     app = createApp(modules, h.deps);
   });
   afterAll(() => h?.close());

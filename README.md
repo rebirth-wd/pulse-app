@@ -19,9 +19,11 @@ Live: [API](https://pulse-app-api.alexharris0079.workers.dev/v1/health) and [das
 
 ## What is switched on
 
-On: enquiries, email alerts, the lead inbox, form settings, the operator console, free sign-up.
+On: enquiries, email alerts, the lead inbox, form settings, the operator console (add a business, invite its login).
 
-Built and switched off until an account or key exists: Stripe billing, website analytics (Google Analytics, Cloudflare), image uploads, AI drafts, SMS. Per-client extras (instant response, consent banner, attribution) are off for every business until switched on in the operator console.
+Pulse is done-for-you ([D72](./DECISIONS.md)): it comes with each website Rebirth Web Design builds. Self-serve sign-up, the Plan page and Stripe billing are kept in the code and switched off (`SELF_SERVE` and `BILLING_MODE` in `apps/api/wrangler.jsonc`).
+
+Built and switched off until an account or key exists: website analytics (Google Analytics, Cloudflare), image uploads, AI drafts, SMS. Per-client extras (instant response, consent banner, attribution) are off for every business until switched on in the operator console.
 
 No new features are being added until one real client is using the enquiry tracker ([D47](./DECISIONS.md)).
 

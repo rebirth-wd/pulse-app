@@ -144,6 +144,11 @@ jobs:
           key="$(printf '%s' "${STRIPE_SECRET_KEY:-}" | tr -d '[:space:]"'"'"'')"
           if [ -n "$key" ]; then echo "::add-mask::$key"; fi
           export STRIPE_SECRET_KEY="$key"
+          # D72: while BILLING_MODE is "off" in wrangler.jsonc, Stripe is left alone: nothing is made or changed there.
+          if grep -Eq '^\s*"BILLING_MODE":\s*"off"' wrangler.jsonc; then
+            if [ -n "$key" ]; then echo "Billing is off (BILLING_MODE): Stripe setup skipped."; fi
+            unset STRIPE_SECRET_KEY
+          fi
           if [[ "${STRIPE_SECRET_KEY:-}" =~ ^(sk|rk)_test_ ]]; then
             flags=""
             echo "$existing" | grep -q '"STRIPE_WEBHOOK_SECRET"' || flags="--recreate-webhook"
