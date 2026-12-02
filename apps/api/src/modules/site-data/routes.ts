@@ -14,8 +14,11 @@ import {
   type SiteConfig,
   type SiteEntry,
   type SiteEntryList,
+  type SitePublishStarted,
 } from "@rebirth-wd/shared";
 import type { Context } from "hono";
+import { publishState, startPublish } from "../../lib/publish";
+import { withinLimit } from "../../lib/rate-limit";
 import { siteConfigState } from "../../lib/site-config";
 import type { AppEnv, PulseModule } from "../../types";
 
@@ -152,13 +155,31 @@ export const siteData: PulseModule = {
       return "problems" in out ? invalid(c, out.problems) : c.json(out);
     });
 
+    // "Publish now" (D70): starts the website's own rebuild so published changes show in a couple of minutes. Any
+    // member may: it publishes nothing new, it only brings forward what the site's scheduled check would do.
+    app.post("/dashboard/sites/:siteId/publish", async (c) => {
+      const siteId = c.req.param("siteId");
+      if (!UUID.test(siteId)) return notFound(c);
+      // Before the database is opened (D46). A rebuild takes minutes; a few a minute is already generous.
+      if (!(await withinLimit(c.env, c.env.PUBLISH_LIMITER, `publish:${siteId}`))) return c.json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+      const site = await inTenant(await c.var.db(), c.var.auth.tenantId, async (r) => (await r.sites.list()).find((s) => s.id === siteId));
+      if (!site) return notFound(c);
+      const state = publishState(c.env, site.keys);
+      if (!state.on || !state.target) return c.json({ error: "publish_off" }, 409);
+      if (!(await startPublish(c.env, state.target))) return c.json({ error: "publish_failed" }, 502);
+      return c.json<SitePublishStarted>({ status: "started" }, 202);
+    });
+
     // Public: what a website shows. Slots and published entries, for build-time loaders and cached reads (D9).
     app.get("/site-data", async (c) => {
       const key = SiteKey.safeParse(c.req.query("key"));
       if (!key.success) return c.json({ error: "invalid_site_key" }, 400, PUBLIC_CORS);
       const cache = typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : undefined;
       const cacheKey = new Request(`https://pulse-cache.internal/site-data/v1/${key.data}`);
-      const hit = await cache?.match(cacheKey);
+      // `fresh=1` skips the cached copy, for a deploy that must build with what was published a moment ago (D70).
+      // It is limited per website before the database is opened; over the limit the cached copy is served as usual.
+      const fresh = c.req.query("fresh") === "1" && (await withinLimit(c.env, c.env.PUBLISH_LIMITER, `fresh:${key.data}`));
+      const hit = fresh ? undefined : await cache?.match(cacheKey);
       if (hit) return hit;
       const db = await c.var.db();
       const ids = await findSiteKey(db, key.data);

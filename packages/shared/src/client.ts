@@ -40,7 +40,7 @@ import type {
   TenantSettingsUpdate,
 } from "./features";
 import type { ContentCreate, ContentImage, ContentItem, ContentKind, ContentList, ContentUpdate, PublicContent } from "./content";
-import type { FieldValues, PublicSiteData, SiteConfigRefreshed, SiteEntry, SiteEntryList, SiteEntryStatusInput, SiteSlotValues } from "./site-config";
+import type { FieldValues, OperatorSiteConfigs, PublicSiteData, SiteConfigRefreshed, SitePublishStarted, SiteEntry, SiteEntryList, SiteEntryStatusInput, SiteSlotValues } from "./site-config";
 import type { AiDraft, AiDraftRequest, AiStatus } from "./ai";
 import type { AnalyticsOverview, AnalyticsReport, AnalyticsSource, AnalyticsSourceCreate } from "./analytics";
 import type { BillingOverview, BillingRedirect, ModuleKey, OnboardingPlans, PaidPlanId, PlanId } from "./plans";
@@ -142,6 +142,8 @@ export interface DashboardClient {
   uploadContentImage(file: Blob): Promise<ContentImage>;
   /** Site config (D67): reads the website's config file again. Org admins only. Fails with `config_invalid` and friends. */
   refreshSiteConfig(siteId: string): Promise<SiteConfigRefreshed>;
+  /** Starts a rebuild of the website (D70). Fails with `publish_off`, `publish_failed` or `rate_limited`. */
+  publishSite(siteId: string): Promise<SitePublishStarted>;
   /** Entries of one collection the site declared, drafts included. */
   listEntries(siteId: string, collection: string): Promise<SiteEntryList>;
   createEntry(siteId: string, collection: string, body: { values: FieldValues; status?: SiteEntryStatusInput }): Promise<SiteEntry>;
@@ -204,6 +206,7 @@ export function createDashboardClient(
     deleteContent: (id) => call(`/content/${encodeURIComponent(id)}`, { method: "DELETE" }),
     uploadContentImage: (file) => call("/content/images", { method: "POST", body: file, headers: { "content-type": file.type } }),
     refreshSiteConfig: (siteId) => call(`/sites/${encodeURIComponent(siteId)}/config/refresh`, { method: "POST" }),
+    publishSite: (siteId) => call(`/sites/${encodeURIComponent(siteId)}/publish`, { method: "POST" }),
     listEntries: (siteId, collection) => call(`/sites/${encodeURIComponent(siteId)}/collections/${encodeURIComponent(collection)}/entries`),
     createEntry: (siteId, collection, body) => call(`/sites/${encodeURIComponent(siteId)}/collections/${encodeURIComponent(collection)}/entries`, json("POST", body)),
     updateEntry: (siteId, id, patch) => call(`/sites/${encodeURIComponent(siteId)}/entries/${encodeURIComponent(id)}`, json("PATCH", patch)),
@@ -278,6 +281,10 @@ export interface OperatorClient {
   /** Saves the plans given; the rest stay as they are. Answers with the grid as it is now. */
   savePlanFeatures(plans: PlanFeaturesUpdate["plans"]): Promise<PlanFeatures>;
   resetPlanFeatures(): Promise<PlanFeatures>;
+  /** What each of a business's websites declared about itself (D67), and whether "Publish now" is set up (D70). */
+  siteConfigs(tenantId: string): Promise<OperatorSiteConfigs>;
+  /** Asks Pulse to read that website's config file again, exactly as the site's own deploy does. */
+  checkSite(tenantId: string, siteId: string): Promise<SiteConfigRefreshed>;
 }
 
 export function createOperatorClient(
@@ -302,6 +309,8 @@ export function createOperatorClient(
     planFeatures: () => call("/plan-features"),
     savePlanFeatures: (plans) => call("/plan-features", { method: "PUT", body: { plans } }),
     resetPlanFeatures: () => call("/plan-features/reset", { method: "POST", body: {} }),
+    siteConfigs: (id) => call(`${t(id)}/site-configs`),
+    checkSite: (id, siteId) => call(`${t(id)}/sites/${encodeURIComponent(siteId)}/config/refresh`, { method: "POST", body: {} }),
   };
 }
 

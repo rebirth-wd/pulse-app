@@ -2,12 +2,13 @@ import { inTenant, type SiteConfigRow, type SiteWithKeys } from "@rebirth-wd/db"
 import { FormConfigUpdate, SiteFormConfig, type DashboardMe, type DashboardSite } from "@rebirth-wd/shared";
 import { requireAdmin } from "../../lib/auth";
 import { publicEntitlements, requireModule } from "../../lib/entitlements";
+import { publishState } from "../../lib/publish";
 import { siteConfigState } from "../../lib/site-config";
-import type { PulseModule } from "../../types";
+import type { Bindings, PulseModule } from "../../types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const toSite = (s: SiteWithKeys, config?: SiteConfigRow): DashboardSite => ({
+const toSite = (env: Bindings, s: SiteWithKeys, config?: SiteConfigRow): DashboardSite => ({
   id: s.id,
   name: s.name,
   keys: s.keys,
@@ -15,6 +16,7 @@ const toSite = (s: SiteWithKeys, config?: SiteConfigRow): DashboardSite => ({
   privacyUrl: s.privacyUrl,
   formConfig: SiteFormConfig.parse(s.formConfig),
   siteConfig: siteConfigState(config),
+  publishNow: publishState(env, s.keys).on,
 });
 
 /** Who am I, which business, which sites; org admins edit each site's enquiry form (D20). */
@@ -29,7 +31,7 @@ export const account: PulseModule = {
         const t = await r.tenant.get();
         if (!t) return undefined;
         const configs = await r.siteData.configs();
-        const sites = (await r.sites.list()).map((s) => toSite(s, configs.find((x) => x.siteId === s.id)));
+        const sites = (await r.sites.list()).map((s) => toSite(c.env, s, configs.find((x) => x.siteId === s.id)));
         return { tenant: { id: t.id, name: t.name, hasNotifyEmail: t.notifyEmail.trim() !== "" }, role, sites, entitlements, features: access.features };
       });
       return me ? c.json<DashboardMe>(me) : c.json({ error: "not_found" }, 404);
@@ -56,7 +58,7 @@ export const account: PulseModule = {
       const site = await inTenant(await c.var.db(), c.var.auth.tenantId, async (r) => {
         const updated = await r.sites.updateFormConfig(id, parsed.data);
         const row = updated ? (await r.sites.list()).find((s) => s.id === id) : undefined;
-        return row ? toSite(row, await r.siteData.config(id)) : undefined;
+        return row ? toSite(c.env, row, await r.siteData.config(id)) : undefined;
       });
       return site ? c.json(site) : c.json({ error: "not_found" }, 404);
     });

@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
-import { API, DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl, HOST, MOCK } from "./e2e/env";
+import { API, DASHBOARD, E2E_CLERK_PK, E2E_OPERATOR, e2eDbUrl, HOST, MOCK, PUBLISH_SITE_KEY } from "./e2e/env";
 
 // Throwaway RSA pair standing in for Clerk's signing key (no Clerk calls, no real orgs). Generated once in the
 // runner; workers inherit it through the environment so specs can sign tokens the local API accepts.
@@ -31,6 +31,10 @@ const dashboardVars = [
   `SETTINGS_ENCRYPTION_KEY:${Buffer.alloc(32, 7).toString("base64")}`,
   "UNSUBSCRIBE_SECRET:e2e-unsubscribe-secret-not-a-real-one",
   `PUBLIC_API_URL:${API}`,
+  // "Publish now" (D70) is set up for one E2E site only, against the stand-in GitHub: nothing real is started.
+  `PUBLISH_TARGETS:${PUBLISH_SITE_KEY}=e2e/corner-cafe-site:deploy.yml`,
+  "PUBLISH_GITHUB_TOKEN:e2e-publish-token",
+  `PUBLISH_GITHUB_URL:${MOCK}/github`,
   // The specs send many enquiries from one address within a minute; the limiters (D46) are covered in flow.test.ts.
   "RATE_LIMIT:off",
 ]

@@ -4,7 +4,7 @@
  * (D2). The values are the site's own fields: the API checks them against the config before calling in here.
  */
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import type { Db } from "./client";
+import type { Db, PgClient } from "./client";
 import type { ENTRY_STATUSES } from "./schema";
 import { siteConfigs, siteEntries, sites, siteSlots } from "./schema";
 
@@ -15,6 +15,30 @@ export type EntryOrder = "manual" | "newest";
 
 /** A bound on rows per site and collection, so one account cannot fill the free database. */
 export const ENTRIES_MAX_PER_COLLECTION = 200;
+
+export interface OperatorSiteConfigRow {
+  siteId: string;
+  name: string;
+  keys: string[];
+  allowedOrigins: string[];
+  config: unknown;
+  syncedAt: Date | null;
+  error: string | null;
+}
+
+/** Operator console (D70): what each of one business's websites declared. Read-only, through pulse_op_site_configs. */
+export async function operatorSiteConfigs(client: PgClient, tenantId: string): Promise<OperatorSiteConfigRow[]> {
+  const { rows } = await client.query<Record<string, unknown>>("SELECT * FROM pulse_op_site_configs($1)", [tenantId]);
+  return rows.map((r) => ({
+    siteId: r.site_id as string,
+    name: r.name as string,
+    keys: r.site_keys as string[],
+    allowedOrigins: r.allowed_origins as string[],
+    config: r.config ?? null,
+    syncedAt: (r.synced_at as Date | null) ?? null,
+    error: (r.error as string | null) ?? null,
+  }));
+}
 
 export function siteDataRepos(db: Db, tenantId: string) {
   const own = eq(siteEntries.tenantId, tenantId);

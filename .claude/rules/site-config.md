@@ -23,6 +23,13 @@ One platform, many sites: a client site describes itself in a small config file 
 - Dashboard: `features/site-content/` draws the Content page from the config (`ContentPage` picks it over the fixed D38 editor when a site has collections or slots). `Field.tsx` is the one place a field type becomes an input. The shell hides a registry page whose module the site does not use. No client's name, trade or field names appear in this code.
 - E2E: `apps/api/e2e/site-config.spec.ts` reads `e2e/site/pulse.config.json` from the E2E host site through the real refresh route. The public data is cached five minutes per site key, so each test uses its own key.
 
+## Publish now and the operator view (D70)
+
+- `POST /v1/dashboard/sites/:siteId/publish` starts the site's own deploy workflow on GitHub (`lib/publish.ts`). Off until the site has a line in the var `PUBLISH_TARGETS` (`siteKey=owner/repo:workflow.yml[@ref]`) and the secret `PUBLISH_GITHUB_TOKEN` exists; `DashboardSite.publishNow` tells the dashboard whether to show the button. The target is the operator's to set: never read it from the site's config file, or one site could start another's rebuild.
+- `GET /v1/site-data?fresh=1` skips the cache for a deploy; it shares `PUBLISH_LIMITER` (per site, before the database). Websites use it in their deploy only, never per page view.
+- Operator console: `GET /v1/operator/tenants/:id/site-configs` (read-only, `pulse_op_site_configs`) and `POST /v1/operator/tenants/:id/sites/:siteId/config/refresh`, which does exactly what the public keyed refresh does. Screen: `features/site-content/WebsitePanel.tsx`, opened by "Website" on a business.
+- Tests never reach GitHub: unit tests stub `fetch`, E2E points `PUBLISH_GITHUB_URL` at `e2e/mock-services.mjs` and only the site key `PUBLISH_SITE_KEY` has a target.
+
 ## Add-ons
 
 A need the generic screens cannot cover (bookings, a product catalogue, a members area) is an add-on: built once, switched on per site. None is built yet (`ADDON_KEYS` are the planned ones, `LIVE_ADDONS` is empty; a site may already list one in `features` and its dashboard says "planned"). An add-on is a per-client feature (`.claude/rules/per-client-features.md`) that a site also declares. To build one:

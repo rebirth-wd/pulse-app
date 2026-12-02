@@ -9,7 +9,7 @@ import { connect } from "@rebirth-wd/db";
 import { provisionSite } from "@rebirth-wd/db/admin";
 import { importPKCS8, SignJWT } from "jose";
 import pg from "pg";
-import { API, DASHBOARD, E2E_CLERK_HOST, e2eDbUrl, HOST } from "./env";
+import { API, DASHBOARD, E2E_CLERK_HOST, E2E_OPERATOR, e2eDbUrl, HOST, MOCK, PUBLISH_SITE_KEY } from "./env";
 
 const ORG = "org_e2e_siteconfig";
 /** One site key per test: the API caches a site's public data for five minutes, by key. */
@@ -228,4 +228,53 @@ test("an admin can ask Pulse to read the website again", async ({ page }) => {
   await page.getByRole("button", { name: "Check the website again" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Pulse has read the website's setup again" })).toBeVisible();
   await expect(page.getByRole("group", { name: "What to edit" }).getByRole("button")).toHaveText(["Menu", "News", "Site details"]);
+});
+
+test("Publish now shows only where it is set up, and starts that website's own rebuild", async ({ page }) => {
+  // This site has no publish target: no button, and the page says changes take a few hours.
+  await tenant();
+  await refresh();
+  await signIn(page, "member");
+  await page.goto(`${DASHBOARD}/content`);
+  await expect(page.getByText("Changes reach the website within a few hours of being published.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish now" })).toHaveCount(0);
+
+  // The same business on the site key that has a target.
+  await db("DELETE FROM tenants WHERE clerk_org_id = $1", [ORG]);
+  KEY = PUBLISH_SITE_KEY;
+  await tenant();
+  await refresh();
+  await fetch(`${MOCK}/sent`, { method: "DELETE" });
+  await page.reload();
+  await page.getByRole("button", { name: "Publish now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "The website is being updated" })).toBeVisible();
+  const started = ((await (await fetch(`${MOCK}/sent`)).json()) as Array<{ kind: string; repo?: string; workflow?: string; auth?: string; body?: unknown }>).filter((s) => s.kind === "publish");
+  expect(started).toEqual([{ kind: "publish", auth: "Bearer e2e-publish-token", repo: "e2e/corner-cafe-site", workflow: "deploy.yml", body: { ref: "main" } }]);
+  await axe(page);
+  await noSideScroll(page);
+});
+
+test("the operator sees what a business's website declared and can have Pulse read it again", async ({ browser }) => {
+  const ids = await tenant();
+  const ctx = await browser.newContext();
+  const key = await importPKCS8(process.env.PULSE_E2E_SIGNING_KEY!, "RS256");
+  const t = await new SignJWT({ azp: DASHBOARD, sid: "sess_e2e", v: 2, o: { id: "org_e2e_other", rol: "admin", slg: "org_e2e_other" } }).setProtectedHeader({ alg: "RS256" }).setSubject(E2E_OPERATOR).setIssuer(`https://${E2E_CLERK_HOST}`).setIssuedAt().setExpirationTime("10m").sign(key);
+  await ctx.addInitScript((v) => localStorage.setItem("pulse:test-token", v), t);
+  const page = await ctx.newPage();
+  await page.goto(`${DASHBOARD}/operator`);
+  const row = page.locator(`[data-tenant-id="${ids.tenantId}"]`);
+  await row.getByRole("button", { name: "Website setup of Corner Cafe" }).click();
+  const panel = row.getByTestId("website-panel");
+  await expect(panel.getByText("This website has not described itself yet")).toBeVisible();
+  await expect(panel.getByText("Publish now is off.")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Check the website again for Corner Cafe" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Pulse has read Corner Cafe again" })).toBeVisible();
+  await expect(panel.getByText("Lists the owner edits")).toBeVisible();
+  await expect(panel.locator("dd").first()).toContainText("Menu (");
+  await expect(panel.locator("dd").nth(1)).toContainText("Opening hours");
+  await expect(panel.locator("dd").nth(2)).toHaveText("Website analytics, Site content, Bookings (planned add-on)");
+  await axe(page);
+  await noSideScroll(page);
+  await ctx.close();
 });

@@ -29,7 +29,9 @@
     // D60: the on-call approve link. One visitor address: 10 a minute.
     { "name": "ONCALL_LIMITER", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
     // D67: "read my config again", called by a website's deploy. One website: 6 a minute.
-    { "name": "SITE_CONFIG_LIMITER", "namespace_id": "1004", "simple": { "limit": 6, "period": 60 } }
+    { "name": "SITE_CONFIG_LIMITER", "namespace_id": "1004", "simple": { "limit": 6, "period": 60 } },
+    // D70: "Publish now" and a deploy's uncached read of its site data. One website: 4 a minute.
+    { "name": "PUBLISH_LIMITER", "namespace_id": "1005", "simple": { "limit": 4, "period": 60 } }
   ],
   // D10: queues carry email jobs only.
   "queues": {
@@ -76,7 +78,11 @@
     "AI_DRAFTS_PER_DAY": "50",
     // D60: the repository whose on-call workflow the emailed approve link starts. The link page works only once
     // the Worker secret ONCALL_GITHUB_TOKEN exists; until then it says how to approve on GitHub.
-    "ONCALL_REPO": "rebirth-wd/pulse-app"
+    "ONCALL_REPO": "rebirth-wd/pulse-app",
+    // D70: "Publish now". Which GitHub workflow rebuilds which website: siteKey=owner/repo:workflow.yml, comma-separated.
+    // The button shows only once the Worker secret PUBLISH_GITHUB_TOKEN also exists; until then sites update at
+    // their own scheduled check. Add a client site's line here when its repository is created.
+    "PUBLISH_TARGETS": "pk_calder_vale_demo=rebirth-wd/pulse-site:deploy.yml"
     // SMS is off until a provider is chosen: set SMS_PROVIDER (http | twilio | clicksend) and SMS_FROM here, and
     // the provider's secrets. Until then the operator console shows SMS as "Not configured" and refuses to enable it.
   }
@@ -88,4 +94,5 @@
   // Phase 1 features: SETTINGS_ENCRYPTION_KEY (made once by the deploy workflow), OPENROUTER_API_KEY (optional),
   // and for SMS later SMS_ACCOUNT, SMS_API_KEY, SMS_WEBHOOK_SECRET.
   // ONCALL_GITHUB_TOKEN (D60, optional: switches the on-call approve link on).
+  // PUBLISH_GITHUB_TOKEN (D70, optional: switches "Publish now" on for the sites in PUBLISH_TARGETS).
 }
