@@ -555,7 +555,7 @@ export class PulseEnquiry extends HTMLElement {
     const title = launcher || "Get a quote";
     if (!this.dialog) {
       this.root.innerHTML = `<style>${css}</style>${
-        launcher ? `<button type="button" class="btn launcher" data-action="open" aria-haspopup="dialog">${esc(launcher)}</button>` : ""
+        launcher ? `<button type="button" class="btn launcher" part="launcher" data-action="open" aria-haspopup="dialog">${esc(launcher)}</button>` : ""
       }<dialog class="window" aria-label="${esc(title)}"><div class="bar"><span class="title">${esc(title)}</span><button type="button" class="x" data-action="close" aria-label="Close">Close</button></div><div class="inner"></div></dialog><div hidden><slot></slot></div>`;
       this.dialog = this.root.querySelector("dialog")!;
       // Esc and the backdrop close a modal window by themselves; the page must be let go either way.

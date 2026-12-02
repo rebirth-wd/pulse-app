@@ -35,7 +35,7 @@ Give it the page's fixed price list and it also takes supply-only orders (buy a 
 
 - `floating`: the form opens in a window over the page (a modal `<dialog>`: focus stays inside, Esc and "Close" shut it, full screen on a phone). Put one on each page, once.
 - Any element with `data-pulse-open` opens it. `data-pulse-open="quote"` or `"supply"` picks the path; `data-pulse-project` and `data-pulse-item` answer the next question. `element.open({ path, project, item })` does the same from a script.
-- `launcher="…"`: adds a button fixed to the bottom corner with that label. Leave it off for no button.
+- `launcher="…"`: adds a button fixed to the bottom corner with that label. Leave it off for no button. Move or hide it from the page's own CSS with `pulse-enquiry::part(launcher)`, for example to keep it clear of a bottom bar on phones.
 - Give every opener a real `href` to a page that has the form in it. That is where the visitor goes without JavaScript, on a click that opens a new tab, and when Pulse cannot be reached (`fallback-href` does the same for the corner button).
 - Nothing is fetched from Pulse until the window is first opened.
 
