@@ -1,5 +1,5 @@
 /**
- * Image uploads for site content (D38). Stored in R2 when the `CONTENT_BUCKET` binding exists; without it
+ * Image uploads for site content (D38) and for a site's own collections and slots (D73). Stored in R2 when the `CONTENT_BUCKET` binding exists; without it
  * uploads are off and images are added by address instead. The file type comes from the bytes, never from the
  * name or header the browser sent.
  */

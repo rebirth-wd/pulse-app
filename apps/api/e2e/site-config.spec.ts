@@ -85,12 +85,12 @@ test("before the website describes itself the dashboard is as it was; after, it 
 
   const res = await refresh();
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ status: "synced", version: 1, collections: 2, slots: 3, features: ["analytics", "bookings"] });
+  expect(await res.json()).toEqual({ status: "synced", version: 1, collections: 4, slots: 3, features: ["analytics", "bookings"] });
 
   await page.reload();
   // The site uses analytics and content, not the enquiry tracker: Leads and Settings go, though the plan has them.
   await expect(nav.getByRole("link")).toHaveText(["Analytics", "Content", "Plan"]);
-  await expect(page.getByRole("group", { name: "What to edit" }).getByRole("button")).toHaveText(["Menu", "News", "Site details"]);
+  await expect(page.getByRole("group", { name: "What to edit" }).getByRole("button")).toHaveText(["Menu", "News", "Blog", "Gallery", "Site details"]);
   await expect(page.getByText("Nothing here yet. Add your first menu item")).toBeVisible();
   await axe(page);
   await noSideScroll(page);
@@ -212,6 +212,119 @@ test("site details are the single values the site declared; a news post is liste
   await expect(page.getByRole("button", { name: "Check the website again" })).toHaveCount(0);
 });
 
+test("a blog post is written in the text editor and reaches the website as a clean document (D73)", async ({ page }) => {
+  await tenant();
+  expect((await refresh()).status).toBe(200);
+  await signIn(page);
+  await page.goto(`${DASHBOARD}/content?tab=blog`);
+  await page.getByRole("button", { name: "Add a blog post" }).click();
+  const editor = page.getByRole("textbox", { name: "Post" });
+  await expect(editor).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Text formatting" })).toBeVisible();
+  // No storage in E2E: no upload button, pictures go in by address.
+  await expect(page.getByRole("button", { name: /Upload/ })).toHaveCount(0);
+  await axe(page);
+
+  // A post needs words: the API's rule comes back on the editor.
+  await page.getByLabel("Title").fill("Our New Showroom!");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText("Add post.")).toBeVisible();
+  await expect(editor).toHaveAttribute("aria-invalid", "true");
+
+  await editor.click();
+  await page.getByRole("button", { name: "Heading", exact: true }).click();
+  await page.keyboard.type("Come and see");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("We open in ");
+  await page.getByRole("button", { name: "Bold" }).click();
+  await expect(page.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.type("March");
+  await page.getByRole("button", { name: "Bold" }).click();
+  await page.keyboard.type(". <script>alert(1)</script> ");
+
+  // A link: an unsafe address is refused in the panel, a bare one gets https://.
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await page.getByLabel("Where the link goes").fill("javascript:alert(1)");
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(page.getByText("Enter a web address starting with https://")).toBeVisible();
+  await axe(page);
+  await page.getByLabel("Where the link goes").fill("example.com/visit");
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(editor.getByRole("link", { name: "https://example.com/visit" })).toBeVisible();
+
+  // A picture needs a description.
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await page.getByLabel("Picture web address").fill(IMG);
+  await page.getByRole("button", { name: "Add picture" }).click();
+  await expect(page.getByText("Describe the picture in a few words")).toBeVisible();
+  await page.getByLabel("Describe the picture").fill("The new showroom");
+  await page.getByRole("button", { name: "Add picture" }).click();
+  await expect(editor.locator("img")).toHaveAttribute("alt", "The new showroom");
+  await noSideScroll(page);
+
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Our New Showroom! is published" })).toBeVisible();
+
+  const data = await siteData();
+  const post = data.body.collections.blog![0]!.values;
+  // The address was made from the title; the text is a tree of plain parts, with the typed tag kept as text.
+  expect(post).toMatchObject({ title: "Our New Showroom!", slug: "our-new-showroom", cover: null });
+  expect(post.body).toEqual({
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Come and see" }] },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "We open in " },
+          { type: "text", text: "March", marks: [{ type: "bold" }] },
+          { type: "text", text: ". <script>alert(1)</script> " },
+          { type: "text", text: "https://example.com/visit", marks: [{ type: "link", attrs: { href: "https://example.com/visit" } }] },
+        ],
+      },
+      { type: "image", attrs: { src: IMG, alt: "The new showroom" } },
+    ],
+  });
+
+  // Editing opens the same document; the address stays when the title changes.
+  await page.getByRole("button", { name: "Edit Our New Showroom!" }).click();
+  await expect(page.getByRole("textbox", { name: "Post" }).getByRole("heading", { name: "Come and see" })).toBeVisible();
+  await expect(page.getByLabel("Page address (optional)")).toHaveValue("our-new-showroom");
+  await page.getByLabel("Title").fill("Showroom now open");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Showroom now open is published" })).toBeVisible();
+  expect(await db("SELECT values->>'slug' AS slug, values->>'title' AS title FROM site_entries")).toEqual([{ slug: "our-new-showroom", title: "Showroom now open" }]);
+});
+
+test("the text editor fits a phone and a gallery photo can carry a before photo (D73)", async ({ page }) => {
+  await tenant();
+  expect((await refresh()).status).toBe(200);
+  await signIn(page);
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.goto(`${DASHBOARD}/content?tab=blog&edit=new`);
+  await expect(page.getByRole("textbox", { name: "Post" })).toBeVisible();
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await noSideScroll(page);
+  await axe(page);
+
+  await page.goto(`${DASHBOARD}/content?tab=gallery&edit=new`);
+  await page.getByLabel("Caption").fill("Hamptons kitchen");
+  const after = page.getByRole("group", { name: "Photo", exact: true });
+  const before = page.getByRole("group", { name: "Before photo (optional)" });
+  await expect(before.getByText("Add one to show a before and after.")).toBeVisible();
+  await after.getByLabel("Image web address").fill(IMG);
+  await after.getByLabel("Describe the image").fill("The finished kitchen");
+  await before.getByLabel("Image web address").fill(IMG.replace("photo", "before"));
+  await before.getByLabel("Describe the image").fill("The kitchen before work began");
+  await noSideScroll(page);
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Hamptons kitchen is published" })).toBeVisible();
+  const data = await siteData();
+  expect(data.body.collections.gallery!.map((e) => e.values)).toEqual([
+    { caption: "Hamptons kitchen", after: { url: IMG, alt: "The finished kitchen" }, before: { url: IMG.replace("photo", "before"), alt: "The kitchen before work began" } },
+  ]);
+});
+
 test("an admin can ask Pulse to read the website again", async ({ page }) => {
   const ids = await tenant();
   // An older, smaller config is stored: the page shows one collection until the website is read again.
@@ -227,7 +340,7 @@ test("an admin can ask Pulse to read the website again", async ({ page }) => {
   await page.getByText("How this page is set up").click();
   await page.getByRole("button", { name: "Check the website again" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Pulse has read the website's setup again" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "What to edit" }).getByRole("button")).toHaveText(["Menu", "News", "Site details"]);
+  await expect(page.getByRole("group", { name: "What to edit" }).getByRole("button")).toHaveText(["Menu", "News", "Blog", "Gallery", "Site details"]);
 });
 
 test("Publish now shows only where it is set up, and starts that website's own rebuild", async ({ page }) => {

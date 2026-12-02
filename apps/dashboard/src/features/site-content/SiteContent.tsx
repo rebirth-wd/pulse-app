@@ -1,5 +1,5 @@
-import { ADDON_LABELS, LIVE_ADDONS, MODULE_KEYS, MODULE_LABELS, PulseApiError, siteModules, sortFeatures, titleField, type DashboardSite, type SiteCollection, type SiteConfig, type SiteEntry, type SiteEntryList, type SiteField } from "@rebirth-wd/shared";
-import { useId, useState, type FormEvent } from "react";
+import { ADDON_LABELS, LIVE_ADDONS, MODULE_KEYS, MODULE_LABELS, PulseApiError, siteModules, slugify, sortFeatures, titleField, type DashboardSite, type SiteCollection, type SiteConfig, type SiteEntry, type SiteEntryList, type SiteField } from "@rebirth-wd/shared";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { useApi, useAsync, useMe, useReloadMe } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 import { useLocation, useSetParams } from "../../lib/router";
@@ -7,6 +7,7 @@ import { useToast } from "../../lib/toast";
 import { formatPrice } from "../content/price";
 import "../content/content.css";
 import { Field } from "./Field";
+import { UploadsContext } from "./uploads";
 import { fromDrafts, preview, toDrafts, type Drafts } from "./values";
 
 const SLOTS_TAB = "details";
@@ -33,9 +34,11 @@ export function SiteContent({ site }: { site: DashboardSite & { siteConfig: { co
   const tabs = [...config.collections.map((c) => ({ key: c.key, label: c.label.many })), ...(config.slots.length ? [{ key: SLOTS_TAB, label: "Site details" }] : [])];
   const tab = tabs.find((t) => t.key === params.get("tab"))?.key ?? tabs[0]?.key;
   const collection = config.collections.find((c) => c.key === tab);
+  const uploads = useMemo(() => ({ siteId: site.id, enabled: site.uploads?.enabled ?? false, maxBytes: site.uploads?.maxBytes ?? 0 }), [site.id, site.uploads?.enabled, site.uploads?.maxBytes]);
 
   return (
-    <div className="pulse-content">
+    <UploadsContext value={uploads}>
+      <div className="pulse-content">
       <header className="pulse-content__intro">
         <h1 className="ds-heading">Content</h1>
         <p>
@@ -57,8 +60,9 @@ export function SiteContent({ site }: { site: DashboardSite & { siteConfig: { co
       {tabs.length === 0 ? <p className="ds-empty">This website has nothing to edit here yet.</p> : null}
       {collection ? <Collection key={collection.key} siteId={site.id} collection={collection} /> : null}
       {tab === SLOTS_TAB ? <Slots siteId={site.id} fields={config.slots} /> : null}
-      <WebsiteSetup site={site} />
-    </div>
+        <WebsiteSetup site={site} />
+      </div>
+    </UploadsContext>
   );
 }
 
@@ -132,7 +136,7 @@ function Entries({ siteId, collection, data, reload, onEdit }: { siteId: string;
         const published = e.status === "published";
         return (
           <li key={e.id} className="ds-card pulse-content__item">
-            {image ? img && typeof img === "object" ? <img className="pulse-content__thumb" src={img.url} alt="" loading="lazy" /> : <span className="pulse-content__thumb pulse-content__thumb--none" aria-hidden="true" /> : <span aria-hidden="true" />}
+            {image ? img && typeof img === "object" && "url" in img ? <img className="pulse-content__thumb" src={img.url} alt="" loading="lazy" /> : <span className="pulse-content__thumb pulse-content__thumb--none" aria-hidden="true" /> : <span aria-hidden="true" />}
             <div className="pulse-content__text">
               <p className="pulse-content__title">{name}</p>
               <p className="pulse-content__meta">
@@ -199,6 +203,9 @@ function EntryEditor({ siteId, collection, entry, onDone, onCancel }: { siteId: 
     setError(null);
     setProblems(local);
     if (Object.keys(local).length) return;
+    // An address left empty is made from the entry's name, once: it then stays the same when the name changes.
+    const title = values[titleField(collection).key];
+    for (const f of collection.fields) if (f.type === "slug" && !values[f.key] && typeof title === "string") values[f.key] = slugify(title) || null;
     setBusy(status);
     try {
       if (entry) await api.updateEntry(siteId, entry.id, { values, status });

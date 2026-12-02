@@ -22,6 +22,26 @@
         { "key": "date", "label": "Date", "type": "date" },
         { "key": "body", "label": "Post", "type": "markdown" }
       ]
+    },
+    {
+      "key": "blog",
+      "label": { "one": "Blog post", "many": "Blog" },
+      "order": "newest",
+      "fields": [
+        { "key": "title", "label": "Title", "type": "text", "required": true },
+        { "key": "slug", "label": "Page address", "type": "slug" },
+        { "key": "cover", "label": "Cover picture", "type": "image" },
+        { "key": "body", "label": "Post", "type": "richtext", "required": true }
+      ]
+    },
+    {
+      "key": "gallery",
+      "label": { "one": "Photo", "many": "Gallery" },
+      "fields": [
+        { "key": "caption", "label": "Caption", "type": "text", "required": true },
+        { "key": "after", "label": "Photo", "type": "image", "required": true },
+        { "key": "before", "label": "Before photo", "type": "image", "help": "Add one to show a before and after." }
+      ]
     }
   ],
   "slots": [

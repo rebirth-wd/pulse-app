@@ -108,6 +108,8 @@ export const DashboardSite = z.object({
   siteConfig: SiteConfigState.optional(),
   /** True when "Publish now" can start a rebuild of this website (D70). Optional for the same reason. */
   publishNow: z.boolean().optional(),
+  /** Image uploads for this site's content (D73). Off until storage is set up on the server; images then go in by address. */
+  uploads: z.object({ enabled: z.boolean(), maxBytes: z.number().int() }).optional(),
 });
 export type DashboardSite = z.infer<typeof DashboardSite>;
 
@@ -130,7 +132,7 @@ export const DashboardMe = z.object({
   features: z.array(FeatureKey).optional(),
   /**
    * True while businesses choose and pay for a plan themselves (D32-D35). False or absent: Pulse comes with the
-   * website Rebirth Web Design built (D72), so the dashboard shows no Plan page, prices or payment notices.
+   * website Rebirth Web Design built (D73), so the dashboard shows no Plan page, prices or payment notices.
    */
   selfServe: z.boolean().optional(),
 });

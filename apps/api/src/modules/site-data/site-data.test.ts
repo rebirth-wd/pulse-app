@@ -313,7 +313,237 @@ describe.skipIf(!serverUrl)("site config and site data (real Postgres, stand-in 
     });
   });
 
-  describe("operator view (D70)", () => {
+  describe("rich text and uploads (D73)", () => {
+      const BLOG = {
+        version: 1,
+        collections: [
+          {
+            key: "blog",
+            label: { one: "Blog post", many: "Blog" },
+            order: "newest",
+            fields: [
+              { key: "title", label: "Title", type: "text", required: true },
+              { key: "slug", label: "Address", type: "slug" },
+              { key: "body", label: "Post", type: "richtext", required: true },
+              { key: "cover", label: "Cover picture", type: "image" },
+            ],
+          },
+        ],
+      };
+      const PNG = new Uint8Array([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68,
+        82,
+      ]);
+      /** The parts of an R2 bucket the module uses: nothing is uploaded anywhere. */
+      function fakeBucket() {
+        const objects = new Map<
+          string,
+          { body: ArrayBuffer; tenantId?: string }
+        >();
+        const bucket = {
+          async put(
+            key: string,
+            body: ArrayBuffer,
+            opts?: { customMetadata?: Record<string, string> },
+          ) {
+            objects.set(key, {
+              body,
+              tenantId: opts?.customMetadata?.tenantId,
+            });
+            return {};
+          },
+          async get(key: string) {
+            const o = objects.get(key);
+            return o ? { body: new Blob([o.body]).stream() } : null;
+          },
+        };
+        return { objects, bucket: bucket as unknown as R2Bucket };
+      }
+      const upload = async (
+        siteId: string,
+        bytes: Uint8Array,
+        tok?: TokenOpts,
+      ) =>
+        app.request(
+          `/v1/dashboard/sites/${siteId}/images`,
+          {
+            method: "POST",
+            headers: {
+              origin: DASHBOARD_ORIGIN,
+              authorization: `Bearer ${await issuer.token(tok)}`,
+              "content-type": "image/png",
+            },
+            body: bytes,
+          },
+          h.env,
+        );
+      afterEach(() => {
+        delete h.env.CONTENT_BUCKET;
+      });
+
+      it("stores a post as a cleaned document and gives the website the same", async () => {
+        await sync(BLOG);
+        const body = {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                {
+                  type: "text",
+                  text: "Hello <b>",
+                  marks: [{ type: "bold" }, { type: "highlight" }],
+                },
+              ],
+            },
+            { type: "codeBlock", content: [{ type: "text", text: "dropped" }] },
+          ],
+        };
+        const made = await add("blog", { title: "First", slug: "first", body });
+        const cleaned = {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Hello <b>", marks: [{ type: "bold" }] },
+              ],
+            },
+          ],
+        };
+        expect(made.values).toMatchObject({
+          title: "First",
+          slug: "first",
+          body: cleaned,
+        });
+        const out = PublicSiteData.parse(await (await pub(KEY_A)).json());
+        expect(out.collections.blog?.[0]?.values).toMatchObject({
+          slug: "first",
+          body: cleaned,
+        });
+      });
+
+      it("refuses an unsafe link, an empty required post and a bad slug", async () => {
+        await sync(BLOG);
+        const post = (values: Record<string, unknown>) =>
+          call(`/sites/${A.siteId}/collections/blog/entries`, {
+            method: "POST",
+            body: { values },
+          });
+        const link = await post({
+          title: "x",
+          body: {
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  {
+                    type: "text",
+                    text: "x",
+                    marks: [
+                      { type: "link", attrs: { href: "javascript:alert(1)" } },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        });
+        expect(link.status).toBe(422);
+        expect(
+          ((await link.json()) as { fields: Record<string, string> }).fields
+            .body,
+        ).toContain("A link must start with https://");
+        const empty = await post({
+          title: "x",
+          slug: "Bad Slug",
+          body: { type: "doc", content: [{ type: "paragraph" }] },
+        });
+        expect(await empty.json()).toEqual({
+          error: "validation",
+          fields: {
+            slug: "Use lower-case letters, numbers and hyphens, like our-new-showroom.",
+            body: "Add post.",
+          },
+        });
+      });
+
+      it("says uploads are off until storage exists", async () => {
+        await sync(BLOG);
+        const me = DashboardMe.parse(await (await call("/me")).json());
+        expect(me.sites[0]?.uploads).toEqual({
+          enabled: false,
+          maxBytes: 5 * 1024 * 1024,
+        });
+        expect((await upload(A.siteId, PNG)).status).toBe(409);
+        expect(
+          (
+            await app.request(
+              "/v1/site-media/00000000-0000-4000-8000-000000000000.png",
+              {},
+              h.env,
+            )
+          ).status,
+        ).toBe(404);
+      });
+
+      it("uploads an image for the business's own website and serves it publicly", async () => {
+        await sync(BLOG);
+        const r2 = fakeBucket();
+        h.env.CONTENT_BUCKET = r2.bucket;
+        expect(
+          DashboardMe.parse(await (await call("/me")).json()).sites[0]?.uploads
+            ?.enabled,
+        ).toBe(true);
+        const res = await upload(A.siteId, PNG);
+        expect(res.status).toBe(201);
+        const { url } = (await res.json()) as { url: string };
+        expect(url).toMatch(
+          /^https:\/\/api\.pulse\.example\/v1\/site-media\/[0-9a-f-]{36}\.png$/,
+        );
+        expect([...r2.objects.values()][0]?.tenantId).toBe(A.tenantId);
+        const got = await app.request(new URL(url).pathname, {}, h.env);
+        expect(got.status).toBe(200);
+        expect(got.headers.get("content-type")).toBe("image/png");
+        expect(got.headers.get("cache-control")).toContain("immutable");
+        expect(new Uint8Array(await got.arrayBuffer())).toEqual(PNG);
+        // The address goes straight into an image field.
+        const made = await add("blog", {
+          title: "With a cover",
+          body: {
+            type: "doc",
+            content: [
+              { type: "paragraph", content: [{ type: "text", text: "Hi" }] },
+            ],
+          },
+          cover: { url, alt: "The showroom" },
+        });
+        expect(made.values.cover).toEqual({ url, alt: "The showroom" });
+      });
+
+      it("refuses what is not an image, another business's website and a site with no config", async () => {
+        await sync(BLOG);
+        const r2 = fakeBucket();
+        h.env.CONTENT_BUCKET = r2.bucket;
+        expect(
+          (
+            await upload(
+              A.siteId,
+              new TextEncoder().encode(
+                "<svg xmlns='http://www.w3.org/2000/svg'/>",
+              ),
+            )
+          ).status,
+        ).toBe(415);
+        expect((await upload(B.siteId, PNG)).status).toBe(404);
+        expect((await upload(B.siteId, PNG, orgB)).status).toBe(404);
+        expect((await upload("nope", PNG)).status).toBe(404);
+        expect(r2.objects.size).toBe(0);
+      });
+    });
+
+    describe("operator view (D70)", () => {
     beforeAll(() => {
       h.env.OPERATOR_USER_IDS = OPERATOR;
     });

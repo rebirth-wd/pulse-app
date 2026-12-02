@@ -30,6 +30,15 @@ One platform, many sites: a client site describes itself in a small config file 
 - Operator console: `GET /v1/operator/tenants/:id/site-configs` (read-only, `pulse_op_site_configs`) and `POST /v1/operator/tenants/:id/sites/:siteId/config/refresh`, which does exactly what the public keyed refresh does. Screen: `features/site-content/WebsitePanel.tsx`, opened by "Website" on a business.
 - Tests never reach GitHub: unit tests stub `fetch`, E2E points `PUBLISH_GITHUB_URL` at `e2e/mock-services.mjs` and only the site key `PUBLISH_SITE_KEY` has a target.
 
+## Rich text, addresses and uploads (D73)
+
+- `richtext` values are a document tree (`RichTextDoc`, `packages/shared/src/rich-text.ts`), never HTML. Every write goes through `checkRichText`, which keeps only the listed node and mark types with only their listed attributes. To let the editor do something new, add it there first (with a test that an unsafe value is refused), then to `RichText.tsx`, then to every website's renderer. A read does not walk the document again (`checkOne(..., stored)`), so nothing may write `site_entries.values` without `checkValues`.
+- Websites render it with `richTextToHtml` or their own renderer that escapes every character. Never pass an owner's text through as HTML.
+- `slug` is the last part of a page's address. The dashboard fills an empty one from the entry's title when it is saved and never changes it afterwards. Pulse does not check that it is unique: a website that builds pages from it must cope with a repeat.
+- Uploads: `POST /v1/dashboard/sites/:siteId/images` and the public `GET /v1/site-media/:file`, sharing `lib/images.ts` and the `CONTENT_BUCKET` binding with the older content module (D38). No bucket = `uploads_off` and `DashboardSite.uploads.enabled` false: the dashboard then shows the address field only. The media route never opens the database.
+- The editor (`features/site-content/RichText.tsx`, Tiptap) is loaded with `lazy()`: never import it, or anything from `@tiptap/*`, outside that file.
+- The repository has no code formatter: never run one over existing files.
+
 ## Add-ons
 
 A need the generic screens cannot cover (bookings, a product catalogue, a members area) is an add-on: built once, switched on per site. None is built yet (`ADDON_KEYS` are the planned ones, `LIVE_ADDONS` is empty; a site may already list one in `features` and its dashboard says "planned"). An add-on is a per-client feature (`.claude/rules/per-client-features.md`) that a site also declares. To build one:
