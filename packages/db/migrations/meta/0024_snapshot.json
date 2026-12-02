@@ -1,5 +1,5 @@
 {
-  "id": "e2695fc2-261a-42c8-bb01-f52dc805a94e",
+  "id": "e68292ad-193c-4a0d-94fb-3e074f09d504",
   "prevId": "12d450b8-887d-4f37-8c3e-1e8b0bde8eec",
   "version": "7",
   "dialect": "postgresql",
@@ -33,15 +33,15 @@
         "ai_usage_tenant_id_tenants_id_fk": {
           "name": "ai_usage_tenant_id_tenants_id_fk",
           "tableFrom": "ai_usage",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -110,17 +110,17 @@
         "analytics_daily_source_fk": {
           "name": "analytics_daily_source_fk",
           "tableFrom": "analytics_daily",
-          "tableTo": "analytics_sources",
           "columnsFrom": [
             "tenant_id",
             "source_id"
           ],
+          "tableTo": "analytics_sources",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -239,44 +239,44 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "analytics_sources_tenant_id_tenants_id_fk": {
           "name": "analytics_sources_tenant_id_tenants_id_fk",
           "tableFrom": "analytics_sources",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "analytics_sources_tenant_id_id_key": {
           "name": "analytics_sources_tenant_id_id_key",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "analytics_sources_tenant_provider_external_key": {
           "name": "analytics_sources_tenant_provider_external_key",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "provider",
             "external_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -401,9 +401,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "consent_log_created_idx": {
           "name": "consent_log_created_idx",
@@ -416,26 +416,26 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "consent_log_site_fk": {
           "name": "consent_log_site_fk",
           "tableFrom": "consent_log",
-          "tableTo": "sites",
           "columnsFrom": [
             "tenant_id",
             "site_id"
           ],
+          "tableTo": "sites",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -576,44 +576,44 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "content_items_tenant_id_tenants_id_fk": {
           "name": "content_items_tenant_id_tenants_id_fk",
           "tableFrom": "content_items",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "content_items_tenant_id_id_key": {
           "name": "content_items_tenant_id_id_key",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "content_items_tenant_kind_slug_key": {
           "name": "content_items_tenant_kind_slug_key",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "kind",
             "slug"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -686,15 +686,15 @@
         "email_suppressions_tenant_id_tenants_id_fk": {
           "name": "email_suppressions_tenant_id_tenants_id_fk",
           "tableFrom": "email_suppressions",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -886,9 +886,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "enquiries_new_idx": {
           "name": "enquiries_new_idx",
@@ -901,38 +901,38 @@
             }
           ],
           "isUnique": false,
-          "where": "\"enquiries\".\"status\" = 'new' and \"enquiries\".\"overdue_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"enquiries\".\"status\" = 'new' and \"enquiries\".\"overdue_at\" is null",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "enquiries_site_fk": {
           "name": "enquiries_site_fk",
           "tableFrom": "enquiries",
-          "tableTo": "sites",
           "columnsFrom": [
             "tenant_id",
             "site_id"
           ],
+          "tableTo": "sites",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "enquiries_tenant_id_id_key": {
           "name": "enquiries_tenant_id_id_key",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1039,26 +1039,26 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "enquiry_attribution_enquiry_fk": {
           "name": "enquiry_attribution_enquiry_fk",
           "tableFrom": "enquiry_attribution",
-          "tableTo": "enquiries",
           "columnsFrom": [
             "tenant_id",
             "enquiry_id"
           ],
+          "tableTo": "enquiries",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1142,26 +1142,26 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "enquiry_notes_enquiry_fk": {
           "name": "enquiry_notes_enquiry_fk",
           "tableFrom": "enquiry_notes",
-          "tableTo": "enquiries",
           "columnsFrom": [
             "tenant_id",
             "enquiry_id"
           ],
+          "tableTo": "enquiries",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1222,15 +1222,15 @@
         "entitlement_overrides_tenant_id_tenants_id_fk": {
           "name": "entitlement_overrides_tenant_id_tenants_id_fk",
           "tableFrom": "entitlement_overrides",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1367,25 +1367,25 @@
             }
           ],
           "isUnique": true,
-          "where": "\"monthly_reports\".\"kind\" = 'scheduled'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"monthly_reports\".\"kind\" = 'scheduled'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "monthly_reports_tenant_id_tenants_id_fk": {
           "name": "monthly_reports_tenant_id_tenants_id_fk",
           "tableFrom": "monthly_reports",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1459,9 +1459,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -1586,9 +1586,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "problem_reports_tenant_idx": {
           "name": "problem_reports_tenant_idx",
@@ -1607,24 +1607,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "problem_reports_tenant_id_tenants_id_fk": {
           "name": "problem_reports_tenant_id_tenants_id_fk",
           "tableFrom": "problem_reports",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1738,37 +1738,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "reply_drafts_enquiry_fk": {
           "name": "reply_drafts_enquiry_fk",
           "tableFrom": "reply_drafts",
-          "tableTo": "enquiries",
           "columnsFrom": [
             "tenant_id",
             "enquiry_id"
           ],
+          "tableTo": "enquiries",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "reply_drafts_tenant_enquiry_key": {
           "name": "reply_drafts_tenant_enquiry_key",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "enquiry_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1784,224 +1784,6 @@
         "reply_drafts_body_len": {
           "name": "reply_drafts_body_len",
           "value": "char_length(\"reply_drafts\".\"body\") between 1 and 8000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.site_configs": {
-      "name": "site_configs",
-      "schema": "",
-      "columns": {
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "config": {
-          "name": "config",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "site_configs_site_fk": {
-          "name": "site_configs_site_fk",
-          "tableFrom": "site_configs",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "tenant_id",
-            "site_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "site_configs_error_len": {
-          "name": "site_configs_error_len",
-          "value": "\"site_configs\".\"error\" is null or char_length(\"site_configs\".\"error\") <= 500"
-        },
-        "site_configs_config_check": {
-          "name": "site_configs_config_check",
-          "value": "\"site_configs\".\"config\" is null or pg_column_size(\"site_configs\".\"config\") <= 131072"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.site_entries": {
-      "name": "site_entries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "collection": {
-          "name": "collection",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "values": {
-          "name": "values",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "site_entries_list_idx": {
-          "name": "site_entries_list_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "site_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "collection",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "site_entries_site_fk": {
-          "name": "site_entries_site_fk",
-          "tableFrom": "site_entries",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "tenant_id",
-            "site_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "site_entries_tenant_id_id_key": {
-          "name": "site_entries_tenant_id_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "site_entries_collection_check": {
-          "name": "site_entries_collection_check",
-          "value": "\"site_entries\".\"collection\" ~ '^[a-z][a-z0-9_-]{0,39}$'"
-        },
-        "site_entries_status_check": {
-          "name": "site_entries_status_check",
-          "value": "\"site_entries\".\"status\" in ('draft','published')"
-        },
-        "site_entries_values_check": {
-          "name": "site_entries_values_check",
-          "value": "jsonb_typeof(\"site_entries\".\"values\") = 'object' and pg_column_size(\"site_entries\".\"values\") <= 65536"
         }
       },
       "isRLSEnabled": false
@@ -2041,17 +1823,17 @@
         "site_keys_site_fk": {
           "name": "site_keys_site_fk",
           "tableFrom": "site_keys",
-          "tableTo": "sites",
           "columnsFrom": [
             "tenant_id",
             "site_id"
           ],
+          "tableTo": "sites",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2061,83 +1843,6 @@
         "site_keys_key_format": {
           "name": "site_keys_key_format",
           "value": "\"site_keys\".\"key\" ~ '^pk_[a-z0-9_]{8,64}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.site_slots": {
-      "name": "site_slots",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "site_slots_site_fk": {
-          "name": "site_slots_site_fk",
-          "tableFrom": "site_slots",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "tenant_id",
-            "site_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "site_slots_pkey": {
-          "name": "site_slots_pkey",
-          "columns": [
-            "site_id",
-            "key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "site_slots_key_check": {
-          "name": "site_slots_key_check",
-          "value": "\"site_slots\".\"key\" ~ '^[a-z][a-z0-9_-]{0,39}$'"
-        },
-        "site_slots_value_check": {
-          "name": "site_slots_value_check",
-          "value": "pg_column_size(\"site_slots\".\"value\") <= 65536"
         }
       },
       "isRLSEnabled": false
@@ -2209,26 +1914,26 @@
         "sites_tenant_id_tenants_id_fk": {
           "name": "sites_tenant_id_tenants_id_fk",
           "tableFrom": "sites",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "sites_tenant_id_id_key": {
           "name": "sites_tenant_id_id_key",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2327,24 +2032,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "sms_messages_tenant_id_tenants_id_fk": {
           "name": "sms_messages_tenant_id_tenants_id_fk",
           "tableFrom": "sms_messages",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2391,15 +2096,15 @@
         "sms_opt_outs_tenant_id_tenants_id_fk": {
           "name": "sms_opt_outs_tenant_id_tenants_id_fk",
           "tableFrom": "sms_opt_outs",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2496,32 +2201,32 @@
         "subscriptions_tenant_id_tenants_id_fk": {
           "name": "subscriptions_tenant_id_tenants_id_fk",
           "tableFrom": "subscriptions",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "subscriptions_stripe_customer_id_unique": {
           "name": "subscriptions_stripe_customer_id_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "stripe_customer_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "subscriptions_stripe_subscription_id_unique": {
           "name": "subscriptions_stripe_subscription_id_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "stripe_subscription_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2588,15 +2293,15 @@
         "tenant_settings_tenant_id_tenants_id_fk": {
           "name": "tenant_settings_tenant_id_tenants_id_fk",
           "tableFrom": "tenant_settings",
-          "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2660,10 +2365,10 @@
       "uniqueConstraints": {
         "tenants_clerk_org_id_unique": {
           "name": "tenants_clerk_org_id_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "clerk_org_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2673,10 +2378,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

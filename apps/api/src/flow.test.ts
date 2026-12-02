@@ -192,6 +192,38 @@ describe.skipIf(!serverUrl)("Pulse API v1 (real Postgres, mocked Resend/Turnstil
       expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries WHERE overdue_at IS NOT NULL")).rows[0].n).toBe(0);
     });
 
+    it("a supply-only order is a lead that records the item and its listed price, with its own emails (D66)", async () => {
+      // Budget and timing are compulsory on this form, and neither is asked of someone ordering a listed item.
+      await provisionSite(h.owner, demoSite("pk_demo_site_001", { formConfig: { ...(demoSite().site.formConfig as Record<string, unknown>), required: ["budget", "timing"] } }));
+      const order = body({ kind: "supply", project: "supply-only", item: "3 m flat-pack kitchen", itemPrice: 6900, budget: undefined, timing: undefined, page: "/supply-only/" });
+      const res = await post(order);
+      expect(res.status).toBe(201);
+      expect(EnquiryCreated.parse(await res.json()).estimate).toEqual({ min: 6900, max: 6900 });
+      const { rows } = await h.owner.query("SELECT * FROM enquiries");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ status: "new", project: "supply-only", project_label: "Supply only: 3 m flat-pack kitchen", budget: null, timing: null, suburb: "Paddington", estimate_min: 6900, estimate_max: 6900 });
+      expect(h.queue.map((j) => j.type)).toEqual(["email.business_alert", "email.lead_confirmation"]);
+
+      const f = fakeFetch();
+      vi.stubGlobal("fetch", f.impl);
+      await runQueue([...h.queue]);
+      const [alert, thanks] = f.calls.map((c) => c.body as { subject: string; html: string; text: string });
+      expect(alert!.subject).toBe("New supply-only order request: 3 m flat-pack kitchen, Paddington (Sam Lead)");
+      expect(alert!.text).toContain("Order (supply only): 3 m flat-pack kitchen");
+      expect(alert!.text).toContain("Listed price: $6,900");
+      expect(alert!.text).not.toContain("Ballpark");
+      expect(thanks!.subject).toBe("Thanks, Sam. Calder + Vale has your order request");
+      expect(thanks!.text).toContain("3 m flat-pack kitchen at the listed price of $6,900, supply only");
+      expect(thanks!.text).toContain("nothing has been charged");
+      expect(thanks!.html).toContain("Unsubscribe");
+
+      // An order has to say what is being ordered. A quote for a project called "supply-only" does not exist.
+      const empty = await post({ ...order, item: "" });
+      expect(empty.status).toBe(422);
+      expect(((await empty.json()) as { fields: Record<string, string> }).fields).toEqual({ item: "Choose what you would like to order." });
+      expect((await post({ ...order, kind: undefined })).status).toBe(422);
+    });
+
     it("requires a valid Turnstile token when the site has Turnstile", async () => {
       await provisionSite(h.owner, demoSite("pk_demo_site_001", { turnstileSiteKey: "1x00000000000000000000AA" }));
       const f = fakeFetch({ turnstile: false });

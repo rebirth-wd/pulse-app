@@ -1,4 +1,4 @@
-import type { DashboardEnquiry, EnquiryStatus } from "@rebirth-wd/shared";
+import { SUPPLY_PROJECT, type DashboardEnquiry, type EnquiryStatus } from "@rebirth-wd/shared";
 import { formatMoney, formatRange, initials, timeAgo } from "../../lib/format";
 
 export const STATUS_LABEL: Record<EnquiryStatus, string> = {
@@ -34,7 +34,9 @@ interface Props {
 /** One lead in the inbox: who, what, where, how much, and the next action one click away. */
 export function LeadCard({ lead, selected, busy, onSelect, onOpen, onStatus }: Props) {
   const facts = [lead.projectLabel, lead.suburb, lead.budget, lead.timing].filter(Boolean).join(" · ");
-  const money = lead.value != null ? formatMoney(lead.value) : lead.estimate ? `Ballpark ${formatRange(lead.estimate)}` : null;
+  // A supply-only order carries the listed price of what was ordered, not a ballpark for a job (D66).
+  const money =
+    lead.value != null ? formatMoney(lead.value) : !lead.estimate ? null : lead.project === SUPPLY_PROJECT ? `Listed price ${formatMoney(lead.estimate.min)}` : `Ballpark ${formatRange(lead.estimate)}`;
   const action = (status: EnquiryStatus, label: string, key: string) =>
     lead.status === status ? null : (
       <button type="button" className="ds-action" disabled={busy} aria-keyshortcuts={key} onClick={() => onStatus(status)}>

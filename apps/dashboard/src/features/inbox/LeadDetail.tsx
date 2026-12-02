@@ -1,4 +1,4 @@
-import { ENQUIRY_STATUSES, PulseApiError, type DashboardEnquiryDetail, type EnquiryStatus } from "@rebirth-wd/shared";
+import { ENQUIRY_STATUSES, PulseApiError, SALES_PROJECT, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type DashboardEnquiryDetail, type EnquiryStatus } from "@rebirth-wd/shared";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useApi, useAsync, useMe } from "../../lib/api";
 import { formatDateTime, formatMoney, formatRange, parseDollars, timeAgo } from "../../lib/format";
@@ -186,8 +186,15 @@ function Body({ lead, onChanged }: { lead: DashboardEnquiryDetail; onChanged(): 
       <section aria-labelledby={`${statusId}-job`}>
         <h3 id={`${statusId}-job`}>The job</h3>
         <dl className="ds-facts">
-          <dt>Project</dt>
-          <dd>{lead.projectLabel}</dd>
+          {/* Which of the two ways in the customer took (D66). A sales pitch took neither. */}
+          {lead.project === SALES_PROJECT ? null : (
+            <>
+              <dt>Asked for</dt>
+              <dd>{lead.project === SUPPLY_PROJECT ? "A supply-only order at the listed price" : "A quote"}</dd>
+            </>
+          )}
+          <dt>{lead.project === SUPPLY_PROJECT ? "Order" : "Project"}</dt>
+          <dd>{lead.project === SUPPLY_PROJECT ? lead.projectLabel.replace(`${SUPPLY_PROJECT_LABEL}: `, "") : lead.projectLabel}</dd>
           {lead.suburb ? (
             <>
               <dt>Suburb</dt>
@@ -208,8 +215,8 @@ function Body({ lead, onChanged }: { lead: DashboardEnquiryDetail; onChanged(): 
           ) : null}
           {lead.estimate ? (
             <>
-              <dt>Ballpark shown</dt>
-              <dd>{formatRange(lead.estimate)}</dd>
+              <dt>{lead.project === SUPPLY_PROJECT ? "Listed price" : "Ballpark shown"}</dt>
+              <dd>{lead.project === SUPPLY_PROJECT ? formatMoney(lead.estimate.min) : formatRange(lead.estimate)}</dd>
             </>
           ) : null}
         </dl>

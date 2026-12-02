@@ -102,6 +102,13 @@ describe("dashboard contract", () => {
     expect(salesGateOn({ ...form, salesGate: false })).toBe(false);
     expect(isRequired(SiteFormConfig.parse({ projects: form.projects, budgets: ["x"], timings: [] }), "budget")).toBe(false);
     expect(FormConfigUpdate.safeParse({ ...form, projects: [{ value: SALES_PROJECT, label: "Mine" }] }).success).toBe(false);
+    // "supply-only" marks an order for a listed item (D66), so no project may be called that either.
+    expect(FormConfigUpdate.safeParse({ ...form, projects: [{ value: "supply-only", label: "Mine" }] }).success).toBe(false);
+    const { EnquiryCreate } = await import("./index");
+    const order = { siteKey: "pk_demo_12345678", project: "supply-only", kind: "supply", item: " 600 mm base cabinet ", itemPrice: 389, name: "Sam", email: "sam@lead.example", consent: true };
+    expect(EnquiryCreate.parse(order)).toMatchObject({ kind: "supply", item: "600 mm base cabinet", itemPrice: 389 });
+    expect(EnquiryCreate.safeParse({ ...order, itemPrice: 389.5 }).success).toBe(false);
+    expect(EnquiryCreate.safeParse({ ...order, itemPrice: -1 }).success).toBe(false);
     expect(EnquiryCreate.safeParse({ ...valid, kind: "sales", elapsedMs: 12_000 }).success).toBe(true);
     expect(EnquiryCreate.safeParse({ ...valid, kind: "advert" }).success).toBe(false);
     expect(EnquiryCreate.safeParse({ ...valid, elapsedMs: -1 }).success).toBe(false);
