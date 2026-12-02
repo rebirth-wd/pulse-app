@@ -1,0 +1,46 @@
+/* The opening hours editor for hours fields (D73). --ds-* tokens only. */
+.pulse-hours {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+.pulse-hours__week,
+.pulse-hours__dates {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pulse-hours__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  min-block-size: 44px;
+}
+.pulse-hours__day {
+  min-inline-size: 9rem;
+}
+.pulse-hours__times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.pulse-hours__times .ds-input {
+  inline-size: auto;
+}
+.pulse-hours__closed {
+  color: var(--ds-color-text-muted);
+}
+.pulse-hours__date {
+  display: grid;
+  gap: var(--ds-space-3);
+  justify-items: start;
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-radius-md);
+}
+.pulse-hours__date .ds-field {
+  inline-size: 100%;
+}

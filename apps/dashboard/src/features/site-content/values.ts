@@ -2,11 +2,11 @@
  * Between what a form holds and what the API stores (D67). A form keeps text as typed; the API takes typed values
  * (a number, cents, yes/no, an image with its description).
  */
-import { isRichTextDoc, isSafeHref, type FieldValue, type FieldValues, type ImageValue, type RichTextDoc, type SiteField } from "@rebirth-wd/shared";
+import { HOURS_DAYS, isHoursValue, isRichTextDoc, isSafeHref, type FieldValue, type FieldValues, type HoursDay, type HoursSpan, type HoursValue, type ImageValue, type RichTextDoc, type SiteField } from "@rebirth-wd/shared";
 import { parsePrice, priceInput } from "../content/price";
 
 /** What an input holds while the owner is typing. */
-export type Draft = string | boolean | ImageValue | RichTextDoc;
+export type Draft = string | boolean | ImageValue | RichTextDoc | HoursValue;
 const isImage = (d: unknown): d is ImageValue => typeof d === "object" && d !== null && "url" in d;
 export type Drafts = Record<string, Draft>;
 
@@ -14,6 +14,7 @@ export function toDraft(field: SiteField, value: FieldValue | undefined): Draft 
   if (field.type === "boolean") return value === true;
   if (field.type === "image") return isImage(value) ? { url: value.url, alt: value.alt } : { url: "", alt: "" };
   if (field.type === "richtext") return isRichTextDoc(value) ? value : { type: "doc", content: [] };
+  if (field.type === "hours") return isHoursValue(value) ? value : { week: Object.fromEntries(HOURS_DAYS.map((d) => [d, null])) as Record<HoursDay, HoursSpan | null>, exceptions: [] };
   if (field.type === "price") return priceInput(typeof value === "number" ? value : null);
   return value === null || value === undefined ? "" : String(value);
 }
@@ -33,7 +34,9 @@ export function fromDrafts(fields: readonly SiteField[], drafts: Drafts): { valu
     else if (f.type === "image") {
       const img = isImage(d) ? d : { url: "", alt: "" };
       values[f.key] = img.url.trim() ? { url: img.url.trim(), alt: img.alt.trim() } : null;
-    } else if (f.type === "richtext") values[f.key] = isRichTextDoc(d) ? d : null; else if (f.type === "price") {
+    } else if (f.type === "richtext") values[f.key] = isRichTextDoc(d) ? d : null;
+    else if (f.type === "hours") values[f.key] = isHoursValue(d) ? d : null;
+    else if (f.type === "price") {
       const cents = parsePrice(typeof d === "string" ? d : "");
       if (cents === undefined) problems[f.key] = "Enter a price like 45 or 45.50, or leave it empty.";
       else values[f.key] = cents;

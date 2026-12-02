@@ -1,4 +1,4 @@
-import { ADDON_LABELS, LIVE_ADDONS, MODULE_KEYS, MODULE_LABELS, PulseApiError, siteModules, slugify, sortFeatures, titleField, type DashboardSite, type SiteCollection, type SiteConfig, type SiteEntry, type SiteEntryList, type SiteField } from "@rebirth-wd/shared";
+import { ADDON_LABELS, LIVE_ADDONS, MODULE_KEYS, MODULE_LABELS, PulseApiError, siteModules, slotSections, slugify, sortFeatures, titleField, type DashboardSite, type SiteCollection, type SiteConfig, type SiteEntry, type SiteEntryList, type SiteField } from "@rebirth-wd/shared";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { useApi, useAsync, useMe, useReloadMe } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
@@ -59,7 +59,7 @@ export function SiteContent({ site }: { site: DashboardSite & { siteConfig: { co
       ) : null}
       {tabs.length === 0 ? <p className="ds-empty">This website has nothing to edit here yet.</p> : null}
       {collection ? <Collection key={collection.key} siteId={site.id} collection={collection} /> : null}
-      {tab === SLOTS_TAB ? <Slots siteId={site.id} fields={config.slots} /> : null}
+      {tab === SLOTS_TAB ? <Slots siteId={site.id} config={config} /> : null}
         <WebsiteSetup site={site} />
       </div>
     </UploadsContext>
@@ -268,7 +268,8 @@ function EntryEditor({ siteId, collection, entry, onDone, onCancel }: { siteId: 
 }
 
 /** The site's single values: opening hours, a phone number, a banner message. */
-function Slots({ siteId, fields }: { siteId: string; fields: readonly SiteField[] }) {
+function Slots({ siteId, config }: { siteId: string; config: SiteConfig }) {
+  const fields = config.slots;
   const api = useApi();
   const loaded = useAsync(() => api.slots(siteId), [siteId]);
   if (loaded.loading && !loaded.data) return <p role="status">Loading…</p>;
@@ -281,10 +282,12 @@ function Slots({ siteId, fields }: { siteId: string; fields: readonly SiteField[
         </button>
       </div>
     );
-  return <SlotsForm siteId={siteId} fields={fields} initial={toDrafts(fields, loaded.data.values)} />;
+  return <SlotsForm siteId={siteId} config={config} initial={toDrafts(fields, loaded.data.values)} />;
 }
 
-function SlotsForm({ siteId, fields, initial }: { siteId: string; fields: readonly SiteField[]; initial: Drafts }) {
+function SlotsForm({ siteId, config, initial }: { siteId: string; config: SiteConfig; initial: Drafts }) {
+  const fields = config.slots;
+  const sections = slotSections(config);
   const api = useApi();
   const toast = useToast();
   const id = useId();
@@ -315,7 +318,24 @@ function SlotsForm({ siteId, fields, initial }: { siteId: string; fields: readon
       <h2 id={`${id}-h`} className="ds-section__title">
         Site details
       </h2>
-      <Fields id={id} fields={fields} drafts={drafts} problems={problems} onChange={(k, v) => setDrafts((d) => ({ ...d, [k]: v }))} />
+      {Object.keys(problems).length ? (
+        <p className="ds-alert ds-alert--danger" role="alert">
+          Something below needs fixing before this can be saved.
+        </p>
+      ) : null}
+      {sections.map((s) =>
+        s.group ? (
+          <section key={s.group.key} className="pulse-stack" aria-labelledby={`${id}-g-${s.group.key}`}>
+            <h3 id={`${id}-g-${s.group.key}`} className="ds-section__title">
+              {s.group.label}
+            </h3>
+            {s.group.help ? <p className="ds-hint">{s.group.help}</p> : null}
+            <Fields id={id} fields={s.fields} drafts={drafts} problems={problems} onChange={(k, v) => setDrafts((d) => ({ ...d, [k]: v }))} />
+          </section>
+        ) : (
+          <Fields key="" id={id} fields={s.fields} drafts={drafts} problems={problems} onChange={(k, v) => setDrafts((d) => ({ ...d, [k]: v }))} />
+        ),
+      )}
       {error ? (
         <p className="ds-alert ds-alert--danger" role="alert">
           {error}

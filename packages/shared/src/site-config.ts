@@ -12,6 +12,7 @@
  */
 import { z } from "zod";
 import { MODULE_KEYS, type ModuleKey } from "./plans";
+import { checkHours, isHoursValue, type HoursValue } from "./hours";
 import { checkRichText, isRichTextDoc, RICH_TEXT_MAX_CHARS, type RichTextDoc } from "./rich-text";
 
 export const SITE_CONFIG_VERSION = 1;
@@ -32,7 +33,7 @@ export const ADDON_LABELS: Record<AddonKey, string> = { bookings: "Bookings", ca
 /** Add-ons that exist today. */
 export const LIVE_ADDONS: readonly AddonKey[] = [];
 
-export const FIELD_TYPES = ["text", "longtext", "markdown", "richtext", "slug", "date", "number", "price", "boolean", "select", "image", "url", "phone", "email"] as const;
+export const FIELD_TYPES = ["text", "longtext", "markdown", "richtext", "slug", "date", "number", "price", "boolean", "select", "image", "url", "phone", "email", "hours"] as const;
 export const FieldType = z.enum(FIELD_TYPES);
 export type FieldType = z.infer<typeof FieldType>;
 
@@ -58,8 +59,22 @@ export const SiteField = z.object({
     .optional(),
   /** Most characters, for text fields. Defaults by type. */
   max: z.number().int().min(1).max(RICH_TEXT_MAX_CHARS).optional(),
+  /** A slot only: the group it is shown under (a key from the config's `groups`). */
+  group: Key.optional(),
 });
 export type SiteField = z.infer<typeof SiteField>;
+
+/** A heading that slots are gathered under, such as "Business details" or "Search engines". */
+export const SiteSlotGroup = z.object({
+  key: Key,
+  label: Label,
+  /** One line under the heading, in plain words. */
+  help: z.string().trim().max(200).optional(),
+});
+export type SiteSlotGroup = z.infer<typeof SiteSlotGroup>;
+
+/** The most single values a site declares. */
+export const SITE_MAX_SLOTS = 120;
 
 export const SiteCollection = z.object({
   key: Key,
@@ -85,7 +100,9 @@ export const SiteConfig = z
     features: z.array(Key).max(30).default([]),
     collections: z.array(SiteCollection).max(24).default([]),
     /** Single values the owner may change: opening hours, a phone number, a banner message. */
-    slots: z.array(SiteField).max(40).default([]),
+    slots: z.array(SiteField).max(SITE_MAX_SLOTS).default([]),
+    /** Headings for the slots, in the order they are shown. A slot without a group comes first, under none. */
+    groups: z.array(SiteSlotGroup).max(20).default([]),
   })
   .superRefine((cfg, ctx) => {
     const unique = (keys: string[], path: (string | number)[], what: string) => {
@@ -112,15 +129,43 @@ export const SiteConfig = z
       "collections",
     );
     checkFields(cfg.slots, ["slots"]);
+    unique(
+      cfg.groups.map((g) => g.key),
+      ["groups"],
+      "groups",
+    );
+    const groups = new Set(cfg.groups.map((g) => g.key));
+    cfg.slots.forEach((f, i) => {
+      if (f.group && !groups.has(f.group)) ctx.addIssue({ code: "custom", path: ["slots", i, "group"], message: `There is no group called "${f.group}". Add it to groups.` });
+    });
     cfg.collections.forEach((c, i) => {
       checkFields(c.fields, ["collections", i, "fields"]);
       const title = c.title ? c.fields.find((f) => f.key === c.title) : c.fields.find((f) => f.type === "text");
+      c.fields.forEach((f, j) => {
+        if (f.group) ctx.addIssue({ code: "custom", path: ["collections", i, "fields", j, "group"], message: "Only a slot has a group." });
+      });
       if (!title || title.type !== "text") ctx.addIssue({ code: "custom", path: ["collections", i, "title"], message: "A collection needs a text field for each entry's name." });
     });
   });
 export type SiteConfig = z.infer<typeof SiteConfig>;
 /** What a site author writes: defaults may be left out. */
 export type SiteConfigInput = z.input<typeof SiteConfig>;
+
+/**
+ * The slots in the order the dashboard shows them: ungrouped first, then each group that has a slot.
+ */
+export function slotSections(config: Pick<SiteConfig, "slots" | "groups">): Array<{ group: SiteSlotGroup | null; fields: SiteField[] }> {
+  const out: Array<{ group: SiteSlotGroup | null; fields: SiteField[] }> = [];
+  // A config stored before groups existed has none.
+  const groups = config.groups ?? [];
+  const loose = config.slots.filter((f) => !f.group || !groups.some((g) => g.key === f.group));
+  if (loose.length) out.push({ group: null, fields: loose });
+  for (const g of groups) {
+    const fields = config.slots.filter((f) => f.group === g.key);
+    if (fields.length) out.push({ group: g, fields });
+  }
+  return out;
+}
 
 /** For a site's config file: checks the types as you write and returns the config unchanged. */
 export const defineSiteConfig = (config: SiteConfigInput): SiteConfigInput => config;
@@ -154,7 +199,7 @@ export function sortFeatures(features: readonly string[]): { modules: ModuleKey[
 /** An image value: where it is and what it shows. */
 export const ImageValue = z.object({ url: z.string(), alt: z.string() });
 export type ImageValue = z.infer<typeof ImageValue>;
-export type FieldValue = string | number | boolean | ImageValue | RichTextDoc | null;
+export type FieldValue = string | number | boolean | ImageValue | RichTextDoc | HoursValue | null;
 export type FieldValues = Record<string, FieldValue>;
 
 const TEXT_MAX: Partial<Record<FieldType, number>> = { text: 200, slug: 80, longtext: 2000, markdown: 20_000, url: 600, phone: 40, email: 200 };
@@ -189,6 +234,12 @@ function checkOne(f: SiteField, raw: unknown, stored = false): { value: FieldVal
       const r = checkRichText(raw, f.max);
       if ("problem" in r) return r;
       return r.doc === null && f.required ? { problem: `Add ${f.label.toLowerCase()}.` } : { value: r.doc };
+    }
+    case "hours": {
+      if (stored) return { value: isHoursValue(raw) ? raw : null };
+      const r = checkHours(raw);
+      if ("problem" in r) return r;
+      return r.hours === null && f.required ? { problem: `Add ${f.label.toLowerCase()}.` } : { value: r.hours };
     }
     default: {
       if (typeof raw !== "string") return { problem: "Enter some text." };

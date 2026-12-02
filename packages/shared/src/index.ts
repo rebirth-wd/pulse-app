@@ -14,6 +14,7 @@ export * from "./features";
 export * from "./support";
 export * from "./site-config";
 export * from "./rich-text";
+export * from "./hours";
 export {
   createPulseClient,
   createDashboardClient,
