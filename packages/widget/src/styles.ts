@@ -1,6 +1,6 @@
 /**
  * Shadow-root styles. Design-system tokens (--ds-*) cross the shadow boundary on purpose, so each client
- * site's brand applies; fallbacks are the Rebirth defaults (D64: a dark glass card, white text, a white button) for pages without it.
+ * site's brand applies; fallbacks are the Rebirth defaults (D66: a dark glass card, white text, a white button) for pages without it.
  * `:host { all: initial }` stops the host page's inherited styles leaking in. Units are px/em, not rem.
  * Every transition sits inside prefers-reduced-motion: no-preference.
  */

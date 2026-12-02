@@ -1,6 +1,6 @@
 # @rebirth-wd/design-system
 
-Rebirth design tokens and core HTML/CSS components for Rebirth client sites and Rebirth Pulse (DECISIONS.md D13, D64). The look comes from the Rebirth Design System canvas (`design/rebirth/` in the pulse-app repo): a Midnight canvas, tinted-glass cards, solid white rounded-rectangle buttons with a spinning hover glow, uppercase Oxanium headings and DM Sans text.
+Rebirth design tokens and core HTML/CSS components for Rebirth client sites and Rebirth Pulse (DECISIONS.md D13, D66). The look comes from the Rebirth Design System canvas (`design/rebirth/` in the pulse-app repo): a Midnight canvas, tinted-glass cards, solid white rounded-rectangle buttons with a spinning hover glow, uppercase Oxanium headings and DM Sans text.
 
 ## Install
 

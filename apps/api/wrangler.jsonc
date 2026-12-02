@@ -44,8 +44,9 @@
     // derived from it) and the dashboard origins accepted for CORS and the token's azp claim.
     "CLERK_PUBLISHABLE_KEY": "pk_test_dW5jb21tb24tY3JhbmUtNDc5NC5jbGVyay5hY2NvdW50cy5kZXYk",
     "DASHBOARD_ORIGINS": "https://pulse-app-dashboard.alexharris0079.workers.dev",
-    // D28: Clerk user ids with operator (super-admin) access to /v1/operator/*. Public ids, not secrets. Alex.
-    "OPERATOR_USER_IDS": "user_3MnGlEbExLHvd9f91nwOPdXH2mf",
+    // D28, D64: Clerk user ids with operator (super-admin) access to /v1/operator/*. Public ids, not secrets.
+    // Both are Alex: his email-and-password account, then his Google sign-in.
+    "OPERATOR_USER_IDS": "user_3MnGlEbExLHvd9f91nwOPdXH2mf,user_3MteFpf10DOG9S5M9xARo7F8QTO",
     // D34, D61: Stripe billing. "test" (sk_test_/rk_test_ key) since the Stripe sandbox exists; later "live".
     // The mode must match the key's mode or billing stays off. "off" switches it off again.
     "BILLING_MODE": "test",

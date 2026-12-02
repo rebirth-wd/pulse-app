@@ -1,5 +1,5 @@
 /**
- * Single source of truth for the design system (D64, Rebirth; replaces D14 Subtropic).
+ * Single source of truth for the design system (D66, Rebirth; replaces D14 Subtropic).
  * Everything else (CSS variables, the Tailwind theme, the JS export) is generated from this file.
  * Values come from design/rebirth/tokens.json, a copy of Alex's "Rebirth Design System" canvas. The canvas
  * names colours (Midnight, Rebirth Blue, Fog ...); this file maps them onto brand-neutral roles so a client

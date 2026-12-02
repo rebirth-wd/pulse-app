@@ -10,6 +10,8 @@ const auth = (over: Partial<Auth>): Auth => ({
   orgId: "org_1",
   getToken: async () => "t",
   SignIn: () => <p>SIGN-IN</p>,
+  OperatorSignIn: () => <p>OPERATOR-SIGN-IN</p>,
+  signOut: () => {},
   ChooseOrg: () => <p>CHOOSE-ORG</p>,
   AccountControls: () => null,
   ...over,
@@ -28,6 +30,9 @@ describe("App auth gate", () => {
     expect(html).toContain("<main");
     expect(html).toContain("SIGN-IN");
     expect(html).toContain("pulse-auth");
+    // The client sign-in never offers the operator one (D65).
+    expect(html).not.toContain("OPERATOR-SIGN-IN");
+    expect(html).not.toContain("/operator");
   });
   it("asks for an organisation when signed in without one", () => {
     const html = render(auth({ orgId: null }));

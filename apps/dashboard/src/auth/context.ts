@@ -12,8 +12,14 @@ export interface Auth {
   /** Active Organization's display name, when known (shown to the operator with a link request). */
   orgName?: string | null;
   getToken(): Promise<string | null>;
-  /** Full-screen sign-in. */
+  /** Who is signed in, as they would recognise it (their email), when known. */
+  userLabel?: string | null;
+  /** Full-screen sign-in for businesses, with the way to sign up. */
   SignIn: ComponentType;
+  /** Sign-in for Rebirth staff at /operator (D65): no sign-up, and it lands back on /operator. */
+  OperatorSignIn: ComponentType;
+  /** Ends the session and opens `to`, so a different account can sign in there. */
+  signOut(to: string): void;
   /** Shown when signed in without an active org: pick or create one. */
   ChooseOrg: ComponentType;
   /** App-bar controls: org switcher and user menu. */

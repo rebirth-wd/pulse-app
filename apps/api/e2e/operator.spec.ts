@@ -162,19 +162,53 @@ test("the bell lists new leads across businesses without contact details", async
   await op.context().close();
 });
 
-test("only operators get in: a client sees no Operator link and /operator says so", async ({ browser }) => {
-  const client = await pageAs(browser, "user_e2e_amy", CLERK_ORG);
+test("only operators get in: /operator tells a client which account it refused and offers another sign-in", async ({ browser }) => {
+  // pageAs() puts the token back on every page load, which would undo a sign-out. Here it is stored once per tab.
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(
+    (v) => {
+      if (sessionStorage.getItem("e2e:seeded")) return;
+      sessionStorage.setItem("e2e:seeded", "1");
+      localStorage.setItem("pulse:test-token", v);
+    },
+    await token("user_e2e_amy", CLERK_ORG),
+  );
+  const client = await ctx.newPage();
   await client.goto(DASHBOARD);
   await expect(client.locator(".ds-app-bar__tenant")).toHaveText("Calder + Vale");
   await expect(client.getByRole("link", { name: "Operator" })).toHaveCount(0);
   await client.goto(`${DASHBOARD}/operator`);
   await expect(client.getByRole("heading", { name: "Operators only" })).toBeVisible();
+  await expect(client.locator("[data-signed-in-as]")).toHaveText("user_e2e_amy");
+  await axe(client);
+  // "Sign in with a different account" ends the session and opens the operator sign-in, not the client one.
+  await client.getByRole("button", { name: "Sign in with a different account" }).click();
+  await expect(client.getByRole("heading", { name: "Operator sign-in" })).toBeVisible();
+  expect(new URL(client.url()).pathname).toBe("/operator");
+  await client.context().close();
+});
 
+test("two front doors (D65): the client dashboard has no way into the operator console, even for an operator", async ({ browser }) => {
+  // Signed out, /operator is the operator sign-in and the root is the client one.
+  const out = await (await browser.newContext()).newPage();
+  await out.goto(`${DASHBOARD}/operator`);
+  await expect(out.getByRole("heading", { name: "Operator sign-in" })).toBeVisible();
+  await expect(out.getByText("For Rebirth Web Design staff.")).toBeVisible();
+  await axe(out);
+  await out.getByRole("link", { name: "Sign in to your dashboard" }).click();
+  await expect(out.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(out.locator("[data-operator-sign-in]")).toHaveCount(0);
+  await expect(out.locator('a[href^="/operator"]')).toHaveCount(0);
+  await out.context().close();
+
+  // An operator in the client dashboard gets the same dashboard as any client: no Operator button.
   const op = await pageAs(browser, E2E_OPERATOR, CLERK_ORG);
   await op.goto(DASHBOARD);
-  await op.getByRole("link", { name: "Operator" }).click();
+  await expect(op.locator(".ds-app-bar__tenant")).toHaveText("Calder + Vale");
+  await expect(op.locator('a[href^="/operator"]')).toHaveCount(0);
+  // The operator console is reached by its own address.
+  await op.goto(`${DASHBOARD}/operator`);
   await expect(op.getByRole("heading", { name: "Businesses" })).toBeVisible();
-  await client.context().close();
   await op.context().close();
 });
 

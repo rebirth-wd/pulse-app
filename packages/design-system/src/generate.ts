@@ -15,7 +15,7 @@ const colorDecls = (set: ColorSet) => decls("color", set);
 
 /**
  * tokens.css: two theme layers.
- *  - `:root` / `[data-theme="site"]`: client brand (Rebirth default, D64). Clients override in `@layer ds.brand`.
+ *  - `:root` / `[data-theme="site"]`: client brand (Rebirth default, D66). Clients override in `@layer ds.brand`.
  *  - `[data-theme="pulse"]`: Rebirth Pulse product brand.
  */
 export function toTokensCss(t: Tokens = tokens): string {
