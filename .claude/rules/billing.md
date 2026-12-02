@@ -16,9 +16,12 @@ paths:
   - "apps/dashboard/src/features/operator/PlanFeatures.tsx"
   - "apps/api/e2e/plan-features.spec.ts"
   - "apps/api/e2e/billing.spec.ts"
+  - "apps/api/e2e/done-for-you.spec.ts"
 ---
 
-# Plans and billing (D32-D36, D40)
+# Plans and billing (D32-D36, D40; switched off by D72)
+
+- **Done-for-you (D72): self-serve and billing are off in production.** `SELF_SERVE` is `off` and `BILLING_MODE` is `off` in `apps/api/wrangler.jsonc`. Businesses are added in the operator console and pay Rebirth Web Design directly; Pulse shows no prices and takes no payment. `selfServe(env)` in `apps/api/src/lib/plans.ts` is the one test; the dashboard reads `me.selfServe` (absent = off) and then has no Plan page, plan step or payment banner, and `Locked` says to ask Rebirth Web Design. Do not add a price, a plan picker or a "buy" link anywhere while it is off. Everything below is kept working behind those two vars (tests and E2E run it with `SELF_SERVE: "on"`; `e2e/done-for-you.spec.ts` covers off). Plans are now the operator's internal bundles: a new business is Managed (every tool).
 
 - Plan catalogue: `packages/shared/src/plans.ts` (`PLANS`, `LIVE_MODULES`). Prices are not in code: var `BILLING_PRICES_AUD` and Stripe Prices by lookup key.
 - Which modules a plan includes is data (D62): table `plan_features`, read by `pulse_plan_modules()` (migration `0022`) and edited by the operator at `/operator/plans`. `PLANS[id].modules` is only the default; `pulse_plan_default_modules()` is the same default in SQL and an API test fails if they differ, so change both in one PR. Never read `PLANS[id].modules` to decide what a tenant or a plan has now: use `c.var.entitlements()` for a tenant and `planModules(db)` / `planCatalogue(env, modules)` for the plan list. `seats`, `sites`, `aiPerDay`, `lookupKey` and `available` are still code.

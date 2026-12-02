@@ -2,8 +2,38 @@ import { MODULE_LABELS, PLANS, cheapestPlanIn, type ModuleKey } from "@rebirth-w
 import { useApi, useAsync, useMe } from "../../lib/api";
 import { navigate } from "../../lib/router";
 
-/** Shown in place of a feature the business's plan doesn't include (D33): says what it is and where to get it. */
+const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL;
+
+/** Shown in place of a feature the business doesn't have (D33): says what it is and where to get it. */
 export function Locked({ module, label }: { module: ModuleKey; label: string }) {
+  const me = useMe();
+  return me.selfServe ? <LockedByPlan module={module} label={label} /> : <NotSwitchedOn label={label} />;
+}
+
+/** Done-for-you (D72): Rebirth Web Design switches features on for each business, so there is no plan to buy. */
+function NotSwitchedOn({ label }: { label: string }) {
+  const me = useMe();
+  return (
+    <div className="ds-empty pulse-stack" data-not-switched-on>
+      <h1 className="ds-empty__title">{label} isn't switched on</h1>
+      <p>
+        {label} isn't part of {me.tenant.name}'s dashboard yet. Anything you already have here is kept.
+      </p>
+      <p>
+        To have it added,{" "}
+        {SUPPORT_EMAIL ? (
+          <>
+            email Rebirth Web Design at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+          </>
+        ) : (
+          "ask Rebirth Web Design."
+        )}
+      </p>
+    </div>
+  );
+}
+
+function LockedByPlan({ module, label }: { module: ModuleKey; label: string }) {
   const me = useMe();
   const api = useApi();
   // What each plan includes is set by the operator (D62), so ask which plan has this feature now.

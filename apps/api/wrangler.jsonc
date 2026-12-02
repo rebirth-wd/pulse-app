@@ -15,7 +15,7 @@
   // D3: DB through Hyperdrive. The deploy workflow looks up (or creates) the "pulse-db" config and writes its id here.
   // Local dev: CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://pulse_app:...@localhost/pulse
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
-  // D38, D72: image uploads for site content and for a site's own collections. Off until a bucket exists (R2 may ask for a card on file even on its free
+  // D38, D73: image uploads for site content and for a site's own collections. Off until a bucket exists (R2 may ask for a card on file even on its free
   // tier). To switch on: `npx wrangler r2 bucket create pulse-content`, then uncomment.
   // "r2_buckets": [{ "binding": "CONTENT_BUCKET", "bucket_name": "pulse-content" }],
   // D39: Workers AI binding for AI drafts. Off until a provider is configured, a "Needs Alex" item (usage beyond the free daily
@@ -53,9 +53,13 @@
     // D28, D64: Clerk user ids with operator (super-admin) access to /v1/operator/*. Public ids, not secrets.
     // Both are Alex: his email-and-password account, then his Google sign-in.
     "OPERATOR_USER_IDS": "user_3MnGlEbExLHvd9f91nwOPdXH2mf,user_3MteFpf10DOG9S5M9xARo7F8QTO",
-    // D34, D61: Stripe billing. "test" (sk_test_/rk_test_ key) since the Stripe sandbox exists; later "live".
-    // The mode must match the key's mode or billing stays off. "off" switches it off again.
-    "BILLING_MODE": "test",
+    // D73: Pulse comes with every website Rebirth Web Design builds, and the business pays Rebirth directly.
+    // "off": nobody signs themselves up ("Start free" is refused) and the dashboard shows no Plan page, prices or
+    // payment notices; businesses are added in the operator console. "on" brings self-serve back (D32-D35).
+    "SELF_SERVE": "off",
+    // D34, D61, D73: Stripe billing is off: no Checkout, portal or webhook, and the deploy does not touch Stripe.
+    // To bring it back: "test" with a sk_test_/rk_test_ key (the mode must match the key's mode), later "live".
+    "BILLING_MODE": "off",
     // Monthly prices in whole AUD (D32). Change here, then run `pnpm --filter @rebirth-wd/api stripe:sync`.
     "BILLING_PRICES_AUD": "leads:29,site:59,pro:99",
     // D40: Stripe Tax Rate id for GST (10%, inclusive). Empty = not GST-registered: no GST line, no ABN collection.

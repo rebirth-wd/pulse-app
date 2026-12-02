@@ -1,4 +1,4 @@
-/* The text editor for richtext fields (D72). --ds-* tokens only. */
+/* The text editor for richtext fields (D73). --ds-* tokens only. */
 .pulse-rich {
   display: grid;
   gap: var(--ds-space-2);

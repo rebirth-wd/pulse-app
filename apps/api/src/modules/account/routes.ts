@@ -2,6 +2,7 @@ import { inTenant, type SiteConfigRow, type SiteWithKeys } from "@rebirth-wd/db"
 import { CONTENT_IMAGE_MAX_BYTES, FormConfigUpdate, SiteFormConfig, type DashboardMe, type DashboardSite } from "@rebirth-wd/shared";
 import { requireAdmin } from "../../lib/auth";
 import { publicEntitlements, requireModule } from "../../lib/entitlements";
+import { selfServe } from "../../lib/plans";
 import { publishState } from "../../lib/publish";
 import { siteConfigState } from "../../lib/site-config";
 import type { Bindings, PulseModule } from "../../types";
@@ -33,7 +34,7 @@ export const account: PulseModule = {
         if (!t) return undefined;
         const configs = await r.siteData.configs();
         const sites = (await r.sites.list()).map((s) => toSite(c.env, s, configs.find((x) => x.siteId === s.id)));
-        return { tenant: { id: t.id, name: t.name, hasNotifyEmail: t.notifyEmail.trim() !== "" }, role, sites, entitlements, features: access.features };
+        return { tenant: { id: t.id, name: t.name, hasNotifyEmail: t.notifyEmail.trim() !== "" }, role, sites, entitlements, features: access.features, selfServe: selfServe(c.env) };
       });
       return me ? c.json<DashboardMe>(me) : c.json({ error: "not_found" }, 404);
     });

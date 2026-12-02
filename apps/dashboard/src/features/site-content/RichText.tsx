@@ -1,5 +1,5 @@
 /**
- * The text editor for a `richtext` field (D72): headings, bold, italic, lists, quotes, links and pictures. Loaded
+ * The text editor for a `richtext` field (D73): headings, bold, italic, lists, quotes, links and pictures. Loaded
  * only when a form has such a field. What it produces is the editor's own document tree; the API keeps only the
  * parts listed in `checkRichText` (@rebirth-wd/shared), so nothing pasted here can put markup on a website.
  */

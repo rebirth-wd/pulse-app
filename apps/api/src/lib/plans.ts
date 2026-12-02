@@ -40,6 +40,9 @@ export function planCatalogue(env: Bindings, modules?: Partial<Record<PlanId, re
   });
 }
 
+/** Whether businesses sign themselves up and manage their own plan (D32-D35). Off unless SELF_SERVE is "on" (D72). */
+export const selfServe = (env: Bindings): boolean => env.SELF_SERVE === "on";
+
 /**
  * The mode billing really runs in. "off" unless BILLING_MODE is test or live AND the key is for that same mode,
  * so a live key can never be used while the Worker is in test mode (or the other way round).

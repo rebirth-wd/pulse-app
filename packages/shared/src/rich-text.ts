@@ -1,5 +1,5 @@
 /**
- * Rich text (D72): what the dashboard's editor produces for a `richtext` field, such as a blog post. It is stored
+ * Rich text (D73): what the dashboard's editor produces for a `richtext` field, such as a blog post. It is stored
  * as a small tree, never as HTML, so nothing an owner pastes can put markup or script on a website. `checkRichText`
  * keeps only what is listed here; `richTextToHtml` writes it out with every character escaped.
  *

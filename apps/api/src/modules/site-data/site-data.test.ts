@@ -313,7 +313,7 @@ describe.skipIf(!serverUrl)("site config and site data (real Postgres, stand-in 
     });
   });
 
-  describe("rich text and uploads (D72)", () => {
+  describe("rich text and uploads (D73)", () => {
       const BLOG = {
         version: 1,
         collections: [

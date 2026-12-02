@@ -37,6 +37,9 @@ const dashboardVars = [
   `PUBLISH_GITHUB_URL:${MOCK}/github`,
   // The specs send many enquiries from one address within a minute; the limiters (D46) are covered in flow.test.ts.
   "RATE_LIMIT:off",
+  // Self-serve signup and the Plan page are kept behind this switch (D72: off in production). The specs for them
+  // run with it on; done-for-you.spec.ts covers the dashboard with it off.
+  "SELF_SERVE:on",
 ]
   .map((v) => `--var ${v}`)
   .join(" ");

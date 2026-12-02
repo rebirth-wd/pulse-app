@@ -1,5 +1,5 @@
 /**
- * Image uploads for a site's content (D72). The Content page says which site is being edited and whether storage
+ * Image uploads for a site's content (D73). The Content page says which site is being edited and whether storage
  * is set up; a field or the text editor asks for an upload without knowing either.
  */
 import { CONTENT_IMAGE_TYPES, PulseApiError } from "@rebirth-wd/shared";

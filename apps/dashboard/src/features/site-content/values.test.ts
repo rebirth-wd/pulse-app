@@ -33,7 +33,7 @@ describe("site content form values", () => {
   });
 });
 
-describe("rich text and links (D72)", () => {
+describe("rich text and links (D73)", () => {
   const body = f("body", "richtext");
   const doc = { type: "doc" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: "Hi" }] }] };
   it("keeps a document as it is and starts an empty one", async () => {

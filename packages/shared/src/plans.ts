@@ -233,6 +233,11 @@ export const OnboardingPlans = z.object({
   /** Free and the paid plans, cheapest first. */
   plans: z.array(BillingPlan),
   gst: z.boolean(),
+  /**
+   * True while a business may start its own Pulse account ("Start free", D35). False or absent: accounts are set
+   * up by Rebirth Web Design only (D72), so the plan step is not shown and POST /v1/onboarding/start-free answers 403.
+   */
+  selfServe: z.boolean().optional(),
 });
 export type OnboardingPlans = z.infer<typeof OnboardingPlans>;
 

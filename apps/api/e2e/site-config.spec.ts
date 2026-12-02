@@ -212,7 +212,7 @@ test("site details are the single values the site declared; a news post is liste
   await expect(page.getByRole("button", { name: "Check the website again" })).toHaveCount(0);
 });
 
-test("a blog post is written in the text editor and reaches the website as a clean document (D72)", async ({ page }) => {
+test("a blog post is written in the text editor and reaches the website as a clean document (D73)", async ({ page }) => {
   await tenant();
   expect((await refresh()).status).toBe(200);
   await signIn(page);
@@ -296,7 +296,7 @@ test("a blog post is written in the text editor and reaches the website as a cle
   expect(await db("SELECT values->>'slug' AS slug, values->>'title' AS title FROM site_entries")).toEqual([{ slug: "our-new-showroom", title: "Showroom now open" }]);
 });
 
-test("the text editor fits a phone and a gallery photo can carry a before photo (D72)", async ({ page }) => {
+test("the text editor fits a phone and a gallery photo can carry a before photo (D73)", async ({ page }) => {
   await tenant();
   expect((await refresh()).status).toBe(200);
   await signIn(page);

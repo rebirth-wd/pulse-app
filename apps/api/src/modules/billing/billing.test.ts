@@ -514,7 +514,27 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
       );
     const fresh: TokenOpts = { org: "org_fresh_cafe", sub: "user_cafe_owner" };
 
-    beforeEach(() => h.owner.query("TRUNCATE operator_audit, link_requests"));
+    beforeEach(async () => {
+      Object.assign(h.env, { SELF_SERVE: "on" });
+      await h.owner.query("TRUNCATE operator_audit, link_requests");
+    });
+    afterAll(() => {
+      delete (h.env as { SELF_SERVE?: string }).SELF_SERVE;
+    });
+
+    it("is refused unless self-serve is switched on (D72): no tenant is made, and the dashboard is told", async () => {
+      for (const v of [undefined, "off"]) {
+        Object.assign(h.env, { SELF_SERVE: v });
+        const res = await start(fresh);
+        expect([res.status, await res.json()]).toEqual([403, { error: "self_serve_off" }]);
+      }
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM tenants")).rows[0].n).toBe(2);
+      const plans = await app.request("/v1/onboarding/plans", { headers: { origin: DASHBOARD_ORIGIN, authorization: `Bearer ${await issuer.token(fresh)}` } }, h.env);
+      expect(OnboardingPlans.parse(await plans.json()).selfServe).toBe(false);
+      expect(DashboardMe.parse(await (await call("/me")).json()).selfServe).toBe(false);
+      Object.assign(h.env, { SELF_SERVE: "on" });
+      expect(DashboardMe.parse(await (await call("/me")).json()).selfServe).toBe(true);
+    });
 
     it("an unlinked org's admin gets a Free tenant: analytics only, enquiry tracker locked, no site key", async () => {
       expect((await call("/me", { tok: fresh })).status).toBe(403); // org_not_linked
@@ -568,6 +588,7 @@ describe.skipIf(!serverUrl)("plans, gating and billing (real Postgres, fake Stri
         ["pro", 99, PLANS.pro.available],
       ]);
       expect(body.mode).toBe("test");
+      expect(body.selfServe).toBe(true);
       Object.assign(h.env, { BILLING_MODE: "off" });
       expect(OnboardingPlans.parse(await (await plans(fresh)).json()).mode).toBe("off");
       Object.assign(h.env, { BILLING_MODE: "test" });

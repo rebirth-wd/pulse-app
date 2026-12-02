@@ -159,7 +159,7 @@ export const siteData: PulseModule = {
       return "problems" in out ? invalid(c, out.problems) : c.json(out);
     });
 
-    // Image uploads for a site's entries and slots (D72). Off until the bucket exists; images then go in by address.
+    // Image uploads for a site's entries and slots (D73). Off until the bucket exists; images then go in by address.
     app.post("/dashboard/sites/:siteId/images", async (c) => {
       const siteId = c.req.param("siteId");
       const bucket = c.env.CONTENT_BUCKET;
