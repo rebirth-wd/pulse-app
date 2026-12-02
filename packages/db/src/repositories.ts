@@ -7,6 +7,7 @@ import { and, asc, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } fro
 import { analyticsRepos } from "./analytics";
 import { aiRepos } from "./ai";
 import { contentRepos } from "./content";
+import { siteDataRepos } from "./site-data";
 import type { ModuleKeyValue } from "./billing";
 import { toDb, type Db, type PgClient } from "./client";
 import { featureRepos, type FeatureKeyValue } from "./features";
@@ -60,6 +61,7 @@ export function tenantRepos(db: Db, tenantId: string) {
     tenantId,
     analytics: analyticsRepos(db, tenantId),
     content: contentRepos(db, tenantId),
+    siteData: siteDataRepos(db, tenantId),
     ai: aiRepos(db, tenantId),
     tenant: {
       async get(): Promise<TenantRow | undefined> {

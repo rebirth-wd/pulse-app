@@ -25,6 +25,8 @@ export interface Bindings {
   /** Flood protection on POST /v1/enquiries (D46): per website + visitor address, and per website in total. */
   ENQUIRY_VISITOR_LIMITER?: RateLimit;
   ENQUIRY_SITE_LIMITER?: RateLimit;
+  /** Site config refresh (D67): per website. */
+  SITE_CONFIG_LIMITER?: RateLimit;
   /** "off" switches the limiters off (E2E, which sends many enquiries from one address). Unset in production. */
   RATE_LIMIT?: "off";
   /** Public origin of this API, used in links inside emails. */

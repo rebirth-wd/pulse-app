@@ -21,6 +21,7 @@ export {
   type EnquiryRow,
   type NewEnquiry,
 } from "./repositories";
+export { ENTRIES_MAX_PER_COLLECTION, type SiteEntryRow, type SiteConfigRow, type EntryStatusValue, type EntryOrder } from "./site-data";
 export * as tables from "./schema";
 export { ENQUIRY_STATUSES, FEATURE_KEYS } from "./schema";
 export {
