@@ -1,0 +1,231 @@
+/**
+ * Config-driven dashboards E2E (D67): the real SPA against the real Worker and Postgres as pulse_app. The website
+ * is the E2E host site, which serves e2e/site/pulse.config.json; Pulse reads it from there, as it would in
+ * production. The public data is read the way a website's build would read it.
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { connect } from "@rebirth-wd/db";
+import { provisionSite } from "@rebirth-wd/db/admin";
+import { importPKCS8, SignJWT } from "jose";
+import pg from "pg";
+import { API, DASHBOARD, E2E_CLERK_HOST, e2eDbUrl, HOST } from "./env";
+
+const ORG = "org_e2e_siteconfig";
+/** One site key per test: the API caches a site's public data for five minutes, by key. */
+let KEY = "";
+let n = 0;
+const IMG = `${HOST.replace("http:", "https:")}/photo.jpg`; // never loaded by the tests' assertions; only its address matters
+
+async function db<T = Record<string, unknown>>(sql: string, values: unknown[] = []): Promise<T[]> {
+  const c = new pg.Client({ connectionString: e2eDbUrl("owner") });
+  await c.connect();
+  try {
+    return (await c.query(sql, values)).rows as T[];
+  } finally {
+    await c.end();
+  }
+}
+async function signIn(page: Page, role: "admin" | "member" = "admin") {
+  const key = await importPKCS8(process.env.PULSE_E2E_SIGNING_KEY!, "RS256");
+  const t = await new SignJWT({ azp: DASHBOARD, sid: "sess_e2e", v: 2, o: { id: ORG, rol: role, slg: ORG } })
+    .setProtectedHeader({ alg: "RS256" })
+    .setSubject("user_e2e_siteconfig")
+    .setIssuer(`https://${E2E_CLERK_HOST}`)
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(key);
+  await page.addInitScript((v) => localStorage.setItem("pulse:test-token", v), t);
+}
+async function axe(page: Page) {
+  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+}
+async function noSideScroll(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}
+/** What the website's build would fetch. Cached for five minutes, so each test reads it once. */
+async function siteData() {
+  const res = await fetch(`${API}/v1/site-data?key=${KEY}`);
+  return { status: res.status, body: (await res.json()) as { slots: Record<string, unknown>; collections: Record<string, { values: Record<string, unknown> }[]> } };
+}
+/** The website's deploy says "read my config again". */
+const refresh = () => fetch(`${API}/v1/site-config/refresh?key=${KEY}`, { method: "POST" });
+async function tenant() {
+  const owner = await connect(e2eDbUrl("owner"));
+  try {
+    const ids = await provisionSite(owner, {
+      tenant: { name: "Corner Cafe", notifyEmail: "owner@cornercafe.example", clerkOrgId: ORG },
+      site: { key: KEY, name: "Corner Cafe", allowedOrigins: [HOST], privacyUrl: `${HOST}/privacy/`, consentText: "I agree.", formConfig: { projects: [{ value: "catering", label: "Catering" }], budgets: [], timings: [] } },
+    });
+    // Site plan: analytics, the enquiry tracker and site content.
+    await owner.query("UPDATE subscriptions SET plan = 'site', source = 'stripe', status = 'active' WHERE tenant_id = $1", [ids.tenantId]);
+    return ids;
+  } finally {
+    await owner.end();
+  }
+}
+
+test.beforeEach(async () => {
+  KEY = `pk_e2e_siteconfig_${Date.now().toString(36)}_${++n}`;
+  await db("DELETE FROM tenants WHERE clerk_org_id = $1", [ORG]);
+});
+test.afterAll(async () => {
+  await db("DELETE FROM tenants WHERE clerk_org_id = $1", [ORG]);
+});
+
+test("before the website describes itself the dashboard is as it was; after, it shows the screens the site asks for", async ({ page }) => {
+  await tenant();
+  await signIn(page);
+  await page.goto(`${DASHBOARD}/content`);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link")).toHaveText(["Leads", "Analytics", "Content", "Settings", "Plan"]);
+  // No config yet: the fixed gallery, products and blog editor.
+  await expect(page.getByRole("button", { name: "Gallery" })).toBeVisible();
+
+  const res = await refresh();
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ status: "synced", version: 1, collections: 2, slots: 3, features: ["analytics", "bookings"] });
+
+  await page.reload();
+  // The site uses analytics and content, not the enquiry tracker: Leads and Settings go, though the plan has them.
+  await expect(nav.getByRole("link")).toHaveText(["Analytics", "Content", "Plan"]);
+  await expect(page.getByRole("group", { name: "What to edit" }).getByRole("button")).toHaveText(["Menu", "News", "Site details"]);
+  await expect(page.getByText("Nothing here yet. Add your first menu item")).toBeVisible();
+  await axe(page);
+  await noSideScroll(page);
+
+  await page.getByText("How this page is set up").click();
+  const uses = page.getByRole("list", { name: "What this website uses" });
+  await expect(uses.getByRole("listitem")).toHaveText(["Website analytics", "Site content", "Bookings: planned, not available yet"]);
+
+  // A page the site does not use explains itself; the front door opens on the first page it does use.
+  await page.goto(`${DASHBOARD}/settings`);
+  await expect(page.getByRole("heading", { name: "Settings isn't part of your website" })).toBeVisible();
+  await page.goto(`${DASHBOARD}/`);
+  await expect(page).toHaveURL(`${DASHBOARD}/analytics`);
+});
+
+test("a menu item goes from the form the site declared to the website's data, then is reordered, edited and deleted", async ({ page }) => {
+  await tenant();
+  expect((await refresh()).status).toBe(200);
+  await signIn(page);
+  await page.goto(`${DASHBOARD}/content`);
+
+  await page.getByRole("button", { name: "Add a menu item" }).click();
+  await expect(page.getByRole("heading", { name: "New menu item" })).toBeVisible();
+  // The form is the site's own fields, by type.
+  await expect(page.getByLabel("Name")).toBeVisible();
+  await expect(page.getByLabel("Section")).toBeVisible();
+  await expect(page.getByLabel("Price (optional)")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Vegan" })).toBeVisible();
+  await axe(page);
+
+  await page.getByLabel("Price (optional)").fill("cheap");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText("Enter a price like 45 or 45.50, or leave it empty.")).toBeVisible();
+  await page.getByLabel("Price (optional)").fill("5.5");
+  await page.getByLabel("Image web address").fill(IMG);
+  await page.getByRole("button", { name: "Publish" }).click();
+  // The API's rules come back on the right fields.
+  await expect(page.getByText("Add name.")).toBeVisible();
+  await expect(page.getByText("Add section.")).toBeVisible();
+  await expect(page.getByText("Describe the image in a few words, for people who can't see it.")).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveAttribute("aria-invalid", "true");
+  await axe(page);
+  await noSideScroll(page);
+
+  await page.getByLabel("Name").fill("Flat white");
+  await page.getByLabel("Section").selectOption("coffee");
+  await page.getByLabel("Describe the image").fill("A flat white on the counter");
+  await page.getByRole("checkbox", { name: "Vegan" }).check();
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Flat white is published" })).toBeVisible();
+  const row = page.getByRole("listitem").filter({ hasText: "Flat white" });
+  await expect(row.getByText("Published", { exact: true })).toBeVisible();
+  await expect(row.getByText("$5.50")).toBeVisible();
+  await expect(row.getByText("Coffee", { exact: true })).toBeVisible();
+  expect(await db("SELECT collection, status, values FROM site_entries")).toEqual([
+    { collection: "menu", status: "published", values: { name: "Flat white", section: "coffee", price: 550, photo: { url: IMG, alt: "A flat white on the counter" }, vegan: true } },
+  ]);
+
+  // A second item, kept as a draft, then moved above the first.
+  await page.getByRole("button", { name: "Add a menu item" }).click();
+  await page.getByLabel("Name").fill("Banana bread");
+  await page.getByLabel("Section").selectOption("food");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.locator(".pulse-content__title")).toHaveText(["Flat white", "Banana bread"]);
+  await page.getByRole("button", { name: "Move Banana bread up" }).click();
+  await expect(page.locator(".pulse-content__title")).toHaveText(["Banana bread", "Flat white"]);
+  await noSideScroll(page);
+
+  // The website gets published items only, with no ids.
+  const data = await siteData();
+  expect(data.status).toBe(200);
+  expect(data.body.collections.menu!.map((e) => e.values)).toEqual([{ name: "Flat white", section: "coffee", price: 550, photo: { url: IMG, alt: "A flat white on the counter" }, vegan: true }]);
+  expect(data.body.collections.news).toEqual([]);
+  expect(JSON.stringify(data.body)).not.toContain("Banana bread");
+
+  await page.getByRole("button", { name: "Edit Flat white" }).click();
+  await expect(page.getByLabel("Name")).toHaveValue("Flat white");
+  await expect(page.getByLabel("Price (optional)")).toHaveValue("5.50");
+  await expect(page.getByRole("checkbox", { name: "Vegan" })).toBeChecked();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.locator(".pulse-content__title")).toHaveText(["Banana bread"]);
+});
+
+test("site details are the single values the site declared; a news post is listed newest first", async ({ page }) => {
+  const ids = await tenant();
+  expect((await refresh()).status).toBe(200);
+  await db(
+    `INSERT INTO site_entries (tenant_id, site_id, collection, values, status, position, published_at)
+     VALUES ($1, $2, 'news', '{"title":"Winter hours"}', 'published', 1, now() - interval '2 days'),
+            ($1, $2, 'news', '{"title":"New oven"}', 'published', 2, now() - interval '1 day')`,
+    [ids.tenantId, ids.siteId],
+  );
+  await signIn(page, "member");
+  await page.goto(`${DASHBOARD}/content?tab=news`);
+  await expect(page.locator(".pulse-content__title")).toHaveText(["New oven", "Winter hours"]);
+  // Newest-first collections have no move buttons.
+  await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Site details" }).click();
+  await expect(page.getByRole("heading", { name: "Site details" })).toBeVisible();
+  await expect(page.getByText("One line per day.")).toBeVisible();
+  await axe(page);
+  await page.getByLabel("Opening hours (optional)").fill("Mon to Fri 6am to 2pm\nSat 7am to 12pm");
+  await page.getByLabel("Banner message (optional)").fill("Closed Boxing Day");
+  await page.getByRole("button", { name: "Save site details" }).click();
+  await expect(page.getByText("Add phone.")).toBeVisible();
+  await page.getByLabel("Phone", { exact: true }).fill("07 5550 1234");
+  await page.getByRole("button", { name: "Save site details" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Site details saved" })).toBeVisible();
+  await noSideScroll(page);
+
+  const data = await siteData();
+  expect(data.body.slots).toEqual({ hours: "Mon to Fri 6am to 2pm\nSat 7am to 12pm", phone: "07 5550 1234", banner: "Closed Boxing Day" });
+  expect(data.body.collections.news!.map((e) => e.values.title)).toEqual(["New oven", "Winter hours"]);
+
+  // A member edits content but cannot ask Pulse to read the website again.
+  await page.getByText("How this page is set up").click();
+  await expect(page.getByRole("button", { name: "Check the website again" })).toHaveCount(0);
+});
+
+test("an admin can ask Pulse to read the website again", async ({ page }) => {
+  const ids = await tenant();
+  // An older, smaller config is stored: the page shows one collection until the website is read again.
+  await db("INSERT INTO site_configs (tenant_id, site_id, config, synced_at) VALUES ($1, $2, $3, now())", [
+    ids.tenantId,
+    ids.siteId,
+    JSON.stringify({ version: 1, features: ["analytics"], collections: [{ key: "news", label: { one: "News post", many: "News" }, order: "newest", fields: [{ key: "title", label: "Title", type: "text", required: true }] }], slots: [] }),
+  ]);
+  await signIn(page);
+  await page.goto(`${DASHBOARD}/content`);
+  await expect(page.getByRole("group", { name: "What to edit" })).toHaveCount(0); // one tab needs no tab bar
+  await expect(page.getByText("Nothing here yet. Add your first news post")).toBeVisible();
+  await page.getByText("How this page is set up").click();
+  await page.getByRole("button", { name: "Check the website again" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Pulse has read the website's setup again" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "What to edit" }).getByRole("button")).toHaveText(["Menu", "News", "Site details"]);
+});

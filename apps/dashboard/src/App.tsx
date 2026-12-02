@@ -1,9 +1,10 @@
-import { PulseApiError } from "@rebirth-wd/shared";
+import { MODULE_KEYS, PulseApiError, siteModules } from "@rebirth-wd/shared";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useAuthAdapter } from "./auth/context";
 import { Locked } from "./features/billing/Locked";
 import { PaymentBanner } from "./features/billing/PaymentBanner";
 import { features } from "./features/registry";
+import { configuredSite } from "./features/site-content/SiteContent";
 import { AddWebsite } from "./features/site-setup/AddWebsite";
 import { enabled, toggledPages } from "./features/toggled";
 import { ApiContext, ExtraClientsContext, MeContext, ReloadMeContext, makeClient, makeExtraClients, useApi, useAsync, useMe } from "./lib/api";
@@ -104,17 +105,22 @@ function Shell() {
   const { path } = useLocation();
   // Pages of per-client features appear only for a business the operator switched them on for.
   const extraPages = enabled(toggledPages, me.features);
-  const nav = [...features.filter((f) => f.path !== "/billing"), ...extraPages, ...features.filter((f) => f.path === "/billing")];
-  const feature = features.find((f) => f.path === path);
+  // A website that described itself (D67) shows only the screens it uses: a site without a blog has no Content
+  // tab, whatever the plan allows. Without a config the plan decides alone.
+  const uses = siteModules(MODULE_KEYS, configuredSite(me.sites)?.siteConfig.config);
+  const pages = features.filter((f) => !f.requires || uses.includes(f.requires));
+  const nav = [...pages.filter((f) => f.path !== "/billing"), ...extraPages, ...pages.filter((f) => f.path === "/billing")];
+  const feature = pages.find((f) => f.path === path);
+  const unused = !feature && features.find((f) => f.path === path);
   const Page = feature?.component ?? extraPages.find((f) => f.path === path)?.component;
   // A plan without the lead inbox opens on the first page it does include. Leads stays in the menu and
   // explains itself when pressed.
   useEffect(() => {
     const has = (f: (typeof features)[number]) => !f.requires || me.entitlements.modules.includes(f.requires);
-    const home = features.find((f) => f.path === "/");
-    const first = features.find((f) => f.requires && has(f));
+    const home = pages.find((f) => f.path === "/");
+    const first = pages.find((f) => f.requires && has(f));
     // Runs once, when the business shell first opens.
-    if (location.pathname === "/" && !location.search && home && !has(home) && first) navigate(first.path, { replace: true });
+    if (location.pathname === "/" && !location.search && (!home || !has(home)) && first) navigate(first.path, { replace: true });
   }, []);
   return (
     <>
@@ -162,6 +168,11 @@ function Shell() {
           <AddWebsite />
         ) : Page ? (
           <Page />
+        ) : unused ? (
+          <div className="ds-empty" data-unused-page>
+            <h1 className="ds-empty__title">{unused.label} isn't part of your website</h1>
+            <p>Your website doesn't use this, so there is nothing to show here. Ask Rebirth Web Design if you'd like it added.</p>
+          </div>
         ) : (
           <div className="ds-empty">
             <h1 className="ds-empty__title">Page not found</h1>
