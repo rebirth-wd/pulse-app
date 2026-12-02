@@ -40,6 +40,7 @@ import type {
   TenantSettingsUpdate,
 } from "./features";
 import type { ContentCreate, ContentImage, ContentItem, ContentKind, ContentList, ContentUpdate, PublicContent } from "./content";
+import type { FieldValues, PublicSiteData, SiteConfigRefreshed, SiteEntry, SiteEntryList, SiteEntryStatusInput, SiteSlotValues } from "./site-config";
 import type { AiDraft, AiDraftRequest, AiStatus } from "./ai";
 import type { AnalyticsOverview, AnalyticsReport, AnalyticsSource, AnalyticsSourceCreate } from "./analytics";
 import type { BillingOverview, BillingRedirect, ModuleKey, OnboardingPlans, PaidPlanId, PlanId } from "./plans";
@@ -98,6 +99,17 @@ export async function fetchPublishedContent(baseUrl: string, siteKey: string, ki
   return body as PublicContent;
 }
 
+/**
+ * Everything a website with a site config shows (D67): its slots and the published entries of each collection.
+ * For a build: `const data = await fetchSiteData(api, key)`. Cached for five minutes at the API.
+ */
+export async function fetchSiteData(baseUrl: string, siteKey: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): Promise<PublicSiteData> {
+  const res = await fetchImpl(`${trimSlashes(baseUrl)}/${API_VERSION}/site-data?key=${encodeURIComponent(siteKey)}`, { headers: { accept: "application/json" } });
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new PulseApiError(res.status, body.error ?? "http_error");
+  return body as PublicSiteData;
+}
+
 export interface DashboardClient {
   me(): Promise<DashboardMe>;
   summary(): Promise<DashboardSummary>;
@@ -128,6 +140,17 @@ export interface DashboardClient {
   deleteContent(id: string): Promise<void>;
   /** Uploads an image and returns its public address. Fails with `uploads_off` when storage is not set up. */
   uploadContentImage(file: Blob): Promise<ContentImage>;
+  /** Site config (D67): reads the website's config file again. Org admins only. Fails with `config_invalid` and friends. */
+  refreshSiteConfig(siteId: string): Promise<SiteConfigRefreshed>;
+  /** Entries of one collection the site declared, drafts included. */
+  listEntries(siteId: string, collection: string): Promise<SiteEntryList>;
+  createEntry(siteId: string, collection: string, body: { values: FieldValues; status?: SiteEntryStatusInput }): Promise<SiteEntry>;
+  updateEntry(siteId: string, id: string, patch: { values?: FieldValues; status?: SiteEntryStatusInput }): Promise<SiteEntry>;
+  moveEntry(siteId: string, id: string, direction: "up" | "down"): Promise<void>;
+  deleteEntry(siteId: string, id: string): Promise<void>;
+  /** The site's single values (hours, phone, banner). `saveSlots` changes only the ones sent. */
+  slots(siteId: string): Promise<SiteSlotValues>;
+  saveSlots(siteId: string, values: FieldValues): Promise<SiteSlotValues>;
   /** AI drafts (D39). 402 `module_locked` without the `ai` module. */
   aiStatus(): Promise<AiStatus>;
   /** Asks for a draft. Fails with `ai_off`, `vision_off`, `limit_reached` or `ai_failed`. */
@@ -180,6 +203,14 @@ export function createDashboardClient(
     moveContent: (id, direction) => call(`/content/${encodeURIComponent(id)}/move`, json("POST", { direction })),
     deleteContent: (id) => call(`/content/${encodeURIComponent(id)}`, { method: "DELETE" }),
     uploadContentImage: (file) => call("/content/images", { method: "POST", body: file, headers: { "content-type": file.type } }),
+    refreshSiteConfig: (siteId) => call(`/sites/${encodeURIComponent(siteId)}/config/refresh`, { method: "POST" }),
+    listEntries: (siteId, collection) => call(`/sites/${encodeURIComponent(siteId)}/collections/${encodeURIComponent(collection)}/entries`),
+    createEntry: (siteId, collection, body) => call(`/sites/${encodeURIComponent(siteId)}/collections/${encodeURIComponent(collection)}/entries`, json("POST", body)),
+    updateEntry: (siteId, id, patch) => call(`/sites/${encodeURIComponent(siteId)}/entries/${encodeURIComponent(id)}`, json("PATCH", patch)),
+    moveEntry: (siteId, id, direction) => call(`/sites/${encodeURIComponent(siteId)}/entries/${encodeURIComponent(id)}/move`, json("POST", { direction })),
+    deleteEntry: (siteId, id) => call(`/sites/${encodeURIComponent(siteId)}/entries/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    slots: (siteId) => call(`/sites/${encodeURIComponent(siteId)}/slots`),
+    saveSlots: (siteId, values) => call(`/sites/${encodeURIComponent(siteId)}/slots`, json("PUT", { values })),
     aiStatus: () => call("/ai"),
     aiDraft: (body) => call("/ai/draft", json("POST", body)),
   };

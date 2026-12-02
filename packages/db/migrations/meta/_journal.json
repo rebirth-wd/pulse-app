@@ -176,6 +176,13 @@
       "when": 1796176199608,
       "tag": "0024_demo_quote_form",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796177462981,
+      "tag": "0025_site_config",
+      "breakpoints": true
     }
   ]
 }

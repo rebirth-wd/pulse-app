@@ -13,6 +13,8 @@ import { instantResponse } from "./modules/instant-response/routes";
 import { linkRequests } from "./modules/link-requests/routes";
 import { operator } from "./modules/operator/routes";
 import { sites } from "./modules/sites/routes";
+import { siteConfig } from "./modules/site-config/routes";
+import { siteData } from "./modules/site-data/routes";
 import { signup } from "./modules/signup/routes";
 import { sms } from "./modules/sms/routes";
 import { support } from "./modules/support/routes";
@@ -31,4 +33,6 @@ export const modules: PulseModule[] = [health, widgetConfig, enquiries, notifica
   support,
   // D60: the page behind the approve link in an on-call alert email. The agent itself runs in GitHub Actions.
   oncall,
+  // D67: a website describes itself in a config file; the dashboard edits what it declared.
+  siteConfig, siteData,
 ];
