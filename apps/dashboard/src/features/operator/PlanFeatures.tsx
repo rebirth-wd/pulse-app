@@ -92,7 +92,7 @@ export function PlanFeaturesPage({ AccountControls }: { AccountControls: Compone
       <main id="main" className="ds-container pulse-main pulse-plan-features" tabIndex={-1}>
         <header className="pulse-plan-features__intro">
           <h1 className="ds-heading">Plans and features</h1>
-          <p>Tick the features each plan includes. Nothing changes until you press Save changes. Prices stay as they are.</p>
+          <p>Switch on the features each plan includes. Nothing changes until you press Save changes. Prices stay as they are.</p>
         </header>
 
         {loaded.error && !saved ? (
@@ -143,12 +143,20 @@ export function PlanFeaturesPage({ AccountControls }: { AccountControls: Compone
                           <td key={r.plan} data-changed={dirty ? "true" : undefined}>
                             <input
                               type="checkbox"
+                              role="switch"
+                              className="pulse-switch"
                               checked={on}
                               disabled={busy}
                               aria-label={`${MODULE_LABELS[m]} in ${planName(r.plan)}`}
                               onChange={(e) => toggle(r.plan, m, e.target.checked)}
                             />
-                            {dirty ? <span className="pulse-plan-features__mark">{on ? "adding" : "removing"}</span> : null}
+                            {dirty ? (
+                              <span className="pulse-plan-features__mark">{on ? "adding" : "removing"}</span>
+                            ) : (
+                              <span className="pulse-switch__state" aria-hidden="true">
+                                {on ? "On" : "Off"}
+                              </span>
+                            )}
                           </td>
                         );
                       })}

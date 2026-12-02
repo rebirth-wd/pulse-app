@@ -83,7 +83,7 @@ test("the operator changes what a plan includes, the business follows at once, a
   const grid = op.getByRole("table", { name: "Features in each plan" });
   await expect(grid.getByRole("columnheader")).toHaveText([/^Feature$/, /^Free/, /^Leads/, /^Site/, /^Pro/, /^Managed/]);
   await expect(grid.getByRole("columnheader", { name: /Managed/ })).toContainText(/\d+ business/);
-  const box = (feature: string, plan: string) => op.getByRole("checkbox", { name: `${feature} in ${plan}`, exact: true });
+  const box = (feature: string, plan: string) => op.getByRole("switch", { name: `${feature} in ${plan}`, exact: true });
   await expect(box("Website analytics", "Free")).toBeChecked();
   await expect(box("Enquiry tracker", "Free")).not.toBeChecked();
   await expect(box("Enquiry tracker", "Leads")).toBeChecked();
@@ -173,7 +173,7 @@ test("a feature set by hand for one business still wins over its plan", async ({
 
   const op = await pageAs(browser, E2E_OPERATOR, CLERK_ORG);
   await op.goto(`${DASHBOARD}/operator/plans`);
-  await op.getByRole("checkbox", { name: "Enquiry tracker in Managed", exact: true }).uncheck();
+  await op.getByRole("switch", { name: "Enquiry tracker in Managed", exact: true }).uncheck();
   await op.getByRole("button", { name: "Save changes" }).click();
   await expect(op.getByRole("status").filter({ hasText: "Plan features saved" })).toBeVisible();
 
@@ -181,6 +181,35 @@ test("a feature set by hand for one business still wins over its plan", async ({
   await biz.goto(DASHBOARD);
   await expect(biz.getByRole("heading", { level: 1, name: "Leads" })).toBeVisible();
   await biz.context().close();
+  await op.context().close();
+});
+
+test("each feature is an on/off switch: it shows its state in words and works from the keyboard", async ({ browser }) => {
+  const op = await pageAs(browser, E2E_OPERATOR, CLERK_ORG);
+  await op.goto(`${DASHBOARD}/operator/plans`);
+  const grid = op.getByRole("table", { name: "Features in each plan" });
+  await expect(grid.getByRole("switch")).toHaveCount(20); // four features in five plans
+  await expect(grid.getByRole("checkbox")).toHaveCount(0);
+
+  const cell = grid.getByRole("row", { name: /^AI drafts/ }).getByRole("cell").nth(1); // Leads
+  const sw = cell.getByRole("switch", { name: "AI drafts in Leads", exact: true });
+  await expect(sw).not.toBeChecked();
+  await expect(cell).toContainText("Off");
+  // A switch is at least 24 by 24 CSS pixels (WCAG 2.5.8) and is drawn as a switch, not a tick box.
+  const size = await sw.evaluate((el) => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height, appearance: getComputedStyle(el).appearance }));
+  expect(size.w).toBeGreaterThanOrEqual(44);
+  expect(size.h).toBeGreaterThanOrEqual(24);
+  expect(size.appearance).toBe("none");
+
+  await sw.focus();
+  await op.keyboard.press("Space");
+  await expect(sw).toBeChecked();
+  await expect(cell).toContainText("adding");
+  await op.keyboard.press("Space");
+  await expect(sw).not.toBeChecked();
+  await expect(cell).toContainText("Off");
+  await axe(op);
+  if (process.env.SHOTS) await op.screenshot({ path: `${process.env.SHOTS}/plans-switches.png` });
   await op.context().close();
 });
 
