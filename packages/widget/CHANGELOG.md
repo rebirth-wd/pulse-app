@@ -1,5 +1,21 @@
 # @rebirth-wd/pulse-widget
 
+## 0.4.0
+
+### Minor Changes
+
+- Two ways in, in a guided form that can float (D66).
+  
+  - `<pulse-enquiry items='[…]'>` takes supply-only order requests for the page's fixed price list beside quote requests; `path="supply"` or `path="quote"` settles which.
+  - `<pulse-enquiry floating launcher="Get a quote">` opens the form in a modal window from any `data-pulse-open` link or the corner button.
+  - `EnquiryCreate` accepts `kind: "supply"` with `item` and `itemPrice`; `SUPPLY_PROJECT` and `SUPPLY_PROJECT_LABEL` name the lead it becomes.
+  - The contact step no longer says "Where should we send your price range?".
+
+### Patch Changes
+
+- Updated dependencies
+  - @rebirth-wd/shared@0.5.0
+
 ## 0.3.0
 
 ### Minor Changes

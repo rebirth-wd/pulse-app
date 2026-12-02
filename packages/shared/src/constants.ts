@@ -11,6 +11,12 @@ export type RequirableField = (typeof REQUIRABLE_FIELDS)[number];
 /** `project` value sent by someone who says they are selling to the business, not buying from it (D63). */
 export const SALES_PROJECT = "sales-pitch";
 export const SALES_PROJECT_LABEL = "Sales pitch";
+/**
+ * `project` value of a lead that asks to buy a listed item at its fixed price, with no installation (D66).
+ * The other way in is a quote: any project from the business's own list.
+ */
+export const SUPPLY_PROJECT = "supply-only";
+export const SUPPLY_PROJECT_LABEL = "Supply only";
 /** A form sent sooner than this after it appeared was filled in by a script (D63). */
 export const MIN_FILL_MS = 3000;
 
