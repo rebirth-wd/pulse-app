@@ -3,20 +3,26 @@
  * Lead-facing mail carries a one-click unsubscribe link (Spam Act).
  */
 import type { EnquiryRow, TenantRow } from "@rebirth-wd/db";
+import { SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL } from "@rebirth-wd/shared";
 import { esc, money } from "../../lib/html";
 
-const range = (e: EnquiryRow) => (e.estimateMin != null && e.estimateMax != null ? `${money(e.estimateMin)} to ${money(e.estimateMax)}` : null);
+/** A supply-only order request: a listed item at its fixed price, not a job to quote (D66). */
+const isSupply = (e: EnquiryRow) => e.project === SUPPLY_PROJECT;
+const range = (e: EnquiryRow) =>
+  e.estimateMin == null || e.estimateMax == null ? null : e.estimateMin === e.estimateMax ? money(e.estimateMin) : `${money(e.estimateMin)} to ${money(e.estimateMax)}`;
+/** What was ordered, without the "Supply only: " in front. */
+const item = (e: EnquiryRow) => e.projectLabel.replace(`${SUPPLY_PROJECT_LABEL}: `, "");
 
 function rows(e: EnquiryRow): Array<[string, string | null]> {
   return [
-    ["Project", e.projectLabel],
+    isSupply(e) ? ["Order (supply only)", item(e)] : ["Project", e.projectLabel],
     ["Budget", e.budget],
     ["Start", e.timing],
     ["Suburb", e.suburb],
     ["Name", e.name],
     ["Email", e.email],
     ["Phone", e.phone],
-    ["Ballpark shown", range(e)],
+    [isSupply(e) ? "Listed price" : "Ballpark shown", range(e)],
     ["Message", e.message],
   ];
 }
@@ -26,17 +32,19 @@ const shell = (body: string) =>
 
 export function businessAlert(e: EnquiryRow) {
   const list = rows(e).filter(([, v]) => v);
-  const subject = `New enquiry: ${e.projectLabel}${e.suburb ? `, ${e.suburb}` : ""} (${e.name})`;
+  const title = isSupply(e) ? "New supply-only order request" : "New enquiry";
+  const subject = `${title}: ${isSupply(e) ? item(e) : e.projectLabel}${e.suburb ? `, ${e.suburb}` : ""} (${e.name})`;
   const html = shell(
-    `<h1 style="font-size:20px">New enquiry</h1><table style="border-collapse:collapse">${list
+    `<h1 style="font-size:20px">${title}</h1><table style="border-collapse:collapse">${list
       .map(([k, v]) => `<tr><th align="left" style="padding:4px 12px 4px 0;vertical-align:top">${esc(k)}</th><td style="padding:4px 0;white-space:pre-wrap">${esc(v)}</td></tr>`)
       .join("")}</table><p style="color:#55645c;font-size:13px">Reply to this email to answer ${esc(e.name)} directly. Consent recorded ${esc(e.consentedAt.toISOString())}.</p>`,
   );
-  const text = `New enquiry\n\n${list.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nReply to this email to answer ${e.name} directly.`;
+  const text = `${title}\n\n${list.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nReply to this email to answer ${e.name} directly.`;
   return { subject, html, text };
 }
 
 export function leadConfirmation(e: EnquiryRow, t: TenantRow, unsubscribeUrl: string) {
+  if (isSupply(e)) return orderConfirmation(e, t, unsubscribeUrl);
   const r = range(e);
   const subject = `Thanks, ${e.name.split(" ")[0]}. ${t.name} has your enquiry`;
   const html = shell(
@@ -47,6 +55,19 @@ export function leadConfirmation(e: EnquiryRow, t: TenantRow, unsubscribeUrl: st
   const text = `Hi ${e.name}, thanks for asking ${t.name} about your ${e.projectLabel.toLowerCase()}. We will be in touch within one business day.${
     r ? `\n\nThe ballpark we showed you was ${r}.` : ""
   }\n\nJust reply to this email if you want to add anything.\n\nUnsubscribe from emails from ${t.name}: ${unsubscribeUrl}`;
+  return { subject, html, text };
+}
+
+/** To someone who asked to buy a listed item. Nothing has been charged: the business confirms it by hand. */
+function orderConfirmation(e: EnquiryRow, t: TenantRow, unsubscribeUrl: string) {
+  const r = range(e);
+  const subject = `Thanks, ${e.name.split(" ")[0]}. ${t.name} has your order request`;
+  const what = `${item(e)}${r ? ` at the listed price of ${r}` : ""}`;
+  const next = "This is a request, not a payment: nothing has been charged. We will be in touch within one business day to confirm stock, delivery and how to pay.";
+  const html = shell(
+    `<h1 style="font-size:20px">Thanks, we have your order request</h1><p>Hi ${esc(e.name)}, you asked ${esc(t.name)} for <strong>${esc(what)}</strong>, supply only.</p><p>${next}</p><p>Just reply to this email if you want to add anything.</p><hr style="border:0;border-top:1px solid #dfe5e1;margin:24px 0"><p style="color:#55645c;font-size:12px">You are getting this because you sent an order request to ${esc(t.name)}. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a> from emails from ${esc(t.name)}.</p>`,
+  );
+  const text = `Hi ${e.name}, you asked ${t.name} for ${what}, supply only.\n\n${next}\n\nJust reply to this email if you want to add anything.\n\nUnsubscribe from emails from ${t.name}: ${unsubscribeUrl}`;
   return { subject, html, text };
 }
 

@@ -1,5 +1,5 @@
 import { inTenant, type EnquiryRow, type PgClient } from "@rebirth-wd/db";
-import { estimateFor, isRequired, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, type EnquiryCreateParsed } from "@rebirth-wd/shared";
+import { estimateFor, isRequired, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type EnquiryCreateParsed } from "@rebirth-wd/shared";
 import type { LoadedSite } from "../../lib/site";
 
 export class UnknownProjectError extends Error {}
@@ -37,6 +37,33 @@ export async function createSalesPitch(client: PgClient, site: LoadedSite, input
       consentedAt: new Date(),
       // Where on the site it was sent from, and nothing else: a pitch is not a customer's visit.
       journey: input.page ? { page: input.page, pages: [] } : null,
+    }),
+  );
+}
+
+/**
+ * A supply-only order request (D66): the visitor wants a listed item at its fixed price and will fit it
+ * themselves. It is a lead like any other (alerted, confirmed, counted); `project` marks which way it came in.
+ * The item and price are the website's own price list as the visitor saw it, kept as sent.
+ */
+export async function createSupplyOrder(client: PgClient, site: LoadedSite, input: EnquiryCreateParsed): Promise<EnquiryRow> {
+  if (!input.item) throw new MissingAnswersError({ item: "Choose what you would like to order." });
+  const journey = input.journey && site.features.includes("consent-banner") && input.visitorConsent?.tracking !== true ? { ...input.journey, pages: [] } : input.journey;
+  return inTenant(client, site.tenantId, (r) =>
+    r.enquiries.create({
+      siteId: site.siteId,
+      project: SUPPLY_PROJECT,
+      projectLabel: `${SUPPLY_PROJECT_LABEL}: ${input.item}`,
+      suburb: input.suburb ?? null,
+      name: input.name,
+      email: input.email,
+      phone: input.phone ?? null,
+      message: input.message ?? null,
+      consentText: site.config.consentText,
+      consentedAt: new Date(),
+      estimateMin: input.itemPrice ?? null,
+      estimateMax: input.itemPrice ?? null,
+      journey: journey ? { ...journey, page: input.page } : input.page ? { page: input.page, pages: [] } : null,
     }),
   );
 }

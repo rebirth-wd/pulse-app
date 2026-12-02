@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Floating form · E2E host</title>
+    <link rel="stylesheet" href="/ds/styles.css" />
+    <script type="module" src="http://127.0.0.1:8787/widget/v1/pulse.js"></script>
+  </head>
+  <body>
+    <main id="main" style="max-width: 720px; margin: 32px auto; padding: 0 16px">
+      <h1>Floating form</h1>
+      <p><a id="open-quote" href="/index.html" data-pulse-open="quote" data-pulse-project="bathroom">Get a bathroom quote</a></p>
+      <p><a id="open-supply" href="/index.html" data-pulse-open="supply" data-pulse-item="pack-3m">Order the 3 m kitchen</a></p>
+      <p><a id="open-any" href="/index.html" data-pulse-open>Enquire</a></p>
+      <p style="margin-top: 150vh">The end of a long page.</p>
+    </main>
+    <pulse-enquiry
+      site-key="pk_e2e_site_0001"
+      floating
+      launcher="Get a quote"
+      fallback-href="/index.html"
+      items='[{"value":"base-600","label":"600 mm base cabinet","price":389},{"value":"pack-3m","label":"3 m flat-pack kitchen","price":6900}]'
+    ></pulse-enquiry>
+  </body>
+</html>

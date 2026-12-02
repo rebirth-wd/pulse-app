@@ -10,7 +10,7 @@ import { API_VERSION, JOURNEY_MAX_PAGES, REQUIRABLE_FIELDS } from "./constants";
 
 /** Current API route version. Breaking route changes ship as a new version alongside the old one. */
 export { API_VERSION, JOURNEY_MAX_PAGES };
-export { isRequired, MIN_FILL_MS, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, type RequirableField } from "./constants";
+export { isRequired, MIN_FILL_MS, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type RequirableField } from "./constants";
 
 export const HealthResponse = z.object({
   ok: z.literal(true),
@@ -112,7 +112,17 @@ export const EnquiryCreate = z.object({
    * `sales`: the sender says they are offering something to the business (D63). `project`, budget and timing
    * are then ignored and a message is required.
    */
-  kind: z.enum(["enquiry", "sales"]).optional(),
+  /**
+   * `supply`: the sender wants to buy a listed item at its fixed price and fit it themselves (D66). `project`,
+   * budget and timing are then ignored; `item` and `itemPrice` say what they picked.
+   */
+  kind: z.enum(["enquiry", "sales", "supply"]).optional(),
+  /**
+   * With `kind: "supply"`: the item's name and listed price in whole dollars, as the website showed them. The
+   * price list is the website's own, so both are kept as sent: a record of what was asked for, not an invoice.
+   */
+  item: optionalText(120),
+  itemPrice: z.number().int().nonnegative().max(100_000_000).optional(),
   /** Milliseconds between the form appearing and being sent. Under MIN_FILL_MS is treated as a script. */
   elapsedMs: z.number().int().nonnegative().max(2_147_483_647).optional(),
 });

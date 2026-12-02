@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PulseApiError, type PulseClient, type WidgetConfig } from "@rebirth-wd/shared/client";
-import { definePulseEnquiry, JOURNEY_KEY, readJourney, TAG_NAME, trackJourney, type PulseEnquiry } from "./index";
+import { definePulseEnquiry, parseItems, JOURNEY_KEY, readJourney, TAG_NAME, trackJourney, type PulseEnquiry } from "./index";
 
 const config: WidgetConfig = {
   siteName: "Demo",
@@ -119,7 +119,7 @@ describe("<pulse-enquiry>", () => {
       expect(sr(el).querySelector("#suburb")!.getAttribute("aria-describedby")).toBe("suburb-error");
       sr(el).querySelector<HTMLInputElement>("#suburb")!.value = "Ascot";
       submit(el);
-      expect(sr(el).querySelector("h2")!.textContent).toMatch(/price range/);
+      expect(sr(el).querySelector("h2")!.textContent).toMatch(/send your quote/);
       expect(sr(el).querySelector('label[for="phone"]')!.textContent).toBe("Phone *");
       expect(sr(el).querySelector("#phone-hint")).toBeNull();
       type(el, "name", "Sam Lead");
@@ -219,11 +219,153 @@ describe("<pulse-enquiry>", () => {
     });
   });
 
+  describe("two ways in and the floating window (D66)", () => {
+    const ITEMS = JSON.stringify([
+      { value: "base-600", label: "600 mm base cabinet", price: 389 },
+      { value: "bad", label: "", price: 1 },
+      { value: "pack-3m", label: "3 m flat-pack kitchen", price: 6900 },
+    ]);
+    const mountWith = (attrs: string, client: Partial<PulseClient> = {}) => {
+      definePulseEnquiry();
+      document.body.innerHTML = `<a id="go" href="/get-a-quote/" data-pulse-open="supply" data-pulse-item="pack-3m">Order</a><${TAG_NAME} site-key="pk_demo_12345678" eager ${attrs}></${TAG_NAME}>`;
+      const el = document.querySelector(TAG_NAME) as PulseEnquiry;
+      el.setAttribute("items", ITEMS);
+      el.client = { getWidgetConfig: vi.fn(async () => config), createEnquiry: vi.fn(), ...client } as PulseClient;
+      return el;
+    };
+    const h2 = (el: PulseEnquiry) => sr(el).querySelector("h2")!.textContent;
+    const fillContact = (el: PulseEnquiry) => {
+      for (const [n, v] of [["name", "Sam Lead"], ["email", "sam@lead.example"]] as const) {
+        const input = sr(el).querySelector<HTMLInputElement>(`[name="${n}"]`)!;
+        input.value = v;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const consent = sr(el).querySelector<HTMLInputElement>("#consent")!;
+      consent.checked = true;
+      consent.dispatchEvent(new Event("input", { bubbles: true }));
+      sr(el).querySelector<HTMLFormElement>('form[data-step="contact"]')!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    };
+
+    it("reads the page's price list and drops lines without a name or a whole-dollar price", () => {
+      expect(parseItems(ITEMS).map((i) => i.value)).toEqual(["base-600", "pack-3m"]);
+      expect(parseItems("not json")).toEqual([]);
+      expect(parseItems(JSON.stringify([{ value: "x", label: "X", price: 1.5 }]))).toEqual([]);
+      expect(parseItems(null)).toEqual([]);
+    });
+
+    it("with a price list the first question is quote or supply only, and a supply order sends the item and its listed price", async () => {
+      const createEnquiry = vi.fn<PulseClient["createEnquiry"]>(async () => ({ id: "00000000-0000-4000-8000-000000000000", estimate: { min: 6900, max: 6900 } }));
+      const el = mountWith("", { createEnquiry });
+      await flush();
+      expect(h2(el)).toBe("How can we help?");
+      expect([...sr(el).querySelectorAll(".opt")].map((b) => b.getAttribute("data-value"))).toEqual(["quote", "supply"]);
+      sr(el).querySelector<HTMLButtonElement>('[data-value="supply"]')!.click();
+      expect(h2(el)).toBe("What would you like to order?");
+      expect(sr(el).querySelector('[data-value="pack-3m"]')!.textContent).toContain("$6,900");
+      // No budget and no start date for an order: straight to where it is going.
+      sr(el).querySelector<HTMLButtonElement>('[data-value="pack-3m"]')!.click();
+      expect(h2(el)).toBe("Which suburb is it going to?");
+      sr(el).querySelector<HTMLInputElement>("#suburb")!.value = "Ascot";
+      sr(el).querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      expect(h2(el)).toBe("Who is the order for?");
+      expect(sr(el).querySelector(".estimate")!.textContent).toMatch(/3 m flat-pack kitchen\$6,900.*Nothing is charged now/);
+      expect(sr(el).querySelector('button[type="submit"]')!.textContent).toBe("Send my order request");
+      fillContact(el);
+      await flush();
+      expect(createEnquiry.mock.calls[0]![0]).toMatchObject({ kind: "supply", project: "supply-only", item: "3 m flat-pack kitchen", itemPrice: 6900, suburb: "Ascot" });
+      expect(createEnquiry.mock.calls[0]![0]).not.toHaveProperty("budget");
+      expect(h2(el)).toBe("Thanks, we have your order request");
+      expect(sr(el).textContent).toContain("Nothing has been charged");
+    });
+
+    it("choosing a quote asks about the job and sends an ordinary enquiry; path=\"supply\" skips the choice", async () => {
+      const createEnquiry = vi.fn<PulseClient["createEnquiry"]>(async () => ({ id: "00000000-0000-4000-8000-000000000000", estimate: null }));
+      const el = mountWith("", { createEnquiry });
+      await flush();
+      sr(el).querySelector<HTMLButtonElement>('[data-value="quote"]')!.click();
+      expect(h2(el)).toBe("What's the project?");
+      sr(el).querySelector<HTMLButtonElement>('[data-value="kitchen"]')!.click();
+      sr(el).querySelector<HTMLButtonElement>('[data-step="budget"][data-value=""]')!.click();
+      sr(el).querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      expect(h2(el)).toBe("Where should we send your quote?");
+      fillContact(el);
+      await flush();
+      expect(createEnquiry.mock.calls[0]![0]).toMatchObject({ project: "kitchen" });
+      expect(createEnquiry.mock.calls[0]![0]).not.toHaveProperty("kind");
+      expect(createEnquiry.mock.calls[0]![0]).not.toHaveProperty("item");
+
+      localStorage.clear();
+      const fixed = mountWith('path="supply"');
+      await flush();
+      expect(h2(fixed)).toBe("What would you like to order?");
+      expect(sr(fixed).querySelector(".top")!.textContent).toContain("1 of 3");
+    });
+
+    it("floating: fetches nothing until opened, an opener picks the path and the item, and a sent form starts fresh", async () => {
+      const getWidgetConfig = vi.fn(async () => config);
+      const createEnquiry = vi.fn<PulseClient["createEnquiry"]>(async () => ({ id: "00000000-0000-4000-8000-000000000000", estimate: null }));
+      const el = mountWith('floating launcher="Get a quote"', { getWidgetConfig, createEnquiry });
+      await flush();
+      expect(getWidgetConfig).not.toHaveBeenCalled();
+      const dialog = sr(el).querySelector("dialog")!;
+      expect(dialog.open).toBe(false);
+      expect(dialog.getAttribute("aria-label")).toBe("Get a quote");
+      expect(sr(el).querySelector(".launcher")!.textContent).toBe("Get a quote");
+
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+      document.querySelector("#go")!.dispatchEvent(click);
+      expect(click.defaultPrevented).toBe(true);
+      await flush();
+      expect(getWidgetConfig).toHaveBeenCalledTimes(1);
+      expect(dialog.open).toBe(true);
+      expect(document.documentElement.style.overflow).toBe("hidden");
+      // The opener answered "supply only" and which item: the visitor starts at the next open question.
+      expect(h2(el)).toBe("Which suburb is it going to?");
+      expect([...sr(el).querySelectorAll(".chip")].map((c) => c.textContent)).toEqual(["Order supply only", "3 m flat-pack kitchen, $6,900"]);
+      sr(el).querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      fillContact(el);
+      await flush();
+      expect(createEnquiry).toHaveBeenCalledTimes(1);
+      expect(h2(el)).toBe("Thanks, we have your order request");
+
+      sr(el).querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
+      expect(dialog.open).toBe(false);
+      expect(document.documentElement.style.overflow).toBe("");
+      sr(el).querySelector<HTMLButtonElement>(".launcher")!.click();
+      await flush();
+      expect(dialog.open).toBe(true);
+      expect(h2(el)).toBe("How can we help?");
+      expect(getWidgetConfig).toHaveBeenCalledTimes(1);
+    });
+
+    it("floating: a click that opens a new tab is left alone, and when Pulse is down the opener's own link is followed", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const el = mountWith("floating", { getWidgetConfig: vi.fn(async () => Promise.reject(new Error("offline"))) });
+      const newTab = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
+      document.querySelector("#go")!.dispatchEvent(newTab);
+      expect(newTab.defaultPrevented).toBe(false);
+      expect(sr(el).querySelector(".launcher")).toBeNull();
+
+      const assign = vi.fn();
+      vi.stubGlobal("location", { ...location, href: location.href, assign });
+      document.querySelector("#go")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+      await flush();
+      vi.unstubAllGlobals();
+      expect(assign).toHaveBeenCalledWith("/get-a-quote/");
+      expect(el.dataset.state).toBe("fallback");
+      expect(sr(el).querySelector("dialog")!.open).toBe(false);
+      // From now on the link is an ordinary link.
+      const later = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+      document.querySelector("#go")!.dispatchEvent(later);
+      expect(later.defaultPrevented).toBe(false);
+    });
+  });
+
   it("restores saved answers and lets the visitor edit one from its chip", async () => {
     localStorage.setItem("pulse:form:pk_demo_12345678", JSON.stringify({ project: "kitchen", budget: "", suburb: "Ascot", name: "Sam" }));
     const el = mount({});
     await flush();
-    expect(sr(el).querySelector("h2")!.textContent).toMatch(/send your price range/);
+    expect(sr(el).querySelector("h2")!.textContent).toMatch(/send your quote/);
     expect(sr(el).querySelector<HTMLInputElement>("#name")!.value).toBe("Sam");
     sr(el).querySelector<HTMLButtonElement>('.chip[data-step="budget"]')!.click();
     expect(sr(el).querySelector("h2")!.textContent).toMatch(/budget/);

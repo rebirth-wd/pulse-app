@@ -169,6 +169,13 @@
       "when": 1796093932191,
       "tag": "0023_enquiry_sales_status",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796176199608,
+      "tag": "0024_demo_quote_form",
+      "breakpoints": true
     }
   ]
 }

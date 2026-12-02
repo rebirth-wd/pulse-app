@@ -3,6 +3,7 @@
  * stored as `pending` and nothing in this file sends it. A person approves it in the dashboard (routes.ts).
  */
 import type { EnquiryRow, TenantRow } from "@rebirth-wd/db";
+import { SUPPLY_PROJECT } from "@rebirth-wd/shared";
 import { AiFailed, replyProvider } from "../../lib/ai";
 import { esc, money } from "../../lib/html";
 import type { Bindings } from "../../types";
@@ -59,7 +60,8 @@ export function buildPrompt(e: EnquiryRow, t: Pick<TenantRow, "name">): { system
     budget: e.budget,
     timing: e.timing,
     theirPhone: e.phone,
-    ballparkShown: e.estimateMin != null && e.estimateMax != null ? `${money(e.estimateMin)} to ${money(e.estimateMax)}` : null,
+    // A supply-only order has a listed price, not a ballpark: the draft gives no figure for it.
+    ballparkShown: e.project !== SUPPLY_PROJECT && e.estimateMin != null && e.estimateMax != null ? `${money(e.estimateMin)} to ${money(e.estimateMax)}` : null,
     message: e.message?.slice(0, 1500) ?? null,
   });
   return { system, user };

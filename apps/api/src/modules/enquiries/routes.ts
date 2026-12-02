@@ -5,7 +5,7 @@ import { withinLimit } from "../../lib/rate-limit";
 import { reportError } from "../../lib/report";
 import { verifyTurnstile } from "../../lib/turnstile";
 import type { PulseModule } from "../../types";
-import { createEnquiry, createSalesPitch, MissingAnswersError, UnknownProjectError } from "./service";
+import { createEnquiry, createSalesPitch, createSupplyOrder, MissingAnswersError, UnknownProjectError } from "./service";
 
 const MAX_BODY = 64 * 1024;
 
@@ -84,7 +84,7 @@ export const enquiries: PulseModule = {
 
       let row;
       try {
-        row = await createEnquiry(client, site, input);
+        row = input.kind === "supply" ? await createSupplyOrder(client, site, input) : await createEnquiry(client, site, input);
       } catch (err) {
         if (err instanceof MissingAnswersError) return c.json({ error: "validation", fields: err.fields }, 422, cors);
         if (err instanceof UnknownProjectError) return c.json({ error: "validation", fields: { project: "Choose the type of project." } }, 422, cors);

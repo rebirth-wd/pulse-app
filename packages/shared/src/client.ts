@@ -185,7 +185,7 @@ export function createDashboardClient(
   };
 }
 
-export { API_VERSION, JOURNEY_MAX_PAGES, CONSENT_BANNER_VERSION, isRequired, MIN_FILL_MS, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, type RequirableField } from "./constants";
+export { API_VERSION, JOURNEY_MAX_PAGES, CONSENT_BANNER_VERSION, isRequired, MIN_FILL_MS, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type RequirableField } from "./constants";
 export type { EnquiryCreate, EnquiryCreated, Journey, WidgetConfig, SiteFormConfig, ProjectOption } from "./core";
 export type { ConsentConfig, ConsentRecord, ConsentRecorded, VisitorConsent, ConsentAction } from "./features";
 
