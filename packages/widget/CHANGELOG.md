@@ -1,5 +1,27 @@
 # @rebirth-wd/pulse-widget
 
+## 0.6.0
+
+### Minor Changes
+
+- A business's own questions on the enquiry form (D69). `SiteFormConfig.questions` (`FormQuestion`: buttons or a drop-down, optional or compulsory, per project), `EnquiryCreate.answers`, `DashboardEnquiry.details`, `questionsFor` and `MAX_FORM_QUESTIONS`. The widget asks them after the project and sends the answers. The floating window's title follows what the visitor is doing ("Order supply only" during an order). All additive and optional.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [ae6c7e8]
+  - @rebirth-wd/shared@0.6.0
+
+## 0.5.0
+
+### Minor Changes
+
+- Rebirth design system (D68) replaces Subtropic.
+  
+  **design-system (breaking for anyone relying on the old look, class names unchanged):** token values now come from the Rebirth Design System canvas: a dark Midnight page, white text, tinted-glass cards, solid white 12px buttons with a spinning hover glow, uppercase Oxanium headings and DM Sans text. New tokens: `--ds-color-accent-text`, `--ds-color-cta-hover`, `--ds-heading-weight`, `--ds-heading-transform`, `--ds-heading-tracking`, `--ds-weight-regular`, `--ds-weight-strong`, `--ds-radius-slab`, `--ds-glass-*`, `--ds-glow-*`, `--ds-canvas`. `--ds-color-accent` is now a fill only; use `--ds-color-accent-text` to colour text. Shadows are `none`. Fonts to self-host are now Oxanium and DM Sans. The dashboard lead card is styled as `li.ds-lead`, so `<p class="ds-lead">` is an intro paragraph again.
+  
+  **pulse-widget:** the enquiry form and the consent banner use the Rebirth look when the page has no design system (dark glass card, white text, white 12px button). Pages that load the design system are unaffected: they still take every colour from its tokens.
+
 ## 0.4.0
 
 ### Minor Changes
