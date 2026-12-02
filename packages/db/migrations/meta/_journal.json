@@ -183,6 +183,13 @@
       "when": 1796177462981,
       "tag": "0025_site_config",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796192055645,
+      "tag": "0026_op_site_configs",
+      "breakpoints": true
     }
   ]
 }

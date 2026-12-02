@@ -1,6 +1,8 @@
-import { findSiteKey, inTenant, type PgClient } from "@rebirth-wd/db";
-import { SiteKey, type SiteConfigRefreshFailed, type SiteConfigRefreshed } from "@rebirth-wd/shared";
+import { findSiteKey, inTenant, operatorSiteConfigs, type PgClient } from "@rebirth-wd/db";
+import { SiteKey, type OperatorSiteConfigs, type SiteConfigRefreshFailed, type SiteConfigRefreshed } from "@rebirth-wd/shared";
 import { requireAdmin } from "../../lib/auth";
+import { publishState } from "../../lib/publish";
+import { siteConfigState } from "../../lib/site-config";
 import { withinLimit } from "../../lib/rate-limit";
 import type { PulseModule } from "../../types";
 import { readSiteConfig } from "./read";
@@ -52,6 +54,33 @@ export const siteConfig: PulseModule = {
     app.post("/dashboard/sites/:id/config/refresh", requireAdmin, async (c) => {
       const id = c.req.param("id");
       const result = UUID.test(id) ? await refresh(await c.var.db(), c.var.auth.tenantId, id) : undefined;
+      if (!result) return c.json({ error: "not_found" }, 404);
+      return "ok" in result ? c.json<SiteConfigRefreshed>(result.ok) : c.json<SiteConfigRefreshFailed>(result.fail, STATUS[result.fail.error]);
+    });
+
+    // Operator console (D69): what each of a business's websites declared, and whether "Publish now" is set up.
+    // Read-only, through the pulse_op_site_configs function.
+    app.get("/operator/tenants/:id/site-configs", async (c) => {
+      const id = c.req.param("id");
+      if (!UUID.test(id)) return c.json({ error: "tenant_not_found" }, 404);
+      const rows = await operatorSiteConfigs(await c.var.db(), id);
+      return c.json<OperatorSiteConfigs>({
+        sites: rows.map((r) => {
+          const publish = publishState(c.env, r.keys);
+          return { siteId: r.siteId, name: r.name, keys: r.keys, allowedOrigins: r.allowedOrigins, ...siteConfigState(r), publishNow: publish.on, publishNote: publish.note };
+        }),
+      });
+    });
+
+    // The operator's "Check the website again". It does what the public refresh above does for that site's key,
+    // which anyone holding the (public) key may already ask for, so it adds no cross-tenant power.
+    app.post("/operator/tenants/:id/sites/:siteId/config/refresh", async (c) => {
+      const { id, siteId } = c.req.param();
+      if (!UUID.test(id) || !UUID.test(siteId)) return c.json({ error: "not_found" }, 404);
+      const db = await c.var.db();
+      const key = (await operatorSiteConfigs(db, id)).find((s) => s.siteId === siteId)?.keys[0];
+      const ids = key ? await findSiteKey(db, key) : undefined;
+      const result = ids ? await refresh(db, ids.tenantId, ids.siteId) : undefined;
       if (!result) return c.json({ error: "not_found" }, 404);
       return "ok" in result ? c.json<SiteConfigRefreshed>(result.ok) : c.json<SiteConfigRefreshFailed>(result.fail, STATUS[result.fail.error]);
     });

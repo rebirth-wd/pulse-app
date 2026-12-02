@@ -101,6 +101,8 @@ export const DashboardSite = z.object({
    * dashboard keeps working against an API deployed before it existed.
    */
   siteConfig: SiteConfigState.optional(),
+  /** True when "Publish now" can start a rebuild of this website (D69). Optional for the same reason. */
+  publishNow: z.boolean().optional(),
 });
 export type DashboardSite = z.infer<typeof DashboardSite>;
 

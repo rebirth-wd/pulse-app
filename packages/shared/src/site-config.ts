@@ -246,6 +246,29 @@ export const SiteConfigRefreshFailed = z.object({
 });
 export type SiteConfigRefreshFailed = z.infer<typeof SiteConfigRefreshFailed>;
 
+/**
+ * POST /v1/dashboard/sites/:id/publish (D69): starts a rebuild of the website so published changes show now instead
+ * of at the site's next scheduled check. 409 `publish_off` when this site has no publish target or Pulse has no
+ * token for it, 502 `publish_failed` when the host refused, 429 `rate_limited`.
+ */
+export const SitePublishStarted = z.object({ status: z.literal("started") });
+export type SitePublishStarted = z.infer<typeof SitePublishStarted>;
+
+/** GET /v1/operator/tenants/:id/site-configs (D69): what each of a business's websites declared, for the operator. */
+export const OperatorSiteConfig = SiteConfigState.extend({
+  siteId: z.string().uuid(),
+  name: z.string(),
+  keys: z.array(z.string()),
+  allowedOrigins: z.array(z.string()),
+  /** True when "Publish now" can start a rebuild of this site. */
+  publishNow: z.boolean(),
+  /** Why "Publish now" is off, in plain words. Null when it is on. */
+  publishNote: z.string().nullable(),
+});
+export type OperatorSiteConfig = z.infer<typeof OperatorSiteConfig>;
+export const OperatorSiteConfigs = z.object({ sites: z.array(OperatorSiteConfig) });
+export type OperatorSiteConfigs = z.infer<typeof OperatorSiteConfigs>;
+
 // ---------- API: entries and slots (dashboard, plan module `content`) ----------
 
 export const EntryStatus = z.enum(["draft", "published"]);

@@ -103,6 +103,15 @@ export interface Bindings {
   ONCALL_GITHUB_TOKEN?: string;
   /** Bounds guessing at approve links: per visitor address. */
   ONCALL_LIMITER?: RateLimit;
+  // ----- Publish now (D69) -----
+  /** Which GitHub workflow rebuilds which website: `siteKey=owner/repo:workflow.yml[@ref]`, comma-separated. */
+  PUBLISH_TARGETS?: string;
+  /** Secret: a fine-grained GitHub token for the site repositories only (Actions: read and write). Unset = "Publish now" is off. */
+  PUBLISH_GITHUB_TOKEN?: string;
+  /** Local runs and E2E only: a mock GitHub. Unset in production (https://api.github.com). */
+  PUBLISH_GITHUB_URL?: string;
+  /** "Publish now" and a deploy's uncached read: per website. */
+  PUBLISH_LIMITER?: RateLimit;
 }
 
 /** Per-request services, swappable in tests. */

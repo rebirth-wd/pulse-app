@@ -112,6 +112,7 @@ No secret is in a repo. GitHub repo secrets are copied into the Workers by the d
 | `NPM_TOKEN` | GitHub secret, pulse-app | New token on npmjs.com, replace the secret |
 | `ANTHROPIC_API_KEY` (optional) | GitHub secret, pulse-app. Read only by the on-call workflow | New key in the Anthropic Console, replace the secret |
 | `ONCALL_GITHUB_TOKEN` (optional) | GitHub secret, pulse-app; copied to the API Worker by the deploy | New fine-grained token (this repository only, Actions: read and write), replace the secret, run Deploy API |
+| `PUBLISH_GITHUB_TOKEN` (optional) | GitHub secret, pulse-app; copied to the API Worker by the deploy | New fine-grained token (the client site repositories only, Actions: read and write), replace the secret, run Deploy API |
 
 A secret that reached a public repo or a log is burnt: rotate it first, then tidy up. Removing it from git
 history does not un-leak it.

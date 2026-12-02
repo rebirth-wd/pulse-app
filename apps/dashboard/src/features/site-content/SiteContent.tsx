@@ -38,7 +38,10 @@ export function SiteContent({ site }: { site: DashboardSite & { siteConfig: { co
     <div className="pulse-content">
       <header className="pulse-content__intro">
         <h1 className="ds-heading">Content</h1>
-        <p>What you can change on {me.tenant.name}'s website. Changes reach the website within a few hours of being published.</p>
+        <p>
+          What you can change on {me.tenant.name}'s website. {site.publishNow ? "Published changes reach the website within a few hours by themselves, or in a couple of minutes when you press Publish now." : "Changes reach the website within a few hours of being published."}
+        </p>
+        {site.publishNow ? <PublishNow siteId={site.id} /> : null}
       </header>
       {tabs.length > 1 ? (
         <div className="pulse-toolbar">
@@ -321,6 +324,49 @@ function SlotsForm({ siteId, fields, initial }: { siteId: string; fields: readon
 }
 
 /** What the website told Pulse about itself, and a way to read it again after the site changes. */
+const PUBLISH_ERRORS: Record<string, string> = {
+  publish_off: "Publish now isn't switched on for this website. Your changes will show within a few hours.",
+  publish_failed: "The website's host didn't accept that. Your changes are saved and will show within a few hours.",
+  rate_limited: "The website is already being updated. Give it a couple of minutes.",
+};
+
+/** Starts the website's rebuild (D69). Shown only where the operator has set it up; otherwise the site updates on its own schedule. */
+function PublishNow({ siteId }: { siteId: string }) {
+  const api = useApi();
+  const [state, setState] = useState<"idle" | "busy" | "started">("idle");
+  const [failed, setFailed] = useState<string | null>(null);
+  async function publish() {
+    setState("busy");
+    setFailed(null);
+    try {
+      await api.publishSite(siteId);
+      setState("started");
+    } catch (e) {
+      setFailed((e instanceof PulseApiError && PUBLISH_ERRORS[e.code]) || "That didn't work. Check your connection and try again.");
+      setState("idle");
+    }
+  }
+  return (
+    <div className="pulse-stack" data-publish-now>
+      <div className="pulse-row">
+        <button type="button" className="ds-button" disabled={state === "busy"} onClick={() => void publish()}>
+          {state === "busy" ? "Starting…" : "Publish now"}
+        </button>
+      </div>
+      {state === "started" ? (
+        <p className="ds-alert" role="status">
+          The website is being updated. Everything you have published will show in about two minutes.
+        </p>
+      ) : null}
+      {failed ? (
+        <p className="ds-alert ds-alert--danger" role="alert">
+          {failed}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function WebsiteSetup({ site }: { site: DashboardSite & { siteConfig: { config: SiteConfig } } }) {
   const api = useApi();
   const me = useMe();

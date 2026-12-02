@@ -10,6 +10,7 @@ import { useNotifications } from "./Bell";
 import { OperatorBar } from "./OperatorBar";
 import { describePlanChanges, PlanFeaturesPage } from "./PlanFeatures";
 import { FeaturesPanel } from "../tenant-features/FeaturesPanel";
+import { WebsitePanel } from "../site-content/WebsitePanel";
 import { PlanEditor, planSummary } from "./PlanEditor";
 import { ProblemReports } from "../support/ProblemReports";
 
@@ -301,6 +302,7 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
   const [pasting, setPasting] = useState(false);
   const [editingPlan, setEditingPlan] = useState(false);
   const [editingFeatures, setEditingFeatures] = useState(false);
+  const [showingWebsite, setShowingWebsite] = useState(false);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const codeId = useId();
@@ -375,6 +377,7 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
           />
         ) : null}
         {editingFeatures ? <FeaturesPanel tenant={t} onClose={() => setEditingFeatures(false)} onChanged={onDone} /> : null}
+        {showingWebsite ? <WebsitePanel tenant={t} onClose={() => setShowingWebsite(false)} /> : null}
         {pasting ? (
           <form className="pulse-row" onSubmit={submitCode} noValidate>
             <label className="ds-visually-hidden" htmlFor={codeId}>
@@ -441,6 +444,11 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
         {!editingFeatures ? (
           <button type="button" className="ds-action" disabled={busy} onClick={() => setEditingFeatures(true)}>
             Features<span className="ds-visually-hidden"> and settings for {t.name}</span>
+          </button>
+        ) : null}
+        {!showingWebsite ? (
+          <button type="button" className="ds-action" disabled={busy} onClick={() => setShowingWebsite(true)}>
+            Website<span className="ds-visually-hidden"> setup of {t.name}</span>
           </button>
         ) : null}
         {!pasting ? (

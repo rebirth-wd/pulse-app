@@ -3,10 +3,11 @@
  * client website is a stand-in behind `fetch`: nothing leaves the machine.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { DashboardMe, PublicSiteData, SiteConfigRefreshed, SiteEntry, SiteEntryList } from "@rebirth-wd/shared";
+import { DashboardMe, OperatorSiteConfigs, PublicSiteData, SiteConfigRefreshed, SiteEntry, SiteEntryList } from "@rebirth-wd/shared";
 import { createApp } from "../../app";
 import { modules } from "../../registry";
 import { DASHBOARD_ORIGIN, TEST_CLERK_PK, testIssuer, type TokenOpts } from "../../test/clerk";
+import { OPERATOR } from "../../test/features";
 import { demoSite, harness, ORIGIN, provisionSite, serverUrl, type Harness } from "../../test/harness";
 
 const CONFIG = {
@@ -255,6 +256,93 @@ describe.skipIf(!serverUrl)("site config and site data (real Postgres, stand-in 
       const none = await pub(KEY_B);
       expect(none.status).toBe(404);
       expect(await none.json()).toEqual({ error: "no_site_config" });
+    });
+  });
+
+  describe("publish now (D69)", () => {
+    const TARGETS = `${KEY_A}=acme/alpha-site:deploy.yml`;
+    const publish = (siteId: string, tok?: TokenOpts) => call(`/sites/${siteId}/publish`, { method: "POST", tok });
+    /** A stand-in GitHub. Any other address fails the test. */
+    const github = (status = 204) => {
+      const calls: string[] = [];
+      vi.stubGlobal("fetch", (async (input: string | URL | Request) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (!url.startsWith("https://api.github.com/")) throw new Error(`unexpected fetch ${url}`);
+        calls.push(url);
+        return new Response(null, { status });
+      }) as typeof fetch);
+      return calls;
+    };
+    afterEach(() => {
+      delete h.env.PUBLISH_TARGETS;
+      delete h.env.PUBLISH_GITHUB_TOKEN;
+    });
+
+    it("is off, and says so on each site, until a target and the token both exist", async () => {
+      const calls = github();
+      expect(DashboardMe.parse(await (await call("/me")).json()).sites[0]!.publishNow).toBe(false);
+      expect((await publish(A.siteId)).status).toBe(409);
+      h.env.PUBLISH_TARGETS = TARGETS;
+      const off = await publish(A.siteId);
+      expect(off.status).toBe(409);
+      expect(await off.json()).toEqual({ error: "publish_off" });
+      expect(DashboardMe.parse(await (await call("/me")).json()).sites[0]!.publishNow).toBe(false);
+      expect(calls).toEqual([]);
+    });
+    it("starts that site's own workflow for any member, and never another business's", async () => {
+      Object.assign(h.env, { PUBLISH_TARGETS: TARGETS, PUBLISH_GITHUB_TOKEN: "test-token" });
+      const calls = github();
+      expect(DashboardMe.parse(await (await call("/me")).json()).sites[0]!.publishNow).toBe(true);
+      const res = await publish(A.siteId, member);
+      expect(res.status).toBe(202);
+      expect(await res.json()).toEqual({ status: "started" });
+      expect(calls).toEqual(["https://api.github.com/repos/acme/alpha-site/actions/workflows/deploy.yml/dispatches"]);
+      // Business B has no target, and cannot publish A's site by naming it.
+      expect(DashboardMe.parse(await (await call("/me", { tok: orgB })).json()).sites[0]!.publishNow).toBe(false);
+      expect((await publish(B.siteId, orgB)).status).toBe(409);
+      expect((await publish(A.siteId, orgB)).status).toBe(404);
+      expect((await publish("not-a-site")).status).toBe(404);
+      expect(calls).toHaveLength(1);
+    });
+    it("says so when GitHub refuses", async () => {
+      Object.assign(h.env, { PUBLISH_TARGETS: TARGETS, PUBLISH_GITHUB_TOKEN: "test-token" });
+      github(403);
+      const res = await publish(A.siteId);
+      expect(res.status).toBe(502);
+      expect(await res.json()).toEqual({ error: "publish_failed" });
+    });
+  });
+
+  describe("operator view (D69)", () => {
+    beforeAll(() => {
+      h.env.OPERATOR_USER_IDS = OPERATOR;
+    });
+    const op = async (path: string, tok: TokenOpts = { sub: OPERATOR, org: null }) => app.request(`/v1/operator${path}`, { headers: { origin: DASHBOARD_ORIGIN, authorization: `Bearer ${await issuer.token(tok)}` } }, h.env);
+    it("shows what each of a business's sites declared and why publish now is off", async () => {
+      await sync();
+      const res = await op(`/tenants/${A.tenantId}/site-configs`);
+      expect(res.status).toBe(200);
+      const { sites } = OperatorSiteConfigs.parse(await res.json());
+      expect(sites).toHaveLength(1);
+      expect(sites[0]).toMatchObject({ siteId: A.siteId, keys: [KEY_A], allowedOrigins: [ORIGIN], error: null, publishNow: false, publishNote: expect.stringContaining("PUBLISH_TARGETS") });
+      expect(sites[0]!.config?.collections.map((x) => x.key)).toEqual(["blog", "team"]);
+      const b = OperatorSiteConfigs.parse(await (await op(`/tenants/${B.tenantId}/site-configs`)).json());
+      expect(b.sites[0]).toMatchObject({ siteId: B.siteId, config: null, syncedAt: null });
+    });
+    it("reads a site's config again when the operator asks, for that business's own site only", async () => {
+      const check = async (tenantId: string, siteId: string) => app.request(`/v1/operator/tenants/${tenantId}/sites/${siteId}/config/refresh`, { method: "POST", headers: { origin: DASHBOARD_ORIGIN, authorization: `Bearer ${await issuer.token({ sub: OPERATOR, org: null })}` } }, h.env);
+      vi.stubGlobal("fetch", site(CONFIG).impl);
+      const res = await check(A.tenantId, A.siteId);
+      expect(res.status).toBe(200);
+      expect(SiteConfigRefreshed.parse(await res.json())).toMatchObject({ status: "synced", collections: 2 });
+      expect((await check(A.tenantId, B.siteId)).status).toBe(404);
+      const { sites } = OperatorSiteConfigs.parse(await (await op(`/tenants/${A.tenantId}/site-configs`)).json());
+      expect(sites[0]!.config?.slots.map((x) => x.key)).toEqual(["phone", "banner"]);
+      expect(OperatorSiteConfigs.parse(await (await op(`/tenants/${B.tenantId}/site-configs`)).json()).sites[0]!.config).toBeNull();
+    });
+    it("is for operators only", async () => {
+      expect((await op(`/tenants/${A.tenantId}/site-configs`, {})).status).toBe(403);
+      expect((await op("/tenants/nope/site-configs")).status).toBe(404);
     });
   });
 });

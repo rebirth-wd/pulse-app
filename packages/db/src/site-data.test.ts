@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { provisionSite } from "./admin";
 import { connect, type PgClient } from "./client";
 import { inTenant } from "./repositories";
+import { operatorSiteConfigs } from "./site-data";
 import { resetTestDatabase, testDatabaseUrl } from "./testing";
 import { withTenant } from "./with-tenant";
 
@@ -134,6 +135,15 @@ describe.skipIf(!serverUrl)("site data repositories (tenant isolation, real Post
     expect(await inTenant(app, B.tenantId, (r) => r.siteData.configs())).toMatchObject([{ siteId: B.siteId, config: null, syncedAt: null, error: "The website has no /pulse.config.json yet." }]);
     await expect(withTenant(app, A.tenantId, (tx) => tx.query("INSERT INTO site_configs (tenant_id, site_id, config) VALUES ($1, $2, '{}')", [B.tenantId, B.siteId]))).rejects.toThrow(/row-level security|duplicate key/);
     await expect(withTenant(app, A.tenantId, (tx) => tx.query("UPDATE sites SET allowed_origins = '{https://evil.example}'"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("the operator read lists one business's sites with what each declared, and nothing of another business", async () => {
+    await inTenant(app, A.tenantId, (r) => r.siteData.setConfig(A.siteId, { version: 1, slots: [] }));
+    await inTenant(app, B.tenantId, (r) => r.siteData.setConfigError(B.siteId, "The website has no /pulse.config.json yet."));
+    const a = await operatorSiteConfigs(app, A.tenantId);
+    expect(a).toEqual([{ siteId: A.siteId, name: "A", keys: ["pk_tenant_a_123"], allowedOrigins: ["https://site.example"], config: { version: 1, slots: [] }, syncedAt: expect.any(Date), error: null }]);
+    expect(await operatorSiteConfigs(app, B.tenantId)).toMatchObject([{ siteId: B.siteId, keys: ["pk_tenant_b_123"], config: null, syncedAt: null, error: "The website has no /pulse.config.json yet." }]);
+    expect(await operatorSiteConfigs(app, "00000000-0000-4000-8000-000000000000")).toEqual([]);
   });
 
   it("deleting a site removes its entries and slots", async () => {
