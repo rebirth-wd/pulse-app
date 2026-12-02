@@ -258,6 +258,35 @@ describe.skipIf(!serverUrl)("Pulse API v1 (real Postgres, mocked Resend/Turnstil
       expect((await post(body({ kind: "supply", project: "supply-only", item: "Base cabinet", itemPrice: 389, email: "other@lead.example" }))).status).toBe(201);
     });
 
+    it("the website's back-up form is never refused for an answer it did not ask for: the lead is kept and says so (D71)", async () => {
+      const base = demoSite().site.formConfig as { projects: Array<{ value: string }> };
+      const questions = [
+        { id: "layout", label: "Is the layout changing?", type: "buttons", options: ["Same layout", "New layout"], required: true },
+        { id: "home", label: "What kind of home is it?", type: "dropdown", options: ["House", "Unit"], required: true },
+        { id: "extra", label: "Anything else?", type: "buttons", options: ["Yes", "No"] },
+      ];
+      await provisionSite(h.owner, demoSite("pk_demo_site_001", { formConfig: { ...base, required: ["timing", "phone"], questions } }));
+      const project = base.projects[0]!.value;
+
+      // The Pulse form is still held to every compulsory answer.
+      expect((await post(body({ project, timing: undefined, phone: undefined }))).status).toBe(422);
+
+      // The back-up form knew one of the questions and none of the newer settings.
+      const res = await post(body({ project, timing: undefined, phone: undefined, answers: { home: "Unit" }, fallback: true }));
+      expect(res.status).toBe(201);
+      const { rows } = await h.owner.query("SELECT timing, phone, details FROM enquiries");
+      expect(rows).toHaveLength(1);
+      expect(rows[0].timing).toBeNull();
+      expect(rows[0].phone).toBeNull();
+      expect(rows[0].details).toEqual([
+        { question: "Is the layout changing?", answer: "Not answered (sent from the website's back-up form)" },
+        { question: "What kind of home is it?", answer: "Unit" },
+      ]);
+
+      // Everything else is checked as usual: a project the business does not offer is still refused.
+      expect((await post(body({ project: "no-such-project", fallback: true, email: "other@lead.example" }))).status).toBe(422);
+    });
+
     it("requires a valid Turnstile token when the site has Turnstile", async () => {
       await provisionSite(h.owner, demoSite("pk_demo_site_001", { turnstileSiteKey: "1x00000000000000000000AA" }));
       const f = fakeFetch({ turnstile: false });
