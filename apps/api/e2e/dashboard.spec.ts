@@ -263,6 +263,49 @@ test("settings: an admin makes questions compulsory and can shut the sales door 
   expect(await saved()).toMatchObject({ required: [], salesGate: true });
 });
 
+test("settings: an admin adds a question of their own, and a lead shows what the customer answered (D69)", async ({ page }) => {
+  const saved = async () =>
+    (await db<{ form_config: { questions?: unknown[] } }>("SELECT form_config FROM sites WHERE id = (SELECT site_id FROM site_keys WHERE key = $1)", [SITE_KEY]))[0]!.form_config.questions ?? [];
+  const before = await saved();
+  await signIn(page);
+  await page.goto(`${DASHBOARD}/settings`);
+  const group = page.getByRole("group", { name: "Your own questions" });
+  const n = before.length + 1;
+  await group.getByRole("button", { name: "Add a question" }).click();
+  // Saved empty: told what is missing, on the boxes themselves.
+  await page.getByRole("button", { name: "Save form" }).click();
+  await expect(group.getByText("Write the question.")).toBeVisible();
+  await expect(group.getByText("Give at least two answers to choose from.")).toBeVisible();
+  await expect(group.getByLabel(`Question ${n}`)).toHaveAttribute("aria-invalid", "true");
+  await group.getByLabel(`Question ${n}`).fill("Is the layout changing?");
+  await group.getByLabel("Answers to choose from").last().fill("Same layout\nNew layout\nNot sure yet");
+  await group.getByLabel("Shown as").last().selectOption("dropdown");
+  await group.getByRole("checkbox", { name: "Must be answered" }).last().check();
+  await group.getByRole("group", { name: "Ask it for" }).last().getByRole("checkbox", { name: "Kitchen" }).check();
+  await axe(page);
+  await noSideScroll(page);
+  await page.getByRole("button", { name: "Save form" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Form saved" })).toBeVisible();
+  expect((await saved()).at(-1)).toEqual({ id: "is-the-layout-changing", label: "Is the layout changing?", type: "dropdown", options: ["Same layout", "New layout", "Not sure yet"], required: true, projects: ["kitchen"] });
+
+  // It is still there after a reload, and removing it puts the form back as it was for the other suites.
+  await page.reload();
+  await expect(group.getByLabel(`Question ${n}`)).toHaveValue("Is the layout changing?");
+  await group.getByRole("button", { name: "Remove Is the layout changing?" }).click();
+  await page.getByRole("button", { name: "Save form" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Form saved" })).toBeVisible();
+  expect(await saved()).toEqual(before);
+
+  // A lead that came in with answers shows them, worded as they were asked.
+  await db("UPDATE enquiries SET details = $2 WHERE id = $1", [leads.priya, JSON.stringify([{ question: "Is the layout changing?", answer: "New layout" }])]);
+  await page.goto(DASHBOARD);
+  await page.getByRole("button", { name: "Priya Patel", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Priya Patel" });
+  await expect(dialog.getByRole("term").filter({ hasText: "Is the layout changing?" })).toBeVisible();
+  await expect(dialog.getByRole("definition").filter({ hasText: "New layout" })).toBeVisible();
+  await axe(page, ".ds-drawer");
+});
+
 test("lead detail: journey and consent, set a value, add a note, close back to the list", async ({ page }) => {
   await signIn(page);
   await page.goto(DASHBOARD);

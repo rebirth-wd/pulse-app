@@ -6,11 +6,11 @@
  */
 import { z } from "zod";
 
-import { API_VERSION, JOURNEY_MAX_PAGES, REQUIRABLE_FIELDS } from "./constants";
+import { API_VERSION, JOURNEY_MAX_PAGES, MAX_FORM_QUESTIONS, REQUIRABLE_FIELDS } from "./constants";
 
 /** Current API route version. Breaking route changes ship as a new version alongside the old one. */
 export { API_VERSION, JOURNEY_MAX_PAGES };
-export { isRequired, MIN_FILL_MS, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type RequirableField } from "./constants";
+export { isRequired, MAX_FORM_QUESTIONS, MIN_FILL_MS, questionsFor, REQUIRABLE_FIELDS, SALES_PROJECT, SALES_PROJECT_LABEL, salesGateOn, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type RequirableField } from "./constants";
 
 export const HealthResponse = z.object({
   ok: z.literal(true),
@@ -32,6 +32,23 @@ export const ProjectOption = z.object({
 });
 export type ProjectOption = z.infer<typeof ProjectOption>;
 
+/**
+ * A question the business adds to its own form (D69): "Is the room changing shape?", "House or unit?".
+ * Always a choice from the business's own list, so every lead comes in with the same kind of answer.
+ */
+export const FormQuestion = z.object({
+  /** Stable key for the answer. Lower-case letters, digits and hyphens. */
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,29}$/, "Use lower-case letters, digits and hyphens."),
+  label: z.string().trim().min(1, "Write the question.").max(120),
+  /** `buttons`: one button per answer. `dropdown`: a list to pick from, for a long list of answers. */
+  type: z.enum(["buttons", "dropdown"]),
+  options: z.array(z.string().trim().min(1).max(60)).min(2, "Give at least two answers to choose from.").max(30),
+  /** The visitor cannot skip it. */
+  required: z.boolean().optional(),
+  /** Asked only when the visitor chose one of these projects. Missing or empty: asked for every project. */
+  projects: z.array(z.string().min(1).max(40)).max(20).optional(),
+});
+export type FormQuestion = z.infer<typeof FormQuestion>;
 export const SiteFormConfig = z.object({
   projects: z.array(ProjectOption).min(1).max(20),
   budgets: z.array(z.string().min(1).max(40)).max(20),
@@ -50,6 +67,8 @@ export const SiteFormConfig = z.object({
    * stored with the status `sales`: no alert, no reply, out of the inbox counts.
    */
   salesGate: z.boolean().optional(),
+  /** The business's own extra questions, asked after the project (D69). Not asked on a supply-only order or a sales pitch. */
+  questions: z.array(FormQuestion).max(MAX_FORM_QUESTIONS).optional(),
 });
 export type SiteFormConfig = z.infer<typeof SiteFormConfig>;
 
@@ -123,6 +142,14 @@ export const EnquiryCreate = z.object({
    */
   item: optionalText(120),
   itemPrice: z.number().int().nonnegative().max(100_000_000).optional(),
+  /**
+   * Answers to the business's own questions (D69), by question id. The server keeps only answers that are on the
+   * question's list, for questions asked about this project.
+   */
+  answers: z
+    .record(z.string().max(30), z.string().trim().max(60))
+    .refine((v) => Object.keys(v).length <= MAX_FORM_QUESTIONS, "Too many answers.")
+    .optional(),
   /** Milliseconds between the form appearing and being sent. Under MIN_FILL_MS is treated as a script. */
   elapsedMs: z.number().int().nonnegative().max(2_147_483_647).optional(),
 });

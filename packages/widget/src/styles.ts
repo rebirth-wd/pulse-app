@@ -50,9 +50,9 @@ h2 { margin: 0 0 16px; font-family: var(--ds-font-display, inherit); font-size: 
 .field { display: grid; gap: 6px; margin-block-end: 16px; }
 label, .label { font-weight: 600; }
 .hint { color: var(--c-muted); font-size: 14px; margin: 0; }
-input[type=text], input[type=email], input[type=tel], textarea { inline-size: 100%; min-block-size: 48px; padding: 10px 14px; border: 2px solid var(--c-strong); border-radius: var(--ds-radius-md, 12px); background: var(--c-bg); color: var(--c-text); font: inherit; }
+input[type=text], input[type=email], input[type=tel], select, textarea { inline-size: 100%; min-block-size: 48px; padding: 10px 14px; border: 2px solid var(--c-strong); border-radius: var(--ds-radius-md, 12px); background: var(--c-bg); color: var(--c-text); font: inherit; }
 textarea { min-block-size: 96px; resize: vertical; }
-input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--c-bad); }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--c-bad); }
 .check { display: flex; align-items: flex-start; gap: 12px; }
 .check input { flex: none; inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--c-accent); }
 .check label { font-weight: 400; }

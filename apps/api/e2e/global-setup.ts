@@ -24,6 +24,11 @@ export default async function globalSetup() {
           budgets: ["Under $30k", "$30k to $50k"],
           timings: ["As soon as possible", "Just planning"],
           reassurance: "Most bathrooms take 3 to 4 weeks.",
+          // The business's own questions (D69), asked only about "Something else" so the other journeys stay as they are.
+          questions: [
+            { id: "room", label: "Which part of the home is it?", type: "buttons", options: ["Inside", "Outside"], required: true, projects: ["other"] },
+            { id: "home", label: "What kind of home is it?", type: "dropdown", options: ["House", "Townhouse", "Unit or apartment"], projects: ["other"] },
+          ],
         },
       },
     });

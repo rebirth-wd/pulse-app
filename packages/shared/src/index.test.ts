@@ -115,6 +115,31 @@ describe("dashboard contract", () => {
     expect(ENQUIRY_STATUSES).toContain("sales");
     expect(InboxView.parse("sales")).toBe("sales");
   });
+  it("a business's own questions (D69): choices only, unique keys, asked per project, answers capped", async () => {
+    const { EnquiryCreate, FormConfigUpdate, MAX_FORM_QUESTIONS, questionsFor } = await import("./index");
+    const projects = [
+      { value: "kitchen", label: "Kitchen" },
+      { value: "deck", label: "Deck" },
+    ];
+    const q = { id: "layout", label: "Is the layout changing?", type: "buttons", options: ["Same", "New"] };
+    const form = { projects, budgets: [], timings: [] };
+    const ok = FormConfigUpdate.parse({ ...form, questions: [q, { ...q, id: "home", type: "dropdown", projects: ["deck"] }] });
+    expect(questionsFor(ok, "kitchen").map((x) => x.id)).toEqual(["layout"]);
+    expect(questionsFor(ok, "deck").map((x) => x.id)).toEqual(["layout", "home"]);
+    expect(questionsFor(ok, undefined).map((x) => x.id)).toEqual(["layout"]);
+    expect(questionsFor(FormConfigUpdate.parse(form), "deck")).toEqual([]);
+    const bad = (questions: unknown[]) => FormConfigUpdate.safeParse({ ...form, questions }).success;
+    expect(bad([q, q])).toBe(false);
+    expect(bad([{ ...q, options: ["Only one"] }])).toBe(false);
+    expect(bad([{ ...q, options: ["Same", "Same"] }])).toBe(false);
+    expect(bad([{ ...q, type: "text" }])).toBe(false);
+    expect(bad([{ ...q, id: "Not A Key" }])).toBe(false);
+    expect(bad([{ ...q, projects: ["pool"] }])).toBe(false);
+    expect(bad(Array.from({ length: MAX_FORM_QUESTIONS + 1 }, (_, i) => ({ ...q, id: `q${i}` })))).toBe(false);
+    const enquiry = { siteKey: "pk_demo_12345678", project: "kitchen", name: "Sam", email: "sam@lead.example", consent: true };
+    expect(EnquiryCreate.parse({ ...enquiry, answers: { layout: " New " } }).answers).toEqual({ layout: "New" });
+    expect(EnquiryCreate.safeParse({ ...enquiry, answers: Object.fromEntries(Array.from({ length: MAX_FORM_QUESTIONS + 1 }, (_, i) => [`q${i}`, "x"])) }).success).toBe(false);
+  });
   it("createDashboardClient sends the bearer token and JSON, and maps errors", async () => {
     const { createDashboardClient, PulseApiError } = await import("./index");
     const fetchImpl = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json({ items: [], nextCursor: null }));

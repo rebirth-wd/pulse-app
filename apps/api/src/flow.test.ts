@@ -224,6 +224,40 @@ describe.skipIf(!serverUrl)("Pulse API v1 (real Postgres, mocked Resend/Turnstil
       expect((await post({ ...order, kind: undefined })).status).toBe(422);
     });
 
+    it("the business's own questions: answers on the list are kept with the lead and emailed; a compulsory one cannot be left out (D69)", async () => {
+      const base = demoSite().site.formConfig as { projects: Array<{ value: string }> };
+      const [first, second] = base.projects.map((p) => p.value);
+      const questions = [
+        { id: "layout", label: "Is the layout changing?", type: "buttons", options: ["Same layout", "New layout"], required: true },
+        { id: "home", label: "What kind of home is it?", type: "dropdown", options: ["House", "Unit"] },
+        // Asked only about another project: an answer sent with this one is not kept.
+        { id: "size", label: "How big is it?", type: "buttons", options: ["Small", "Large"], required: true, projects: [second] },
+      ];
+      await provisionSite(h.owner, demoSite("pk_demo_site_001", { formConfig: { ...base, questions } }));
+
+      const missing = await post(body({ project: first }));
+      expect(missing.status).toBe(422);
+      expect(((await missing.json()) as { fields: Record<string, string> }).fields).toEqual({ "q:layout": "Choose an answer: Is the layout changing?" });
+      // An answer that is not on the business's list counts as no answer.
+      expect((await post(body({ project: first, answers: { layout: "Whatever you like" } }))).status).toBe(422);
+      expect((await h.owner.query("SELECT count(*)::int AS n FROM enquiries")).rows[0].n).toBe(0);
+
+      const res = await post(body({ project: first, answers: { layout: "New layout", home: "<b>Castle</b>", size: "Large", unknown: "x" } }));
+      expect(res.status).toBe(201);
+      const { rows } = await h.owner.query("SELECT details FROM enquiries");
+      expect(rows[0].details).toEqual([{ question: "Is the layout changing?", answer: "New layout" }]);
+
+      const f = fakeFetch();
+      vi.stubGlobal("fetch", f.impl);
+      await runQueue([...h.queue]);
+      const alert = f.calls[0]!.body as { text: string; html: string };
+      expect(alert.text).toContain("Is the layout changing?: New layout");
+      expect(alert.html).toContain("Is the layout changing?");
+
+      // A supply-only order is not asked the questions, compulsory or not.
+      expect((await post(body({ kind: "supply", project: "supply-only", item: "Base cabinet", itemPrice: 389, email: "other@lead.example" }))).status).toBe(201);
+    });
+
     it("requires a valid Turnstile token when the site has Turnstile", async () => {
       await provisionSite(h.owner, demoSite("pk_demo_site_001", { turnstileSiteKey: "1x00000000000000000000AA" }));
       const f = fakeFetch({ turnstile: false });

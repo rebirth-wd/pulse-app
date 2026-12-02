@@ -1,4 +1,4 @@
-import { FormConfigUpdate, PulseApiError, REQUIRABLE_FIELDS, salesGateOn, type DashboardSite, type RequirableField, type SiteFormConfig } from "@rebirth-wd/shared";
+import { FormConfigUpdate, MAX_FORM_QUESTIONS, PulseApiError, REQUIRABLE_FIELDS, salesGateOn, type DashboardSite, type RequirableField, type SiteFormConfig } from "@rebirth-wd/shared";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { CopyCode } from "../../lib/CopyCode";
 import { useApi, useMe } from "../../lib/api";
@@ -175,6 +175,16 @@ const lines = (s: string) =>
     .map((l) => l.trim())
     .filter(Boolean);
 
+interface QuestionRow {
+  id: string;
+  label: string;
+  type: "buttons" | "dropdown";
+  options: string;
+  required: boolean;
+  /** Project values it is asked for. None ticked = every project. */
+  projects: string[];
+}
+
 function toNumber(s: string): number | undefined {
   const v = s.replace(/[$,\s]/g, "");
   return v === "" ? undefined : Number(v);
@@ -206,6 +216,11 @@ function FormEditor({ site }: { site: DashboardSite }) {
   const [thanksBody, setThanksBody] = useState(f.thanks?.body ?? "");
   const [required, setRequired] = useState<RequirableField[]>(f.required ?? []);
   const [salesGate, setSalesGate] = useState(salesGateOn(f));
+  const [questions, setQuestions] = useState<QuestionRow[]>(
+    (f.questions ?? []).map((q) => ({ id: q.id, label: q.label, type: q.type, options: q.options.join("\n"), required: !!q.required, projects: q.projects ?? [] })),
+  );
+  const projectValue = (r: ProjectRow) => r.value || slug(r.label);
+  const updateQuestion = (i: number, patch: Partial<QuestionRow>) => setQuestions((qs) => qs.map((q, j) => (j === i ? { ...q, ...patch } : q)));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const id = useId();
@@ -226,6 +241,18 @@ function FormEditor({ site }: { site: DashboardSite }) {
     }),
     budgets: lines(budgets),
     timings: lines(timings),
+    ...(questions.length
+      ? {
+          questions: questions.map((q, i) => {
+            // A new question gets its key from its wording, with a number when that key is already taken.
+            const base = slug(q.label).slice(0, 26);
+            const taken = questions.some((o, j) => j !== i && (o.id === base || (!o.id && j < i && slug(o.label).slice(0, 26) === base)));
+            const key = q.id || (taken ? `${base}-${i + 1}` : base);
+            const known = q.projects.filter((v) => rows.some((r) => projectValue(r) === v));
+            return { id: key, label: q.label.trim(), type: q.type, options: lines(q.options), ...(q.required ? { required: true } : {}), ...(known.length ? { projects: known } : {}) };
+          }),
+        }
+      : {}),
     ...(reassurance.trim() ? { reassurance: reassurance.trim() } : {}),
     ...(thanksTitle.trim() || thanksBody.trim() ? { thanks: { title: thanksTitle.trim(), body: thanksBody.trim() } } : {}),
   });
@@ -235,7 +262,11 @@ function FormEditor({ site }: { site: DashboardSite }) {
     const parsed = FormConfigUpdate.safeParse(build());
     if (!parsed.success) {
       const out: Record<string, string> = {};
-      for (const i of parsed.error.issues) out[i.path.join(".") || "_"] ??= friendly(i.path, i.message);
+      for (const i of parsed.error.issues) {
+        // A question's messages sit under its own boxes: one per box, whichever answer line it is about.
+        const path = i.path[0] === "questions" ? i.path.slice(0, 3) : i.path;
+        out[path.join(".") || "_"] ??= friendly(i.path, i.message);
+      }
       setErrors(out);
       toast("Check the highlighted fields.");
       return;
@@ -389,6 +420,95 @@ function FormEditor({ site }: { site: DashboardSite }) {
       <Panel
         tone="info"
         icon={Icons.list}
+        title="Your own questions"
+        level={4}
+        intro="Asked straight after the project, one at a time. The visitor picks an answer, so every enquiry tells you the same things."
+      >
+        <fieldset className="ds-fieldset">
+          <legend className="ds-visually-hidden">Your own questions</legend>
+          {err("questions") ? (
+            <div className="ds-alert ds-alert--danger" role="alert">
+              {err("questions")}
+            </div>
+          ) : null}
+          {questions.map((q, i) => {
+            const base = `${id}-q${i}`;
+            return (
+              <div className="pulse-question" key={i}>
+                <div className="ds-field">
+                  <label className="ds-label" htmlFor={`${base}-label`}>
+                    Question {i + 1}
+                  </label>
+                  <input className="ds-input" maxLength={120} value={q.label} onChange={(e) => updateQuestion(i, { label: e.target.value })} {...fieldProps(`questions.${i}.label`, `${base}-label`)} />
+                  <ErrorText path={`questions.${i}.label`} fid={`${base}-label`} />
+                  <ErrorText path={`questions.${i}.id`} fid={`${base}-label`} />
+                </div>
+                <div className="pulse-settings__pair">
+                  <div className="ds-field">
+                    <label className="ds-label" htmlFor={`${base}-options`}>
+                      Answers to choose from
+                    </label>
+                    <textarea className="ds-input" rows={4} value={q.options} onChange={(e) => updateQuestion(i, { options: e.target.value })} {...fieldProps(`questions.${i}.options`, `${base}-options`)} />
+                    <span className="ds-hint">One answer per line.</span>
+                    <ErrorText path={`questions.${i}.options`} fid={`${base}-options`} />
+                  </div>
+                  <div className="ds-field">
+                    <label className="ds-label" htmlFor={`${base}-type`}>
+                      Shown as
+                    </label>
+                    <select className="ds-input" id={`${base}-type`} value={q.type} onChange={(e) => updateQuestion(i, { type: e.target.value === "dropdown" ? "dropdown" : "buttons" })}>
+                      <option value="buttons">Buttons (best for up to 6 answers)</option>
+                      <option value="dropdown">A drop-down list</option>
+                    </select>
+                    <div className="ds-check">
+                      <input type="checkbox" id={`${base}-required`} checked={q.required} onChange={(e) => updateQuestion(i, { required: e.target.checked })} />
+                      <label htmlFor={`${base}-required`}>Must be answered</label>
+                    </div>
+                  </div>
+                </div>
+                {rows.length > 1 ? (
+                  <fieldset className="ds-fieldset pulse-settings__checks">
+                    <legend>Ask it for</legend>
+                    <span className="ds-hint">Tick none to ask it for every project.</span>
+                    {rows.map((r, j) => {
+                      const v = projectValue(r);
+                      return (
+                        <div className="ds-check" key={j}>
+                          <input
+                            type="checkbox"
+                            id={`${base}-for${j}`}
+                            checked={q.projects.includes(v)}
+                            onChange={(e) => updateQuestion(i, { projects: e.target.checked ? [...q.projects, v] : q.projects.filter((x) => x !== v) })}
+                          />
+                          <label htmlFor={`${base}-for${j}`}>{r.label || `Project ${j + 1}`}</label>
+                        </div>
+                      );
+                    })}
+                    <ErrorText path={`questions.${i}.projects`} fid={`${base}-for0`} />
+                  </fieldset>
+                ) : null}
+                <button type="button" className="ds-action" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}>
+                  Remove
+                  <span className="ds-visually-hidden"> {q.label || `question ${i + 1}`}</span>
+                </button>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className="ds-action"
+            disabled={questions.length >= MAX_FORM_QUESTIONS}
+            onClick={() => setQuestions((qs) => [...qs, { id: "", label: "", type: "buttons", options: "", required: false, projects: [] }])}
+          >
+            Add a question
+          </button>
+          <span className="ds-hint">Up to {MAX_FORM_QUESTIONS}. They are not asked on a supply-only order.</span>
+        </fieldset>
+      </Panel>
+
+      <Panel
+        tone="info"
+        icon={Icons.list}
         title="Keeping out time-wasters"
         level={4}
         intro="A form that asks real questions puts off people who are only selling. Customers answer them in a few taps."
@@ -497,6 +617,7 @@ function RangePreview({ min, max }: { min: string; max: string }) {
 /** Zod's default messages are for developers; say what to do instead. */
 function friendly(path: PropertyKey[], message: string): string {
   const last = String(path.at(-1));
+  if (path[0] === "questions") return last === "label" ? "Write the question." : path[2] === "options" && path.length > 3 ? "An answer can be up to 60 characters." : message;
   if (last === "label") return "Give the project a name.";
   if (last === "priceMin" || last === "priceMax")
     return message.startsWith("The ") || message.startsWith("Set ") ? message : "Enter a whole dollar amount.";
