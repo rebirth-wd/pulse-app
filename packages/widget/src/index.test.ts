@@ -321,6 +321,9 @@ describe("<pulse-enquiry>", () => {
       expect(document.documentElement.style.overflow).toBe("hidden");
       // The opener answered "supply only" and which item: the visitor starts at the next open question.
       expect(h2(el)).toBe("Which suburb is it going to?");
+      // The window is named for what the visitor is doing in it.
+      expect(dialog.getAttribute("aria-label")).toBe("Order supply only");
+      expect(sr(el).querySelector(".title")!.textContent).toBe("Order supply only");
       expect([...sr(el).querySelectorAll(".chip")].map((c) => c.textContent)).toEqual(["Order supply only", "3 m flat-pack kitchen, $6,900"]);
       sr(el).querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       fillContact(el);
@@ -358,6 +361,101 @@ describe("<pulse-enquiry>", () => {
       const later = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
       document.querySelector("#go")!.dispatchEvent(later);
       expect(later.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe("the business's own questions (D69)", () => {
+    const projects = [
+      { value: "kitchen", label: "Kitchen" },
+      { value: "deck", label: "Deck" },
+    ];
+    const questions = [
+      { id: "layout", label: "Is the layout changing?", type: "buttons" as const, options: ["Same layout", "New layout"], required: true, projects: ["kitchen"] },
+      { id: "home", label: "What kind of home is it?", type: "dropdown" as const, options: ["House", "Unit", "Townhouse"] },
+    ];
+    const h2 = (el: PulseEnquiry) => sr(el).querySelector("h2")!.textContent;
+    const choose = (el: PulseEnquiry, value: string) => sr(el).querySelector<HTMLButtonElement>(`.opt[data-value="${value}"]`)!.click();
+    const submit = (el: PulseEnquiry) => sr(el).querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    const send = (el: PulseEnquiry) => {
+      for (const [n, v] of [["name", "Sam Lead"], ["email", "sam@lead.example"]] as const) {
+        const input = sr(el).querySelector<HTMLInputElement>(`[name="${n}"]`)!;
+        input.value = v;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const consent = sr(el).querySelector<HTMLInputElement>("#consent")!;
+      consent.checked = true;
+      consent.dispatchEvent(new Event("input", { bubbles: true }));
+      submit(el);
+    };
+
+    it("asks them after the project, as buttons or a drop-down, and sends the answers by question id", async () => {
+      const createEnquiry = vi.fn<PulseClient["createEnquiry"]>(async () => ({ id: "00000000-0000-4000-8000-000000000000", estimate: null }));
+      const el = mount({ createEnquiry }, { projects, budgets: [], questions });
+      await flush();
+      choose(el, "kitchen");
+      expect(h2(el)).toBe("Is the layout changing?");
+      expect(sr(el).querySelector(".top")!.textContent).toContain("2 of 5");
+      // Compulsory: no way to skip it.
+      expect(sr(el).textContent).not.toContain("Skip this question");
+      choose(el, "New layout");
+
+      expect(h2(el)).toBe("What kind of home is it?");
+      const select = sr(el).querySelector<HTMLSelectElement>("select#answer")!;
+      expect([...select.options].map((o) => o.value)).toEqual(["", "House", "Unit", "Townhouse"]);
+      expect(sr(el).querySelector(`label[for="answer"]`)).not.toBeNull();
+      select.value = "Unit";
+      submit(el);
+
+      expect(h2(el)).toBe("Which suburb is the job in?");
+      expect([...sr(el).querySelectorAll(".chip")].map((c) => c.textContent)).toEqual(["Kitchen", "New layout", "Unit"]);
+      submit(el);
+      send(el);
+      await flush();
+      expect(createEnquiry.mock.calls[0]![0]).toMatchObject({ project: "kitchen", answers: { layout: "New layout", home: "Unit" } });
+    });
+
+    it("a question for one project is not asked for another, and an optional drop-down can be left alone", async () => {
+      const createEnquiry = vi.fn<PulseClient["createEnquiry"]>(async () => ({ id: "00000000-0000-4000-8000-000000000000", estimate: null }));
+      const el = mount({ createEnquiry }, { projects, budgets: [], questions });
+      await flush();
+      choose(el, "deck");
+      expect(h2(el)).toBe("What kind of home is it?");
+      expect(sr(el).querySelector("#answer-hint")!.textContent).toBe("Optional.");
+      submit(el);
+      expect(h2(el)).toBe("Which suburb is the job in?");
+      expect([...sr(el).querySelectorAll(".chip")].map((c) => c.textContent)).toEqual(["Deck", "Skipped"]);
+      submit(el);
+      send(el);
+      await flush();
+      expect(createEnquiry.mock.calls[0]![0]).not.toHaveProperty("answers");
+    });
+
+    it("a compulsory drop-down must be answered, and the server's refusal goes back to that question", async () => {
+      const createEnquiry = vi.fn<PulseClient["createEnquiry"]>(async () => {
+        throw new PulseApiError(422, "invalid", { "q:home": "Choose an answer: What kind of home is it?" });
+      });
+      const el = mount({ createEnquiry }, { projects, budgets: [], questions: [{ ...questions[1]!, required: true }] });
+      await flush();
+      choose(el, "deck");
+      submit(el);
+      expect(h2(el)).toBe("What kind of home is it?");
+      expect(sr(el).querySelector("#answer-error")!.textContent).toBe("Choose an answer.");
+      expect(sr(el).querySelector("select")!.getAttribute("aria-invalid")).toBe("true");
+      sr(el).querySelector<HTMLSelectElement>("select")!.value = "House";
+      submit(el);
+      submit(el);
+      send(el);
+      await flush();
+      expect(h2(el)).toBe("What kind of home is it?");
+      expect(sr(el).querySelector('[role="alert"]')!.textContent).toBe("Choose an answer: What kind of home is it?");
+    });
+
+    it("they are not asked on a sales pitch", async () => {
+      const el = mount({}, { projects, budgets: [], questions });
+      await flush();
+      sr(el).querySelector<HTMLButtonElement>('[data-action="sales"]')!.click();
+      expect(h2(el)).toBe("What are you offering?");
+      expect(sr(el).querySelector(".top")!.textContent).toContain("2 of 2");
     });
   });
 

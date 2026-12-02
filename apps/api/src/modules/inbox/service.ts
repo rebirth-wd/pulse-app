@@ -28,6 +28,7 @@ export function toDashboardEnquiry(r: EnquiryRow, now = Date.now()): DashboardEn
     phone: r.phone,
     message: r.message,
     estimate: r.estimateMin != null && r.estimateMax != null ? { min: r.estimateMin, max: r.estimateMax } : null,
+    details: r.details ?? [],
     value: r.value,
     overdue: r.status === "new" && now - r.createdAt.getTime() > OVERDUE_AFTER_MS,
     createdAt: r.createdAt.toISOString(),

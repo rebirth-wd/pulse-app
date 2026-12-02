@@ -37,6 +37,8 @@ body { margin: 0; min-block-size: 100dvh; }
 .pulse-notes li { padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-color-surface-alt); border: 0; }
 .pulse-notes p { margin: 0 0 var(--ds-space-1); white-space: pre-wrap; }
 .pulse-code { overflow-x: auto; padding: var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-color-surface-alt); font-size: var(--ds-text-n1); }
+.pulse-question { display: grid; gap: var(--ds-space-3); justify-items: start; padding-block-end: var(--ds-space-4); margin-block-end: var(--ds-space-4); border-block-end: 1px solid var(--ds-color-border); }
+.pulse-question > .ds-field, .pulse-question > .pulse-settings__pair { inline-size: 100%; min-inline-size: 0; }
 .pulse-project > * { min-inline-size: 0; }
 .pulse-project { display: grid; grid-template-columns: minmax(10rem, 2fr) minmax(6rem, 1fr) minmax(6rem, 1fr) auto; gap: var(--ds-space-3); align-items: end; margin-block-end: var(--ds-space-3); }
 @media (max-width: 40rem) { .pulse-project { grid-template-columns: 1fr 1fr; } .pulse-project > :first-child { grid-column: 1 / -1; } }

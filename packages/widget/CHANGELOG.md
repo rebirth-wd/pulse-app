@@ -1,5 +1,17 @@
 # @rebirth-wd/pulse-widget
 
+## 0.6.0
+
+### Minor Changes
+
+- A business's own questions on the enquiry form (D69). `SiteFormConfig.questions` (`FormQuestion`: buttons or a drop-down, optional or compulsory, per project), `EnquiryCreate.answers`, `DashboardEnquiry.details`, `questionsFor` and `MAX_FORM_QUESTIONS`. The widget asks them after the project and sends the answers. The floating window's title follows what the visitor is doing ("Order supply only" during an order). All additive and optional.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [ae6c7e8]
+  - @rebirth-wd/shared@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

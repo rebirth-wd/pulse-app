@@ -38,3 +38,11 @@ export function isRequired(form: FormRules, field: RequirableField): boolean {
 
 /** Whether the form offers the sales-pitch door. On unless the business shut it. */
 export const salesGateOn = (form: FormRules): boolean => form.salesGate !== false;
+
+/** How many questions of its own a business can add to its form (D69). */
+export const MAX_FORM_QUESTIONS = 8;
+
+/** The business's own extra questions a visitor who chose `project` is asked, in order (D69). */
+export function questionsFor<Q extends { projects?: string[] }>(form: { questions?: Q[] }, project: string | undefined): Q[] {
+  return (form.questions ?? []).filter((q) => !q.projects?.length || (!!project && q.projects.includes(project)));
+}

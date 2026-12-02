@@ -91,6 +91,8 @@ export const enquiries = pgTable(
     value: integer("value"),
     /** First-party journey collected in the browser and sent once with the enquiry (D9). */
     journey: jsonb("journey"),
+    /** The business's own questions and the visitor's answers, worded as sent (D69): `[{ question, answer }]`. */
+    details: jsonb("details").$type<Array<{ question: string; answer: string }>>(),
     createdAt: createdAt(),
     contactedAt: timestamp("contacted_at", { withTimezone: true }),
     /** Set by the follow-up cron when a lead is still `new` after 24 h. */

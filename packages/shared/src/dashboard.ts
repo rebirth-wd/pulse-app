@@ -26,6 +26,11 @@ export const DashboardEnquiry = z.object({
   phone: z.string().nullable(),
   message: z.string().nullable(),
   estimate: z.object({ min: z.number().int(), max: z.number().int() }).nullable(),
+  /**
+   * The business's own questions and what the visitor answered (D69), worded as they were when it was sent.
+   * Optional so a newer dashboard keeps working against an API deployed before it existed.
+   */
+  details: z.array(z.object({ question: z.string(), answer: z.string() })).optional(),
   /** Job value in whole dollars, set by the business. */
   value: z.number().int().nullable(),
   /** `new` and older than 24 h (same rule as the follow-up cron). */
@@ -156,6 +161,13 @@ export const FormConfigUpdate = SiteFormConfig.superRefine((cfg, ctx) => {
       ctx.addIssue({ code: "custom", path: ["projects", i, "priceMax"], message: "Set both ends of the price range, or neither." });
     if (p.priceMin != null && p.priceMax != null && p.priceMin > p.priceMax)
       ctx.addIssue({ code: "custom", path: ["projects", i, "priceMax"], message: "The top of the range must be at least the bottom." });
+  });
+  const ids = new Set<string>();
+  cfg.questions?.forEach((q, i) => {
+    if (ids.has(q.id)) ctx.addIssue({ code: "custom", path: ["questions", i, "id"], message: "Each question needs a different key." });
+    ids.add(q.id);
+    if (new Set(q.options).size !== q.options.length) ctx.addIssue({ code: "custom", path: ["questions", i, "options"], message: "Each answer can be listed once." });
+    if (q.projects?.some((v) => !seen.has(v))) ctx.addIssue({ code: "custom", path: ["questions", i, "projects"], message: "Choose from this form's own projects." });
   });
 });
 

@@ -1,5 +1,5 @@
 import { ENQUIRY_STATUSES, PulseApiError, SALES_PROJECT, SUPPLY_PROJECT, SUPPLY_PROJECT_LABEL, type DashboardEnquiryDetail, type EnquiryStatus } from "@rebirth-wd/shared";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useApi, useAsync, useMe } from "../../lib/api";
 import { formatDateTime, formatMoney, formatRange, parseDollars, timeAgo } from "../../lib/format";
 import { useToast } from "../../lib/toast";
@@ -195,6 +195,13 @@ function Body({ lead, onChanged }: { lead: DashboardEnquiryDetail; onChanged(): 
           )}
           <dt>{lead.project === SUPPLY_PROJECT ? "Order" : "Project"}</dt>
           <dd>{lead.project === SUPPLY_PROJECT ? lead.projectLabel.replace(`${SUPPLY_PROJECT_LABEL}: `, "") : lead.projectLabel}</dd>
+          {/* The business's own questions, as they were asked (D69). */}
+          {(lead.details ?? []).map((d, i) => (
+            <Fragment key={i}>
+              <dt>{d.question}</dt>
+              <dd>{d.answer}</dd>
+            </Fragment>
+          ))}
           {lead.suburb ? (
             <>
               <dt>Suburb</dt>

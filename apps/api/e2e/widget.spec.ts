@@ -333,3 +333,67 @@ test("floating window: when Pulse cannot be reached the link goes where it alway
   await page.locator("#open-quote").click();
   await expect(page).toHaveURL(/index\.html$/);
 });
+
+test("the business's own questions are asked after the project, by keyboard, and the answers are kept with the lead (D69)", async ({ page }) => {
+  await page.goto("/index.html");
+  await expect(widget(page)).toHaveAttribute("data-state", "widget");
+  await widget(page).getByRole("button", { name: "Something else" }).click();
+
+  // Buttons, and compulsory: there is no way to skip it.
+  await expect(heading(page)).toHaveText("Which part of the home is it?");
+  await expect(heading(page)).toBeFocused();
+  await expect(widget(page).getByText("2 of 7")).toBeVisible();
+  await expect(widget(page).getByRole("button", { name: "Skip this question" })).toHaveCount(0);
+  await axe(page);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter"); // Outside
+
+  // A drop-down, optional: it has a label, and Next without choosing moves on.
+  await expect(heading(page)).toHaveText("What kind of home is it?");
+  const select = widget(page).getByLabel("Choose one");
+  await expect(select.locator("option")).toHaveText(["Please choose", "House", "Townhouse", "Unit or apartment"]);
+  await axe(page);
+  await targetsAtLeast24px(widget(page));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await select.selectOption("Townhouse");
+  await widget(page).getByRole("button", { name: "Next" }).press("Enter");
+
+  await expect(heading(page)).toHaveText(/budget/);
+  await widget(page).getByRole("button", { name: "Skip this question" }).click();
+  await widget(page).getByRole("button", { name: "Skip this question" }).click();
+  await widget(page).getByLabel("Suburb").press("Enter");
+  await expect(widget(page).getByRole("list", { name: "Your answers" }).getByRole("button")).toHaveText(["Something else", "Outside", "Townhouse", "Skipped", "Skipped", "Skipped"]);
+  await widget(page).getByLabel(/Your name/).fill("Sam Lead");
+  await widget(page).getByLabel(/Email/).fill("sam@lead.example");
+  await widget(page).getByRole("checkbox").check();
+  await takeAPersonsTime(page);
+  await widget(page).getByRole("button", { name: "Send my enquiry" }).click();
+  await expect(heading(page)).toHaveText("Thanks, we have your enquiry");
+
+  const rows = await db("SELECT project, details FROM enquiries");
+  expect(rows).toEqual([
+    {
+      project: "other",
+      details: [
+        { question: "Which part of the home is it?", answer: "Outside" },
+        { question: "What kind of home is it?", answer: "Townhouse" },
+      ],
+    },
+  ]);
+
+  // Straight to the API without the compulsory answer, or with one that is not on the list: refused, nothing stored.
+  const refused = await page.evaluate(async (api) => {
+    const send = (answers?: Record<string, string>) =>
+      fetch(`${api}/v1/enquiries`, {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ siteKey: document.querySelector("pulse-enquiry")!.getAttribute("site-key"), project: "other", name: "Sam", email: "sam2@lead.example", consent: true, elapsedMs: 9000, answers }),
+      }).then(async (r) => ({ status: r.status, body: (await r.json()) as unknown }));
+    return [await send(), await send({ room: "On the moon" })];
+  }, API);
+  expect(refused.map((r) => r.status)).toEqual([422, 422]);
+  expect(refused[0]!.body).toMatchObject({ fields: { "q:room": "Choose an answer: Which part of the home is it?" } });
+  expect((await db("SELECT count(*)::int AS n FROM enquiries"))[0]).toEqual({ n: 1 });
+});
+
