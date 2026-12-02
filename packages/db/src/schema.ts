@@ -628,3 +628,79 @@ export const problemReports = pgTable(
     check("problem_reports_message_len", sql`char_length(${t.message}) between 1 and 2000`),
   ],
 );
+
+// ---------- Config-driven site data (D67) ----------
+
+/**
+ * The config a website published about itself: its collections, slots and features. Shape: SiteConfig in
+ * @rebirth-wd/shared. One row per site, written when Pulse reads the site's /pulse.config.json.
+ */
+export const siteConfigs = pgTable(
+  "site_configs",
+  {
+    siteId: uuid("site_id").primaryKey(),
+    tenantId: uuid("tenant_id").notNull(),
+    /** Null until a read has worked once. */
+    config: jsonb("config"),
+    syncedAt: timestamp("synced_at", { withTimezone: true }),
+    /** Why the last read failed. Null when it worked. The last good config stays in use. */
+    error: text("error"),
+  },
+  (t) => [
+    foreignKey({ name: "site_configs_site_fk", columns: [t.tenantId, t.siteId], foreignColumns: [sites.tenantId, sites.id] }).onDelete("cascade"),
+    check("site_configs_error_len", sql`${t.error} is null or char_length(${t.error}) <= 500`),
+    check("site_configs_config_check", sql`${t.config} is null or pg_column_size(${t.config}) <= 131072`),
+  ],
+);
+
+export const ENTRY_STATUSES = ["draft", "published"] as const;
+
+/**
+ * One entry of a collection a website declared in its site config (a blog post, a team member). The fields are
+ * the site's own, so the values are JSON, checked against the config by the API before every write.
+ */
+export const siteEntries = pgTable(
+  "site_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull(),
+    siteId: uuid("site_id").notNull(),
+    /** The collection's key in the site config. */
+    collection: text("collection").notNull(),
+    values: jsonb("values").notNull(),
+    status: text("status", { enum: ENTRY_STATUSES }).notNull().default("draft"),
+    /** Order within a collection, lowest first. */
+    position: integer("position").notNull().default(0),
+    /** When it was first published. */
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("site_entries_tenant_id_id_key").on(t.tenantId, t.id),
+    foreignKey({ name: "site_entries_site_fk", columns: [t.tenantId, t.siteId], foreignColumns: [sites.tenantId, sites.id] }).onDelete("cascade"),
+    index("site_entries_list_idx").on(t.tenantId, t.siteId, t.collection, t.position),
+    check("site_entries_collection_check", sql`${t.collection} ~ '^[a-z][a-z0-9_-]{0,39}$'`),
+    check("site_entries_status_check", sql`${t.status} in ('draft','published')`),
+    check("site_entries_values_check", sql`jsonb_typeof(${t.values}) = 'object' and pg_column_size(${t.values}) <= 65536`),
+  ],
+);
+
+/** One single value a website declared in its site config (opening hours, phone, a banner message). */
+export const siteSlots = pgTable(
+  "site_slots",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    siteId: uuid("site_id").notNull(),
+    /** The slot's key in the site config. */
+    key: text("key").notNull(),
+    value: jsonb("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "site_slots_pkey", columns: [t.siteId, t.key] }),
+    foreignKey({ name: "site_slots_site_fk", columns: [t.tenantId, t.siteId], foreignColumns: [sites.tenantId, sites.id] }).onDelete("cascade"),
+    check("site_slots_key_check", sql`${t.key} ~ '^[a-z][a-z0-9_-]{0,39}$'`),
+    check("site_slots_value_check", sql`pg_column_size(${t.value}) <= 65536`),
+  ],
+);

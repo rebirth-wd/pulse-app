@@ -12,6 +12,7 @@ export * from "./ai";
 export * from "./operator";
 export * from "./features";
 export * from "./support";
+export * from "./site-config";
 export {
   createPulseClient,
   createDashboardClient,
@@ -21,6 +22,7 @@ export {
   createFeatureClient,
   createSupportClient,
   fetchPublishedContent,
+  fetchSiteData,
   PulseApiError,
   type PulseClient,
   type DashboardClient,

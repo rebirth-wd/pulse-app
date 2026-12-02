@@ -6,6 +6,7 @@ import { z } from "zod";
 import { FeatureKey } from "./features";
 import { EnquiryStatus, Journey, SALES_PROJECT, SiteFormConfig, SUPPLY_PROJECT } from "./core";
 import { Entitlements } from "./plans";
+import { SiteConfigState } from "./site-config";
 
 export const OrgRole = z.enum(["admin", "member"]);
 export type OrgRole = z.infer<typeof OrgRole>;
@@ -95,6 +96,11 @@ export const DashboardSite = z.object({
   allowedOrigins: z.array(z.string()),
   privacyUrl: z.string(),
   formConfig: SiteFormConfig,
+  /**
+   * The config the website published about itself (D67): its collections, slots and features. Optional so a newer
+   * dashboard keeps working against an API deployed before it existed.
+   */
+  siteConfig: SiteConfigState.optional(),
 });
 export type DashboardSite = z.infer<typeof DashboardSite>;
 
