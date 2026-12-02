@@ -41,6 +41,11 @@ export interface Bindings {
   OPERATOR_USER_IDS?: string;
   /** Stripe billing (D34). "off": no Checkout, portal or webhook. "test"/"live" must match the Stripe key's mode. */
   BILLING_MODE?: "off" | "test" | "live";
+  /**
+   * "on": a business may start its own account ("Start free") and sees the Plan page (D32-D35). Anything else,
+   * or unset: done-for-you (D72). Accounts are made in the operator console and nothing about plans or payment is shown.
+   */
+  SELF_SERVE?: "on" | "off";
   /** Monthly prices in whole AUD per paid plan, e.g. "leads:29,site:59,pro:99". Shown in the dashboard and used by `stripe:sync`. */
   BILLING_PRICES_AUD?: string;
   /** Stripe Tax Rate id (GST 10%, inclusive). Set only when the seller is GST-registered (D40); empty = no GST. */

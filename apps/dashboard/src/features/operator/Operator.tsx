@@ -7,6 +7,7 @@ import { formatDateTime, timeAgo } from "../../lib/format";
 import { OPERATOR_HOME, useLocation } from "../../lib/router";
 import { useToast } from "../../lib/toast";
 import { useNotifications } from "./Bell";
+import { InviteLogin } from "./InviteLogin";
 import { OperatorBar } from "./OperatorBar";
 import { describePlanChanges, PlanFeaturesPage } from "./PlanFeatures";
 import { FeaturesPanel } from "../tenant-features/FeaturesPanel";
@@ -103,7 +104,7 @@ function OperatorHome({ AccountControls }: { AccountControls: ComponentType }) {
           <h2 id="requests-h" className="ds-heading">
             Waiting to be linked
           </h2>
-          {o && pending.length === 0 ? <p>No businesses are waiting. When a client presses "Link this business", it shows up here.</p> : null}
+          {o && pending.length === 0 ? <p>No businesses are waiting. Add a business below and send its invitation; when the client presses "Link this business", it shows up here.</p> : null}
           <ul className="ds-leads">
             {pending.map((r) => (
               <RequestRow
@@ -303,6 +304,7 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
   const [editingPlan, setEditingPlan] = useState(false);
   const [editingFeatures, setEditingFeatures] = useState(false);
   const [showingWebsite, setShowingWebsite] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const codeId = useId();
@@ -378,6 +380,7 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
         ) : null}
         {editingFeatures ? <FeaturesPanel tenant={t} onClose={() => setEditingFeatures(false)} onChanged={onDone} /> : null}
         {showingWebsite ? <WebsitePanel tenant={t} onClose={() => setShowingWebsite(false)} /> : null}
+        {inviting && !t.clerkOrgId ? <InviteLogin business={t.name} email={t.notifyEmail} onClose={() => setInviting(false)} /> : null}
         {pasting ? (
           <form className="pulse-row" onSubmit={submitCode} noValidate>
             <label className="ds-visually-hidden" htmlFor={codeId}>
@@ -436,6 +439,11 @@ function TenantRow({ tenant: t, onDone }: { tenant: OperatorTenant; onDone(): vo
             </button>
           )
         ) : null}
+        {!t.clerkOrgId && !inviting ? (
+          <button type="button" className="ds-action ds-action--primary" disabled={busy} onClick={() => setInviting(true)}>
+            Invite login<span className="ds-visually-hidden"> for {t.name}</span>
+          </button>
+        ) : null}
         {!editingPlan ? (
           <button type="button" className="ds-action" disabled={busy} onClick={() => setEditingPlan(true)}>
             Plan<span className="ds-visually-hidden"> for {t.name}</span>
@@ -469,7 +477,7 @@ function AddBusiness({ prefill, onDone }: { prefill: LinkRequest | null; onDone(
   const [values, setValues] = useState({ name: prefill?.orgName ?? "", notifyEmail: "", website: "", privacyUrl: "", orgId: prefill?.orgId ?? "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<(TenantCreated & { name: string }) | null>(null);
+  const [created, setCreated] = useState<(TenantCreated & { name: string; notifyEmail: string; linked: boolean }) | null>(null);
   const set = (k: keyof typeof values) => (e: ChangeEvent<HTMLInputElement>) => setValues((v) => ({ ...v, [k]: e.target.value }));
 
   async function submit(e: FormEvent) {
@@ -492,7 +500,7 @@ function AddBusiness({ prefill, onDone }: { prefill: LinkRequest | null; onDone(
     setBusy(true);
     try {
       const res = await operator.createTenant(parsed.data);
-      setCreated({ ...res, name: parsed.data.name });
+      setCreated({ ...res, name: parsed.data.name, notifyEmail: parsed.data.notifyEmail, linked: Boolean(parsed.data.orgId) });
       toast(`${parsed.data.name} added`);
       onDone();
     } catch (err) {
@@ -512,6 +520,7 @@ function AddBusiness({ prefill, onDone }: { prefill: LinkRequest | null; onDone(
         </p>
         <CopyCode code={created.siteKey} label="Copy site key" />
         <p>It starts with a general kitchen and bathroom form. The business edits it under Settings once linked.</p>
+        {created.linked ? null : <InviteLogin business={created.name} email={created.notifyEmail} />}
         <button type="button" className="ds-button ds-button--soft" onClick={() => setCreated(null)}>
           Add another
         </button>

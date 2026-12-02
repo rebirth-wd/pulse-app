@@ -56,6 +56,22 @@ describe("feature registry", () => {
   });
 });
 
+describe("invite a client's login (D72)", () => {
+  it("writes the invitation with the dashboard's sign-up address and the business name, and addresses the email", async () => {
+    const { inviteMailto, inviteText, signUpAddress } = await import("./features/operator/InviteLogin");
+    expect(signUpAddress("https://dash.example/")).toBe("https://dash.example/sign-up");
+    const text = inviteText("Calder + Vale", "https://dash.example");
+    expect(text).toContain("1. Open https://dash.example/sign-up and create your login");
+    expect(text).toContain("type: Calder + Vale");
+    expect(text).toContain('Press "Link this business"');
+    const url = new URL(inviteMailto(" owner@calder.example ", "Calder + Vale", "https://dash.example"));
+    expect(url.protocol).toBe("mailto:");
+    expect(decodeURIComponent(url.pathname)).toBe("owner@calder.example");
+    expect(url.searchParams.get("subject")).toBe("Your website dashboard for Calder + Vale");
+    expect(url.searchParams.get("body")).toBe(text);
+  });
+});
+
 describe("format", () => {
   it("parses dollar input", () => {
     expect(parseDollars("$48,000")).toBe(48000);

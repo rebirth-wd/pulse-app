@@ -22,6 +22,7 @@ body { margin: 0; min-block-size: 100dvh; }
 .pulse-main > *, .pulse-stack > *, .ds-drawer__body > * { min-inline-size: 0; }
 .pulse-copy { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; justify-content: center; max-inline-size: 100%; padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-color-surface-alt); border: 0; color: var(--ds-color-text); }
 .pulse-copy code { min-inline-size: 0; overflow-wrap: anywhere; font-size: var(--ds-text-0); user-select: all; }
+.pulse-invite { margin: 0; padding: var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-color-surface-alt); color: var(--ds-color-text); font: inherit; font-size: var(--ds-text-0); white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
 .pulse-stack { display: grid; gap: var(--ds-space-4); }
 .pulse-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; }
 .pulse-grow { flex: 1; min-inline-size: 0; }

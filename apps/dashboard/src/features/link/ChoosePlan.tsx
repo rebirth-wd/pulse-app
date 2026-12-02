@@ -66,6 +66,8 @@ export function ChoosePlan({ onStarted, disabled }: { onStarted(): void; disable
     onStarted();
   }
 
+  // Done-for-you (D72): unless self-serve is on, a business cannot start its own account, so there is no plan step.
+  if (!offer.data?.selfServe && !offer.error) return null;
   return (
     <section className="ds-card pulse-stack pulse-choose" aria-labelledby="choose-plan">
       <h2 id="choose-plan" className="ds-empty__title">
