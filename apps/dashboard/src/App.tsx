@@ -10,8 +10,7 @@ import { ApiContext, ExtraClientsContext, MeContext, ReloadMeContext, makeClient
 import { LinkBusiness, NotActive } from "./features/link/LinkBusiness";
 import { OperatorApp } from "./features/operator/Operator";
 import { ReportProblem } from "./features/support/ReportProblem";
-import { OperatorLink } from "./features/operator/OperatorLink";
-import { navigate, useLocation } from "./lib/router";
+import { isOperatorPath, navigate, useLocation } from "./lib/router";
 import { ToastProvider } from "./lib/toast";
 
 const Logo = () => (
@@ -27,8 +26,20 @@ export function App({ apiBase }: { apiBase: string }) {
   const extra = useMemo(() => makeExtraClients(apiBase, auth.getToken), [apiBase, auth.getToken]);
   const { path } = useLocation();
   if (auth.status === "loading") return <Splash>Loading…</Splash>;
+  const operatorArea = isOperatorPath(path);
+  // Two front doors (D65): businesses sign in at the root, Rebirth staff at /operator.
   if (auth.status === "signed-out")
-    return (
+    return operatorArea ? (
+      <Frame>
+        <div className="ds-empty pulse-stack" data-operator-sign-in>
+          <h1 className="ds-empty__title">Operator sign-in</h1>
+          <p>
+            For Rebirth Web Design staff. Looking for your leads? <a href="/">Sign in to your dashboard</a>.
+          </p>
+        </div>
+        <auth.OperatorSignIn />
+      </Frame>
+    ) : (
       <Frame>
         <auth.SignIn />
       </Frame>
@@ -42,7 +53,7 @@ export function App({ apiBase }: { apiBase: string }) {
   return (
     <ApiContext.Provider value={client}>
       <ExtraClientsContext.Provider value={extra}>
-        <ToastProvider>{path === "/operator" || path.startsWith("/operator/") ? <OperatorApp /> : <Business key={auth.orgId} />}</ToastProvider>
+        <ToastProvider>{operatorArea ? <OperatorApp /> : <Business key={auth.orgId} />}</ToastProvider>
       </ExtraClientsContext.Provider>
     </ApiContext.Provider>
   );
@@ -140,7 +151,6 @@ function Shell() {
         </nav>
         <div className="ds-app-bar__actions">
           <ReportProblem />
-          <OperatorLink />
           <auth.AccountControls />
         </div>
       </header>
