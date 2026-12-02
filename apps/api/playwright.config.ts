@@ -9,6 +9,9 @@ if (!process.env.PULSE_E2E_SIGNING_KEY) {
   process.env.PULSE_E2E_SIGNING_KEY = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
   process.env.PULSE_E2E_PUBLIC_KEY = publicKey.export({ type: "spki", format: "der" }).toString("base64");
 }
+const LAYOUT = /layout\.spec\.ts$/;
+/** WebKit runs in CI, and locally wherever Playwright's WebKit is installed (PULSE_E2E_WEBKIT=1). */
+const WEBKIT = Boolean(process.env.CI) || process.env.PULSE_E2E_WEBKIT === "1";
 const dashboardVars = [
   `CLERK_PUBLISHABLE_KEY:${E2E_CLERK_PK}`,
   `CLERK_JWT_KEY:${process.env.PULSE_E2E_PUBLIC_KEY}`,
@@ -49,7 +52,10 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:4400", trace: "off" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    // layout.spec sets its own screen widths (a phone included), so it runs once per browser engine.
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: LAYOUT },
+    // Safari's engine, for the list-card layout only. CI installs it; cloud threads have Chromium alone (D15).
+    ...(WEBKIT ? [{ name: "webkit", use: { ...devices["Desktop Safari"] }, testMatch: LAYOUT }] : []),
   ],
   webServer: [
     {

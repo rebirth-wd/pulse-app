@@ -434,7 +434,12 @@
 
   /* Lead card: avatar, summary, inline actions. Focus or aria-current="true" marks the selected card. */
   .ds-leads { display: grid; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
-  .ds-lead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-4) var(--ds-space-5); border: 2px solid transparent; border-radius: var(--ds-radius-lg); background: var(--ds-color-surface); box-shadow: var(--ds-shadow-1); transition: transform var(--ds-motion-dur-base) var(--ds-motion-ease-spring), border-color var(--ds-motion-dur-fast) var(--ds-motion-ease-standard); }
+  /* The card shares its class name with the intro paragraph above (.ds-lead, 40ch wide), so it lifts that cap.
+     It is a wrapping row: the text keeps at least 18rem (or 70% of a narrow card) and the buttons sit beside it
+     when there is room, underneath when there is not. A fixed grid let the buttons squeeze the text to one word
+     per line. */
+  .ds-lead { display: flex; flex-wrap: wrap; align-items: center; max-inline-size: none; min-inline-size: 0; gap: var(--ds-space-4); padding: var(--ds-space-4) var(--ds-space-5); border: 2px solid transparent; border-radius: var(--ds-radius-lg); background: var(--ds-color-surface); box-shadow: var(--ds-shadow-1); transition: transform var(--ds-motion-dur-base) var(--ds-motion-ease-spring), border-color var(--ds-motion-dur-fast) var(--ds-motion-ease-standard); }
+  .ds-lead > :where(:not(.ds-avatar, .ds-lead__actions)) { flex: 1 1 min(18rem, 70%); min-inline-size: 0; }
   .ds-lead:focus-within,
   .ds-lead[aria-current="true"] { border-color: var(--ds-color-accent); }
   .ds-lead[aria-current="true"] { transform: scale(1.01); box-shadow: var(--ds-shadow-2); }
@@ -442,10 +447,9 @@
   .ds-lead__open { color: inherit; text-decoration: none; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: start; }
   .ds-lead__open:hover { text-decoration: underline; }
   .ds-lead__meta { color: var(--ds-color-text-muted); font-size: 0.92rem; }
-  .ds-lead__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+  .ds-lead__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); max-inline-size: 100%; }
   @media (max-width: 44rem) {
-    .ds-lead { grid-template-columns: auto minmax(0, 1fr); }
-    .ds-lead__actions { grid-column: 1 / -1; }
+    .ds-lead__actions { flex-basis: 100%; }
   }
 
   /* Small pill button for inline card actions. */
