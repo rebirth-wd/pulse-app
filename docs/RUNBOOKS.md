@@ -107,7 +107,7 @@ No secret is in a repo. GitHub repo secrets are copied into the Workers by the d
 | `RESEND_API_KEY` | GitHub secret, pulse-app and pulse-site | New key in Resend, replace the secret, run Deploy |
 | `UNSUBSCRIBE_SECRET` | Worker secret, made once by the deploy | Rotating breaks unsubscribe links in emails already sent. Only if leaked. |
 | `SETTINGS_ENCRYPTION_KEY` | Worker secret, made once by the deploy | Do not rotate casually: saved per-client Resend keys stop decrypting and must be re-entered in the operator console |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | GitHub secret; Worker secrets set by the deploy | Roll the key in Stripe, replace the secret, run Deploy API |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | GitHub secret; Worker secrets set by the deploy | Roll the key in Stripe, replace the secret, run Deploy API. It must be the Secret key (`sk_test_`), not the Publishable key (`pk_`): the "Set secrets" step of Deploy API warns with the kind of value it found and skips Stripe setup |
 | Clerk keys | Publishable key is public (in `wrangler.jsonc`). No Clerk secret is in the Worker. | Clerk dashboard |
 | `NPM_TOKEN` | GitHub secret, pulse-app | New token on npmjs.com, replace the secret |
 | `ANTHROPIC_API_KEY` (optional) | GitHub secret, pulse-app. Read only by the on-call workflow | New key in the Anthropic Console, replace the secret |
