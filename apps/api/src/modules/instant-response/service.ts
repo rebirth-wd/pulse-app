@@ -108,7 +108,7 @@ export function replyEmail(body: string, t: Pick<TenantRow, "name">, unsubscribe
     .split(/\n{2,}/)
     .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`)
     .join("");
-  const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#1d2a24;line-height:1.5;max-width:560px;margin:0 auto;padding:24px">${paras}<hr style="border:0;border-top:1px solid #dfe5e1;margin:24px 0"><p style="color:#55645c;font-size:12px">You are getting this because you sent an enquiry to ${esc(t.name)}. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a> from emails from ${esc(t.name)}.</p></body></html>`;
+  const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#030620;line-height:1.5;max-width:560px;margin:0 auto;padding:24px">${paras}<hr style="border:0;border-top:1px solid #c7c8ce;margin:24px 0"><p style="color:#5a5d6b;font-size:12px">You are getting this because you sent an enquiry to ${esc(t.name)}. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a> from emails from ${esc(t.name)}.</p></body></html>`;
   const text = `${body}\n\n--\nYou are getting this because you sent an enquiry to ${t.name}. Unsubscribe: ${unsubscribeUrl}`;
   return { html, text };
 }

@@ -1,13 +1,8 @@
 import type { OperatorNotifications } from "@rebirth-wd/shared";
 import type { ComponentType } from "react";
+import { Logo } from "../../lib/Logo";
 import { navigate } from "../../lib/router";
 import { Bell } from "./Bell";
-
-const Logo = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-    <path d="M2 12h4l3-7 4 14 3-7h6" />
-  </svg>
-);
 
 const PAGES = [
   { path: "/operator", label: "Businesses" },

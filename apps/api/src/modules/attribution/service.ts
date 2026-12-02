@@ -116,7 +116,7 @@ export const withLabel = (s: { source: string; medium: string; enquiries: number
 // ---------- Monthly report email ("what your site did for you") ----------
 
 const shell = (body: string) =>
-  `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#1d2a24;line-height:1.5;max-width:560px;margin:0 auto;padding:24px">${body}</body></html>`;
+  `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#030620;line-height:1.5;max-width:560px;margin:0 auto;padding:24px">${body}</body></html>`;
 
 export function monthlyReport(tenantName: string, period: string, kind: "scheduled" | "manual", s: PeriodStats) {
   const month = periodLabel(period);
@@ -145,7 +145,7 @@ export function monthlyReport(tenantName: string, period: string, kind: "schedul
             .map((x) => `<tr><td ${td}>${esc(x.label)}</td><td align="right" ${td}>${x.enquiries}</td><td align="right" ${td}>${x.won}</td></tr>`)
             .join("")}</table>`
         : ""
-    }<p style="color:#55645c;font-size:13px">Won jobs are the enquiries from this period that you have marked won in Pulse. Keep statuses and job values up to date and this report gets more useful.</p>`,
+    }<p style="color:#5a5d6b;font-size:13px">Won jobs are the enquiries from this period that you have marked won in Pulse. Keep statuses and job values up to date and this report gets more useful.</p>`,
   );
   const text = `${subject}\n\n${intro}\n\n${facts.map(([k, v]) => `${k}: ${v}`).join("\n")}${
     sources.length ? `\n\nWhere they came from\n${sources.map((x) => `- ${x.label}: ${plural(x.enquiries, "enquiry", "enquiries")}, ${x.won} won`).join("\n")}` : ""

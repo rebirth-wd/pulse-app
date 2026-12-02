@@ -9,7 +9,7 @@ import type { Context } from "hono";
  * POST handles RFC 8058 one-click from mail clients (List-Unsubscribe-Post).
  */
 const page = (title: string, body: string) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="robots" content="noindex"></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color:#1d2a24;background:#fff"><h1>${esc(title)}</h1><p>${body}</p></body></html>`;
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="robots" content="noindex"></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color:#fff;background:#030620"><h1>${esc(title)}</h1><p>${body}</p></body></html>`;
 
 async function handle(c: Context<AppEnv>, token: string | undefined) {
   const secret = c.env.UNSUBSCRIBE_SECRET;
