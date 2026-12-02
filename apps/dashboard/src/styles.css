@@ -48,3 +48,5 @@ body { margin: 0; min-block-size: 100dvh; }
 .pulse-notes .pulse-unseen { border-color: var(--ds-color-accent); }
 .pulse-main section[tabindex="-1"]:focus { outline: none; }
 .ds-lead code { overflow-wrap: anywhere; }
+/* A business's card with its Plan or Features panel open: the buttons drop underneath so the panel gets the card's width. */
+.ds-lead:has(.ds-card) > .ds-lead__actions { flex-basis: 100%; }
