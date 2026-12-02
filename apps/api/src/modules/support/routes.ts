@@ -79,7 +79,7 @@ export const support: PulseModule = {
         audience: "business",
         to: env.SUPPORT_EMAIL,
         subject: `Problem report: ${name}`,
-        html: `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#1d2a24;line-height:1.5;max-width:560px;margin:0 auto;padding:24px"><h1 style="font-size:20px">Problem report</h1><p><strong>${esc(name)}</strong> on page ${esc(job.page)}</p><p style="white-space:pre-wrap">${esc(job.message)}</p><p style="color:#55645c;font-size:13px">Close it in the operator console: ${esc(consoleUrl)}</p></body></html>`,
+        html: `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#030620;line-height:1.5;max-width:560px;margin:0 auto;padding:24px"><h1 style="font-size:20px">Problem report</h1><p><strong>${esc(name)}</strong> on page ${esc(job.page)}</p><p style="white-space:pre-wrap">${esc(job.message)}</p><p style="color:#5a5d6b;font-size:13px">Close it in the operator console: ${esc(consoleUrl)}</p></body></html>`,
         text: `Problem report\n\n${name} on page ${job.page}\n\n${job.message}\n\nClose it in the operator console: ${consoleUrl}`,
       });
     },

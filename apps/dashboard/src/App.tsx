@@ -12,13 +12,8 @@ import { LinkBusiness, NotActive } from "./features/link/LinkBusiness";
 import { OperatorApp } from "./features/operator/Operator";
 import { ReportProblem } from "./features/support/ReportProblem";
 import { isOperatorPath, navigate, useLocation } from "./lib/router";
+import { Logo } from "./lib/Logo";
 import { ToastProvider } from "./lib/toast";
-
-const Logo = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-    <path d="M2 12h4l3-7 4 14 3-7h6" />
-  </svg>
-);
 
 /** Auth gate, then the business shell. Everything below needs a signed-in user with a linked org. */
 export function App({ apiBase }: { apiBase: string }) {

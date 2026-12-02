@@ -30,7 +30,7 @@ function rows(e: EnquiryRow): Array<[string, string | null]> {
 }
 
 const shell = (body: string) =>
-  `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#1d2a24;line-height:1.5;max-width:560px;margin:0 auto;padding:24px">${body}</body></html>`;
+  `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#030620;line-height:1.5;max-width:560px;margin:0 auto;padding:24px">${body}</body></html>`;
 
 export function businessAlert(e: EnquiryRow) {
   const list = rows(e).filter(([, v]) => v);
@@ -39,7 +39,7 @@ export function businessAlert(e: EnquiryRow) {
   const html = shell(
     `<h1 style="font-size:20px">${title}</h1><table style="border-collapse:collapse">${list
       .map(([k, v]) => `<tr><th align="left" style="padding:4px 12px 4px 0;vertical-align:top">${esc(k)}</th><td style="padding:4px 0;white-space:pre-wrap">${esc(v)}</td></tr>`)
-      .join("")}</table><p style="color:#55645c;font-size:13px">Reply to this email to answer ${esc(e.name)} directly. Consent recorded ${esc(e.consentedAt.toISOString())}.</p>`,
+      .join("")}</table><p style="color:#5a5d6b;font-size:13px">Reply to this email to answer ${esc(e.name)} directly. Consent recorded ${esc(e.consentedAt.toISOString())}.</p>`,
   );
   const text = `${title}\n\n${list.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nReply to this email to answer ${e.name} directly.`;
   return { subject, html, text };
@@ -52,7 +52,7 @@ export function leadConfirmation(e: EnquiryRow, t: TenantRow, unsubscribeUrl: st
   const html = shell(
     `<h1 style="font-size:20px">Thanks, we have your enquiry</h1><p>Hi ${esc(e.name)}, thanks for asking ${esc(t.name)} about your ${esc(e.projectLabel.toLowerCase())}. We will be in touch within one business day.</p>${
       r ? `<p>The ballpark we showed you was <strong>${esc(r)}</strong>. We will firm that up once we have seen the space.</p>` : ""
-    }<p>Just reply to this email if you want to add anything.</p><hr style="border:0;border-top:1px solid #dfe5e1;margin:24px 0"><p style="color:#55645c;font-size:12px">You are getting this because you sent an enquiry to ${esc(t.name)}. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a> from emails from ${esc(t.name)}.</p>`,
+    }<p>Just reply to this email if you want to add anything.</p><hr style="border:0;border-top:1px solid #c7c8ce;margin:24px 0"><p style="color:#5a5d6b;font-size:12px">You are getting this because you sent an enquiry to ${esc(t.name)}. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a> from emails from ${esc(t.name)}.</p>`,
   );
   const text = `Hi ${e.name}, thanks for asking ${t.name} about your ${e.projectLabel.toLowerCase()}. We will be in touch within one business day.${
     r ? `\n\nThe ballpark we showed you was ${r}.` : ""
@@ -67,7 +67,7 @@ function orderConfirmation(e: EnquiryRow, t: TenantRow, unsubscribeUrl: string) 
   const what = `${item(e)}${r ? ` at the listed price of ${r}` : ""}`;
   const next = "This is a request, not a payment: nothing has been charged. We will be in touch within one business day to confirm stock, delivery and how to pay.";
   const html = shell(
-    `<h1 style="font-size:20px">Thanks, we have your order request</h1><p>Hi ${esc(e.name)}, you asked ${esc(t.name)} for <strong>${esc(what)}</strong>, supply only.</p><p>${next}</p><p>Just reply to this email if you want to add anything.</p><hr style="border:0;border-top:1px solid #dfe5e1;margin:24px 0"><p style="color:#55645c;font-size:12px">You are getting this because you sent an order request to ${esc(t.name)}. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a> from emails from ${esc(t.name)}.</p>`,
+    `<h1 style="font-size:20px">Thanks, we have your order request</h1><p>Hi ${esc(e.name)}, you asked ${esc(t.name)} for <strong>${esc(what)}</strong>, supply only.</p><p>${next}</p><p>Just reply to this email if you want to add anything.</p><hr style="border:0;border-top:1px solid #c7c8ce;margin:24px 0"><p style="color:#5a5d6b;font-size:12px">You are getting this because you sent an order request to ${esc(t.name)}. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a> from emails from ${esc(t.name)}.</p>`,
   );
   const text = `Hi ${e.name}, you asked ${t.name} for ${what}, supply only.\n\n${next}\n\nJust reply to this email if you want to add anything.\n\nUnsubscribe from emails from ${t.name}: ${unsubscribeUrl}`;
   return { subject, html, text };

@@ -79,7 +79,7 @@ async function find(env: Bindings, c: string, o: string, k: string): Promise<Fou
 
 function page(c: Context<AppEnv>, status: 200 | 400 | 410 | 429 | 502 | 503, title: string, bodyHtml: string): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Pulse on-call</title>
-<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#1a1a1a;background:#fff}h1{font-size:1.4rem}button{font:inherit;font-weight:600;padding:.75rem 1.25rem;border:0;border-radius:.5rem;background:#0b5c4a;color:#fff;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #1a1a1a;outline-offset:2px}.note{color:#444}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}.note{color:#bbb}a{color:#8fd}button:focus-visible,a:focus-visible{outline-color:#fff}}</style></head>
+<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#fff;background:#030620}h1{font-size:1.4rem}a{color:#fff}button{font:inherit;font-weight:600;padding:.75rem 1.25rem;border:0;border-radius:12px;background:#fff;color:#23272a;cursor:pointer}button:hover{background:#c7c8ce}button:focus-visible,a:focus-visible{outline:3px solid #1dcd57;outline-offset:2px}.note{color:#b3b4bc}</style></head>
 <body><main><h1>${esc(title)}</h1>${bodyHtml}</main></body></html>`;
   return c.html(html, status, {
     "cache-control": "no-store",
