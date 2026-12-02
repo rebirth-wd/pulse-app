@@ -356,7 +356,7 @@
   .ds-media-card__body { display: grid; align-content: start; gap: var(--ds-space-2); padding: var(--ds-space-5) var(--ds-space-6) var(--ds-space-6); }
   .ds-media-card__body > * { margin: 0; }
   .ds-media-card__title { font-family: var(--ds-font-display); font-size: var(--ds-text-1); font-weight: var(--ds-heading-weight); text-transform: var(--ds-heading-transform); line-height: var(--ds-leading-snug); }
-  .ds-media-card__title a { color: var(--ds-color-text); text-decoration: none; }
+  .ds-media-card__title a { display: inline-block; min-block-size: 24px; color: var(--ds-color-text); text-decoration: none; }
   .ds-media-card__title a::after { content: ""; position: absolute; inset: 0; }
   .ds-media-card__title a:focus-visible { outline: none; }
   .ds-media-card__meta { color: var(--ds-color-text-muted); font-size: var(--ds-text-n1); font-weight: var(--ds-weight-strong); }

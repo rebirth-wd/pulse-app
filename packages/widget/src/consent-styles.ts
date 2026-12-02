@@ -38,7 +38,7 @@ h2:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .banner { animation: rise var(--ds-motion-dur-base, 300ms) var(--ds-motion-ease-standard, ease-in-out); }
   button { transition: background-color var(--ds-motion-dur-fast, 200ms), border-color var(--ds-motion-dur-fast, 200ms); }
-  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes rise { from { transform: translateY(12px); } }
 }
 @media (forced-colors: active) { button.primary { border-width: 4px; } }
 `;

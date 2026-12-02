@@ -67,7 +67,7 @@ a { color: var(--c-link); }
   .step { animation: enter var(--ds-motion-dur-base, 300ms) var(--ds-motion-ease-standard, ease-in-out); }
   .opt, .chip, .btn { transition: background-color var(--ds-motion-dur-fast, 200ms), border-color var(--ds-motion-dur-fast, 200ms), transform var(--ds-motion-dur-fast, 200ms); }
   .opt:active, .btn:active { transform: scale(.98); }
-  @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+  @keyframes enter { from { transform: translateY(6px); } }
 }
 @media (forced-colors: active) { .opt[aria-pressed="true"] { outline: 3px solid CanvasText; } .dot[data-on] { background: CanvasText; } }
 `;
